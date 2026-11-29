@@ -430,7 +430,9 @@ leave the matching build's bytes unchanged (`make gate`).
    `SB64_SHOT=frame[,frame...]` with `SB64_SHOT_DIR=dir` (default `.`; captures go under the ignored `build-port/`,
    never into the repository) writes the framebuffer each listed graphics task (1-based) drew as
    `dir/frameNNNNN.png` (RGB, stored deflate, no compression library), and `SB64_GFXDUMP=frame` lists that task's
-   commands on stderr. At exit the port prints the tasks drawn, the frames shown and their rate. The opening's
+   commands on stderr. `SB64_FRAMEHASH=file` writes one line per frame shown (its number, the retrace and a
+   64-bit hash of its pixels); with `SB64_FAST`, a fixed `SB64_PRESS` script and `SB64_WAV`, two runs give identical
+   files, so a change meant to keep the output can be checked frame by frame. At exit the port prints the tasks drawn, the frames shown and their rate. The opening's
    first logo is task 60, the second 240 and the title 390 (`SB64_SHOT=60,240,390`). LeakSanitizer is told to skip
    the few allocations the system's SDL3 keeps past `SDL_Quit`.
 4. **Input.** `hal_input` and rumble. Exit criterion: a full game can be played from game select to results.

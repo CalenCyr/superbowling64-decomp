@@ -82,6 +82,7 @@ static s64 hal_startNs;
 static u32 *hal_shotFrames;
 static s32 hal_numShots;
 static const char *hal_shotDir;
+static FILE *hal_frameHashes;       /* SB64_FRAMEHASH: one line per frame shown */
 
 static void Hal_Skip( u8 op, const char *why ) {
     if ( hal_skipped[op]++ == 0 ) {
@@ -1215,6 +1216,12 @@ void hal_gfx_init( void ) {
             p = *end == ',' ? end + 1 : end;
         }
     }
+    if ( getenv( "SB64_FRAMEHASH" ) != NULL ) {
+        hal_frameHashes = fopen( getenv( "SB64_FRAMEHASH" ), "w" );
+        if ( hal_frameHashes == NULL ) {
+            fprintf( stderr, "hal_gfx: cannot write %s\n", getenv( "SB64_FRAMEHASH" ) );
+        }
+    }
     hal_startNs = Hal_GfxNow();
 }
 
@@ -1228,11 +1235,37 @@ void hal_gfx_run( OSTask *task ) {
     }
 }
 
+/* SB64_FRAMEHASH: the frame shown, its retrace and a hash of its pixels (FNV-1a over 64-bit words), so that two
+   runs of one SB64_FAST script can be compared frame by frame */
+static void Hal_HashFrame( void *fb ) {
+    uint8_t *rgba;
+    int w, h;
+    size_t i, n;
+    u64 hash = 0xCBF29CE484222325ULL;
+
+    if ( !R_ReadTarget( fb, &rgba, &w, &h ) ) {
+        fprintf( hal_frameHashes, "%u %u none\n", hal_presents, hal_retrace_count() );
+        return;
+    }
+    n = (size_t)w * h * 4 / 8;
+    for ( i = 0; i < n; i++ ) {
+        u64 v;
+
+        __builtin_memcpy( &v, rgba + i * 8, 8 );
+        hash = ( hash ^ v ) * 0x100000001B3ULL;
+    }
+    fprintf( hal_frameHashes, "%u %u %016llX\n", hal_presents, hal_retrace_count(), (unsigned long long)hash );
+    free( rgba );
+}
+
 /* the VI shows framebuffer fb from this retrace on */
 void hal_gfx_present( void *fb ) {
     if ( fb != NULL ) {
         R_Present( fb );
         hal_presents++;
+        if ( hal_frameHashes != NULL ) {
+            Hal_HashFrame( fb );
+        }
         if ( hal_presents % 300 == 0 ) {
             hal_log( "hal_gfx: %u frames shown, %.2f a second\n", hal_presents,
                      hal_presents / ( ( Hal_GfxNow() - hal_startNs ) / 1e9 ) );
@@ -1246,6 +1279,9 @@ void hal_gfx_shutdown( void ) {
 
     fprintf( stderr, "hal_gfx: %u tasks drawn, %u frames shown in %.1f s (%.2f a second)\n", hal_tasks,
              hal_presents, seconds, hal_presents / seconds );
+    if ( hal_frameHashes != NULL ) {
+        fclose( hal_frameHashes );
+    }
     for ( i = 0; i < 256; i++ ) {
         if ( hal_skipped[i] != 0 ) {
             fprintf( stderr, "hal_gfx: command 0x%02X skipped %u times\n", i, hal_skipped[i] );
