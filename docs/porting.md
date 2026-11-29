@@ -326,6 +326,22 @@ leave the matching build's bytes unchanged (`make gate`).
    pointer-width and type errors that the compiler and `-Wpointer-to-int-cast` report. Run the coroutine
    scheduler with a 60 Hz retrace and no output. Exit criterion: `Game_Thread` reaches `OP_Init` and loops through
    `OP_Frame` under ASan without faults.
+
+   Build (Debug, with ASan and UBSan; clang, whose sanitizer runtime Fedora ships with compiler-rt):
+   `cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang && cmake --build build-port -j4`. With gcc,
+   add `-DSB64_SANITIZE=OFF` unless `libasan` and `libubsan` are installed, or use `-DCMAKE_BUILD_TYPE=Release`.
+   Run: `build-port/sb64 [rom.z64]` (default: `rom.z64` in the repository root, or `SB64_ROM`). It prints nothing
+   unless `SB64_TRACE=1` (threads, scene starts, graphics tasks); `SB64_SECONDS=n` stops after n seconds of
+   retraces, and `SB64_FAST=1` does not wait for the 60 Hz retrace.
+
+   The layout: `port/CMakeLists.txt` (flags, the generated 64-bit `gbi.h`, the overlays' sections, the ROM
+   symbols), `port/include/port/prelude.h` (forced into the game's units: renames of the C-runtime names,
+   `NO_INCLUDE_ASM`, the address macros of `native.h`), `port/data/` (the globals the matching build still defines
+   in assembly) and `port/hal/` (`hal_os.c` threads and events, `hal_rom.c` the ROM, PI DMA and the BW64FAT and
+   IDX conversions, `hal_ovl.c` the overlays, `hal_mem.c` the fixed RAM, `hal_stubs.c` the rest). The game's own
+   hooks are the `TARGET_NATIVE` blocks in `include/boot.h` and `src/1060.c`. Not yet in the port: the sound
+   driver (`Sound_Init` is skipped: the wave banks and the SE table need their converters), and every file
+   conversion of stage 2 (the opening stops at the title's first image, whose header is big-endian).
 2. **ROM and data.** `hal_rom` with the SHA-1 check, then the disk-to-runtime converters for `IDX     SYS`, images
    and the `FILE_TYPE1`-`FILE_TYPE3` files. Exit criterion: every str member that the opening and game select
    request loads and converts.
