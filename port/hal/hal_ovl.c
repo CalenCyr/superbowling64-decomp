@@ -1,0 +1,91 @@
+/*
+hal_ovl.c -- the seven overlays, linked into the executable
+
+On the N64, Game_Thread loads a scene's overlay file into the shared slot and clears the rest of the slot up to
+the overlay's bss end, so each scene start sees the overlay's initial .data and a zeroed .bss. Here each overlay's
+.data and .bss are sections of their own (port/CMakeLists.txt renames them); their initial .data is saved at
+startup and copied back, and their .bss cleared, on each scene start.
+
+The copies are byte loops without sanitizer instrumentation: the sections hold ASan's redzones between globals.
+*/
+
+#include <stdlib.h>
+
+#include "port/prelude.h"
+#include "overlay.h"
+
+#define HAL_OVERLAY( name ) \
+    extern u8 __start_ovl_##name##_data[], __stop_ovl_##name##_data[]; \
+    extern u8 __start_ovl_##name##_bss[], __stop_ovl_##name##_bss[];
+HAL_OVERLAY( gacode )
+HAL_OVERLAY( rscode )
+HAL_OVERLAY( gscode )
+HAL_OVERLAY( cacode )
+HAL_OVERLAY( pvcode )
+HAL_OVERLAY( mgcode )
+HAL_OVERLAY( opcode )
+
+typedef struct {
+    const char *name;
+    void ( *init )( void );
+    u8 *data, *dataEnd;
+    u8 *bss, *bssEnd;
+    u8 *initialData;
+} halOverlay_t;
+
+#define HAL_ENTRY( name, init ) \
+    { #name, init, __start_ovl_##name##_data, __stop_ovl_##name##_data, __start_ovl_##name##_bss, \
+      __stop_ovl_##name##_bss, NULL }
+
+/* by SCENE_* */
+static halOverlay_t hal_overlays[] = {
+    HAL_ENTRY( gacode, GA_Init ),
+    HAL_ENTRY( cacode, CA_Init ),
+    HAL_ENTRY( pvcode, PV_Init ),
+    HAL_ENTRY( opcode, OP_Init ),
+    HAL_ENTRY( gscode, GS_Init ),
+    HAL_ENTRY( mgcode, MG_Init ),
+    HAL_ENTRY( rscode, RS_Init ),
+};
+
+__attribute__(( no_sanitize( "address" ) )) static void Hal_Copy( u8 *dst, const u8 *src, uintptr_t size ) {
+    uintptr_t i;
+
+    for ( i = 0; i < size; i++ ) {
+        dst[i] = src[i];
+    }
+}
+
+__attribute__(( no_sanitize( "address" ) )) static void Hal_Clear( u8 *dst, uintptr_t size ) {
+    uintptr_t i;
+
+    for ( i = 0; i < size; i++ ) {
+        dst[i] = 0;
+    }
+}
+
+/* saves each overlay's initial .data, before any game code runs */
+__attribute__(( constructor )) static void Hal_SaveOverlays( void ) {
+    u32 i;
+
+    for ( i = 0; i < sizeof( hal_overlays ) / sizeof( hal_overlays[0] ); i++ ) {
+        halOverlay_t *o = &hal_overlays[i];
+        uintptr_t size = (uintptr_t)( o->dataEnd - o->data );
+        o->initialData = malloc( size ? size : 1 );
+        Hal_Copy( o->initialData, o->data, size );
+    }
+}
+
+void ( *Port_LoadOverlay( s32 scene ) )( void ) {
+    halOverlay_t *o;
+
+    if ( scene < 0 || scene >= (s32)( sizeof( hal_overlays ) / sizeof( hal_overlays[0] ) ) ) {
+        return NULL;
+    }
+    o = &hal_overlays[scene];
+    Hal_Copy( o->data, o->initialData, (uintptr_t)( o->dataEnd - o->data ) );
+    Hal_Clear( o->bss, (uintptr_t)( o->bssEnd - o->bss ) );
+    hal_log( "hal_ovl: scene %d, %s (.data 0x%lX bytes, .bss 0x%lX bytes)\n", scene, o->name,
+             (unsigned long)( o->dataEnd - o->data ), (unsigned long)( o->bssEnd - o->bss ) );
+    return o->init;
+}

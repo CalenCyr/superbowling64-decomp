@@ -1,0 +1,26 @@
+/*
+main.c -- the port's entry point: loads the ROM, runs the game's main (which starts the boot thread), then the
+threads
+
+Usage: sb64 [rom.z64]. Environment: SB64_ROM (the ROM, when no argument is given), SB64_TRACE (log the HAL's
+events to stderr), SB64_SECONDS (stop after that many seconds of retraces), SB64_FAST (no waiting for the 60 Hz
+retrace: a retrace whenever no thread is ready).
+*/
+
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "port/prelude.h"
+
+void game_main( void );
+
+#undef main
+int main( int argc, char **argv ) {
+    const char *rom = argc > 1 ? argv[1] : getenv( "SB64_ROM" );
+
+    hal_trace = getenv( "SB64_TRACE" ) != NULL;
+    hal_rom_init( rom != NULL ? rom : SB64_ROOT "/rom.z64" );
+    game_main();
+    hal_os_run();
+    return 0;
+}

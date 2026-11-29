@@ -1,0 +1,454 @@
+/*
+hal_os.c -- libultra's threads, message queues and events, as cooperative coroutines on one OS thread
+
+Each libultra thread is a ucontext coroutine with a host stack of its own (the game's stacks are far too small
+for host code). The semantics are libultra's: a thread runs until it blocks; osSendMesg and osStartThread make the
+woken thread ready and switch to it at once when its priority is higher than the running one's; among ready
+threads the highest priority runs, first come first served within a priority. Every switch goes through the
+scheduler loop (hal_os_run), which also stands for the interrupts: it posts the 60 Hz retrace and the RSP and RDP
+completions that the task calls left pending, and sleeps when no thread is ready.
+
+A thread that lowers itself to OS_PRIORITY_IDLE (Boot_Thread, whose idle loop spins) is never resumed: the
+scheduler loop is the idle thread.
+*/
+
+#define _GNU_SOURCE
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <ucontext.h>
+
+#include "port/prelude.h"
+
+#if defined( __SANITIZE_ADDRESS__ )
+#define HAL_ASAN 1
+#elif defined( __has_feature )
+#if __has_feature( address_sanitizer )
+#define HAL_ASAN 1
+#endif
+#endif
+#ifdef HAL_ASAN
+#include <sanitizer/common_interface_defs.h>
+#endif
+
+#define HAL_MAX_THREADS     16
+#define HAL_STACK_SIZE      ( 1 << 20 )
+#define HAL_RETRACE_NS      ( 1000000000LL / 60 )
+
+typedef struct {
+    OSThread *thread;
+    ucontext_t context;
+    void *stack;
+    void ( *entry )( void * );
+    void *arg;
+} halThread_t;
+
+static halThread_t hal_threads[HAL_MAX_THREADS];
+static s32 hal_numThreads;
+static ucontext_t hal_schedContext;
+static OSThread *hal_running;               /* the thread running, NULL in the scheduler loop */
+static OSThread *hal_readyQueue;            /* ready threads, by priority, linked through next */
+#ifdef HAL_ASAN
+static void *hal_schedFakeStack;
+static const void *hal_schedStackBottom;     /* the scheduler loop's stack, as ASan reports it on a switch */
+static size_t hal_schedStackSize;
+#endif
+
+s32 hal_trace;
+
+void hal_log( const char *fmt, ... ) {
+    va_list args;
+
+    if ( !hal_trace ) {
+        return;
+    }
+    va_start( args, fmt );
+    vfprintf( stderr, fmt, args );
+    va_end( args );
+}
+
+/* ===== Queues of threads ===== */
+
+/* inserts t into the queue after every thread of its priority or higher */
+static void Hal_Enqueue( OSThread **queue, OSThread *t ) {
+    while ( *queue != NULL && ( *queue )->priority >= t->priority ) {
+        queue = &( *queue )->next;
+    }
+    t->next = *queue;
+    *queue = t;
+    t->queue = queue;
+}
+
+static OSThread *Hal_Dequeue( OSThread **queue ) {
+    OSThread *t = *queue;
+
+    if ( t != NULL ) {
+        *queue = t->next;
+        t->next = NULL;
+        t->queue = NULL;
+    }
+    return t;
+}
+
+static void Hal_Remove( OSThread **queue, OSThread *t ) {
+    while ( *queue != NULL ) {
+        if ( *queue == t ) {
+            *queue = t->next;
+            t->next = NULL;
+            t->queue = NULL;
+            return;
+        }
+        queue = &( *queue )->next;
+    }
+}
+
+static halThread_t *Hal_Find( OSThread *t ) {
+    s32 i;
+
+    for ( i = 0; i < hal_numThreads; i++ ) {
+        if ( hal_threads[i].thread == t ) {
+            return &hal_threads[i];
+        }
+    }
+    fprintf( stderr, "hal_os: unknown thread %p\n", (void *)t );
+    abort();
+}
+
+/* ===== Switching ===== */
+
+/* leaves the running thread (already queued where it waits, or not at all) for the scheduler loop; final: the
+   thread is never resumed */
+static void Hal_Leave( s32 final ) {
+    halThread_t *h = Hal_Find( hal_running );
+#ifdef HAL_ASAN
+    void *fake = NULL;
+    __sanitizer_start_switch_fiber( final ? NULL : &fake, hal_schedStackBottom, hal_schedStackSize );
+#endif
+    swapcontext( &h->context, &hal_schedContext );
+#ifdef HAL_ASAN
+    __sanitizer_finish_switch_fiber( fake, &hal_schedStackBottom, &hal_schedStackSize );
+#endif
+}
+
+static void Hal_SwitchToScheduler( void ) {
+    Hal_Leave( FALSE );
+}
+
+/* makes t ready; when it outranks the running thread, the running one yields to it */
+static void Hal_MakeReady( OSThread *t ) {
+    t->state = OS_STATE_RUNNABLE;
+    Hal_Enqueue( &hal_readyQueue, t );
+    if ( hal_running != NULL && t->priority > hal_running->priority ) {
+        hal_running->state = OS_STATE_RUNNABLE;
+        Hal_Enqueue( &hal_readyQueue, hal_running );
+        Hal_SwitchToScheduler();
+    }
+}
+
+static void Hal_ThreadStart( void ) {
+    halThread_t *h = Hal_Find( hal_running );
+
+#ifdef HAL_ASAN
+    __sanitizer_finish_switch_fiber( NULL, &hal_schedStackBottom, &hal_schedStackSize );
+#endif
+    h->entry( h->arg );
+    /* a libultra thread that returns stops */
+    hal_log( "hal_os: thread %d returned\n", h->thread->id );
+    h->thread->state = OS_STATE_STOPPED;
+    Hal_Leave( TRUE );
+    abort();
+}
+
+/* ===== Threads ===== */
+
+void osCreateThread( OSThread *t, OSId id, void ( *entry )( void * ), void *arg, void *sp, OSPri pri ) {
+    halThread_t *h;
+
+    if ( hal_numThreads == HAL_MAX_THREADS ) {
+        fprintf( stderr, "hal_os: too many threads\n" );
+        abort();
+    }
+    h = &hal_threads[hal_numThreads++];
+    memset( t, 0, sizeof( *t ) );
+    t->id = id;
+    t->priority = pri;
+    t->state = OS_STATE_STOPPED;
+    h->thread = t;
+    h->entry = entry;
+    h->arg = arg;
+    h->stack = malloc( HAL_STACK_SIZE );
+    getcontext( &h->context );
+    h->context.uc_stack.ss_sp = h->stack;
+    h->context.uc_stack.ss_size = HAL_STACK_SIZE;
+    h->context.uc_link = NULL;
+    makecontext( &h->context, Hal_ThreadStart, 0 );
+    hal_log( "hal_os: thread %d created, priority %d\n", id, pri );
+}
+
+void osStartThread( OSThread *t ) {
+    if ( t->state == OS_STATE_STOPPED ) {
+        Hal_MakeReady( t );
+    }
+}
+
+void osSetThreadPri( OSThread *t, OSPri pri ) {
+    if ( t == NULL ) {
+        t = hal_running;
+    }
+    if ( pri == OS_PRIORITY_IDLE && t == hal_running ) {
+        /* the idle thread: the scheduler loop takes its place, and it is never resumed */
+        hal_log( "hal_os: thread %d is now the idle thread\n", t->id );
+        t->priority = pri;
+        t->state = OS_STATE_WAITING;
+        Hal_Leave( TRUE );
+        abort();
+    }
+    t->priority = pri;
+    if ( t->state == OS_STATE_RUNNABLE ) {
+        Hal_Remove( &hal_readyQueue, t );
+        Hal_Enqueue( &hal_readyQueue, t );
+    }
+    if ( hal_running != NULL && hal_readyQueue != NULL && hal_readyQueue->priority > hal_running->priority ) {
+        hal_running->state = OS_STATE_RUNNABLE;
+        Hal_Enqueue( &hal_readyQueue, hal_running );
+        Hal_SwitchToScheduler();
+    }
+}
+
+OSPri osGetThreadPri( OSThread *t ) {
+    return ( t == NULL ? hal_running : t )->priority;
+}
+
+/* ===== Message queues ===== */
+
+void osCreateMesgQueue( OSMesgQueue *mq, OSMesg *msg, s32 count ) {
+    mq->mtqueue = NULL;
+    mq->fullqueue = NULL;
+    mq->validCount = 0;
+    mq->first = 0;
+    mq->msgCount = count;
+    mq->msg = msg;
+}
+
+s32 osSendMesg( OSMesgQueue *mq, OSMesg msg, s32 flag ) {
+    while ( mq->validCount >= mq->msgCount ) {
+        if ( flag != OS_MESG_BLOCK || hal_running == NULL ) {
+            return -1;
+        }
+        hal_running->state = OS_STATE_WAITING;
+        Hal_Enqueue( &mq->fullqueue, hal_running );
+        Hal_SwitchToScheduler();
+    }
+    mq->msg[( mq->first + mq->validCount ) % mq->msgCount] = msg;
+    mq->validCount++;
+    if ( mq->mtqueue != NULL ) {
+        Hal_MakeReady( Hal_Dequeue( &mq->mtqueue ) );
+    }
+    return 0;
+}
+
+s32 osJamMesg( OSMesgQueue *mq, OSMesg msg, s32 flag ) {
+    while ( mq->validCount >= mq->msgCount ) {
+        if ( flag != OS_MESG_BLOCK || hal_running == NULL ) {
+            return -1;
+        }
+        hal_running->state = OS_STATE_WAITING;
+        Hal_Enqueue( &mq->fullqueue, hal_running );
+        Hal_SwitchToScheduler();
+    }
+    mq->first = ( mq->first + mq->msgCount - 1 ) % mq->msgCount;
+    mq->msg[mq->first] = msg;
+    mq->validCount++;
+    if ( mq->mtqueue != NULL ) {
+        Hal_MakeReady( Hal_Dequeue( &mq->mtqueue ) );
+    }
+    return 0;
+}
+
+s32 osRecvMesg( OSMesgQueue *mq, OSMesg *msg, s32 flag ) {
+    while ( mq->validCount == 0 ) {
+        if ( flag == OS_MESG_NOBLOCK ) {
+            return -1;
+        }
+        if ( hal_running == NULL ) {
+            fprintf( stderr, "hal_os: blocking receive outside a thread\n" );
+            abort();
+        }
+        hal_running->state = OS_STATE_WAITING;
+        Hal_Enqueue( &mq->mtqueue, hal_running );
+        Hal_SwitchToScheduler();
+    }
+    if ( msg != NULL ) {
+        *msg = mq->msg[mq->first];
+    }
+    mq->first = ( mq->first + 1 ) % mq->msgCount;
+    mq->validCount--;
+    if ( mq->fullqueue != NULL ) {
+        Hal_MakeReady( Hal_Dequeue( &mq->fullqueue ) );
+    }
+    return 0;
+}
+
+/* ===== Events ===== */
+
+typedef struct {
+    OSMesgQueue *queue;
+    OSMesg msg;
+} halEvent_t;
+
+static halEvent_t hal_events[OS_NUM_EVENTS];
+static halEvent_t hal_viEvent;
+static u32 hal_viRetraceCount = 1;
+static u32 hal_retraces;
+static u32 hal_pendingEvents;               /* bit per OS_EVENT_*: raised, delivered by the scheduler loop */
+static void *hal_viCurrentFb;
+static void *hal_viNextFb;
+
+void osSetEventMesg( OSEvent event, OSMesgQueue *mq, OSMesg msg ) {
+    hal_events[event].queue = mq;
+    hal_events[event].msg = msg;
+}
+
+/* raises event, as its interrupt would: the scheduler loop posts its message once the running thread blocks */
+void hal_raise_event( OSEvent event ) {
+    hal_pendingEvents |= 1 << event;
+}
+
+static void Hal_PostEvents( void ) {
+    s32 event;
+
+    while ( hal_pendingEvents != 0 ) {
+        for ( event = 0; event < OS_NUM_EVENTS; event++ ) {
+            if ( hal_pendingEvents & ( 1 << event ) ) {
+                hal_pendingEvents &= ~( 1 << event );
+                if ( hal_events[event].queue != NULL ) {
+                    osSendMesg( hal_events[event].queue, hal_events[event].msg, OS_MESG_NOBLOCK );
+                }
+            }
+        }
+    }
+}
+
+void osCreateViManager( OSPri pri ) {
+}
+
+void osViSetEvent( OSMesgQueue *mq, OSMesg msg, u32 retraceCount ) {
+    hal_viEvent.queue = mq;
+    hal_viEvent.msg = msg;
+    hal_viRetraceCount = retraceCount;
+}
+
+void osViSwapBuffer( void *frameBufPtr ) {
+    hal_viNextFb = frameBufPtr;
+}
+
+void *osViGetCurrentFramebuffer( void ) {
+    return hal_viCurrentFb;
+}
+
+void *osViGetNextFramebuffer( void ) {
+    return hal_viNextFb;
+}
+
+static void Hal_Retrace( void ) {
+    hal_retraces++;
+    hal_viCurrentFb = hal_viNextFb;
+    if ( hal_viEvent.queue != NULL && hal_retraces % hal_viRetraceCount == 0 ) {
+        osSendMesg( hal_viEvent.queue, hal_viEvent.msg, OS_MESG_NOBLOCK );
+    }
+}
+
+/* ===== RSP tasks: nothing is drawn or mixed yet; a task completes at once ===== */
+
+void osSpTaskLoad( OSTask *task ) {
+}
+
+void osSpTaskStartGo( OSTask *task ) {
+    hal_raise_event( OS_EVENT_SP );
+    if ( task->t.type == M_GFXTASK ) {
+        hal_raise_event( OS_EVENT_DP );
+    }
+}
+
+void osSpTaskYield( void ) {
+}
+
+OSYieldResult osSpTaskYielded( OSTask *task ) {
+    return 0;
+}
+
+/* ===== Time and interrupts ===== */
+
+static s64 Hal_Now( void ) {
+    struct timespec ts;
+
+    clock_gettime( CLOCK_MONOTONIC, &ts );
+    return (s64)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+}
+
+static s64 hal_startTime;
+
+OSTime osGetTime( void ) {
+    /* the CPU counter runs at 46.875 MHz: 3 counts every 64 ns */
+    return (OSTime)( Hal_Now() - hal_startTime ) * 3 / 64;
+}
+
+OSIntMask osSetIntMask( OSIntMask mask ) {
+    static OSIntMask current = OS_IM_ALL;
+    OSIntMask previous = current;
+
+    current = mask;
+    return previous;
+}
+
+/* ===== The scheduler loop ===== */
+
+void hal_os_run( void ) {
+    s64 nextRetrace;
+    s64 limit = 0;
+    s32 fast = getenv( "SB64_FAST" ) != NULL;
+    const char *seconds = getenv( "SB64_SECONDS" );
+
+    hal_startTime = Hal_Now();
+    nextRetrace = hal_startTime + HAL_RETRACE_NS;
+    if ( seconds != NULL ) {
+        limit = (s64)( atof( seconds ) * 60 );
+    }
+    for ( ;; ) {
+        OSThread *t;
+
+        Hal_PostEvents();
+        if ( fast ? hal_readyQueue == NULL : Hal_Now() >= nextRetrace ) {
+            Hal_Retrace();
+            nextRetrace += HAL_RETRACE_NS;
+            if ( limit != 0 && hal_retraces >= limit ) {
+                hal_log( "hal_os: %u retraces, stopping\n", hal_retraces );
+                return;
+            }
+            continue;
+        }
+        t = Hal_Dequeue( &hal_readyQueue );
+        if ( t == NULL ) {
+            struct timespec ts;
+            ts.tv_sec = nextRetrace / 1000000000LL;
+            ts.tv_nsec = nextRetrace % 1000000000LL;
+            clock_nanosleep( CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL );
+            continue;
+        }
+        hal_running = t;
+        t->state = OS_STATE_RUNNING;
+        {
+            halThread_t *h = Hal_Find( t );
+#ifdef HAL_ASAN
+            __sanitizer_start_switch_fiber( &hal_schedFakeStack, h->stack, HAL_STACK_SIZE );
+#endif
+            swapcontext( &hal_schedContext, &h->context );
+#ifdef HAL_ASAN
+            __sanitizer_finish_switch_fiber( hal_schedFakeStack, NULL, NULL );
+#endif
+        }
+        hal_running = NULL;
+    }
+}

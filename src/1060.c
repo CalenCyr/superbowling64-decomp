@@ -85,7 +85,11 @@ void main( void ) {
     __osInitialize_common();
     __osInitialize_autodetect();
     D_800A2FE4 = 0;
+#ifndef TARGET_NATIVE
     memset( boot_staticFile, 0, RAM_END - (u32)boot_staticFile );
+#else
+    Port_ClearStaticRam();
+#endif
     sched_framebuffers[0] = (u16 *)SCHED_FRAMEBUFFER( 0 );
     sched_framebuffers[1] = (u16 *)SCHED_FRAMEBUFFER( 1 );
     sched_framebuffers[2] = (u16 *)SCHED_FRAMEBUFFER( 2 );
@@ -195,12 +199,19 @@ void Main_Thread( void *arg ) {
     osInvalDCache( &fat_table, fat_ROM_END - fat_ROM_START );
     boot_dmaRequest.hdr.pri = OS_MESG_PRI_NORMAL;
     boot_dmaRequest.hdr.retQueue = &boot_dmaQueue;
+#ifndef TARGET_NATIVE
     boot_dmaRequest.dramAddr = &fat_table;
     boot_dmaRequest.devAddr = (u32)fat_ROM_START;
     boot_dmaRequest.size = fat_ROM_END - fat_ROM_START;
     osEPiStartDma( boot_romHandle, &boot_dmaRequest, OS_READ );
     osRecvMesg( &boot_dmaQueue, NULL, OS_MESG_BLOCK );
+#else
+    Port_LoadFatTable();    /* the file's 32-bit name pointers become host pointers */
+#endif
     FAT_ReadFile( "IDX     SYS", str_files, FAT_GetFileSize( "IDX     SYS" ), 0 );
+#ifdef TARGET_NATIVE
+    Port_ConvertIdx( str_files, FAT_GetFileSize( "IDX     SYS" ) );
+#endif
     osInvalDCache( boot_staticFile, knstatic_ROM_END - knstatic_ROM_START );
     FAT_ReadFile( "KNSTATICSYS", boot_staticFile, FAT_GetFileSize( "KNSTATICSYS" ), 0 );
     Cont_Init();
@@ -209,7 +220,12 @@ void Main_Thread( void *arg ) {
     osStartThread( &boot_contThread );
     osCreateThread( &boot_gameThread, 5, Game_Thread, arg, &boot_gameStack[GAME_STACK_SIZE / sizeof( u64 )], 8 );
     osStartThread( &boot_gameThread );
+#ifndef TARGET_NATIVE
     Sound_Init();
+#else
+    /* not yet in the native port: the wave banks and the SE table (BGMPTR, SEPTR, BFX) need their disk-to-runtime
+       converters before the sound driver can start (docs/porting.md) */
+#endif
 
     for ( ;; ) {
         osRecvMesg( &sched_queue, &msg, OS_MESG_BLOCK );
@@ -498,6 +514,18 @@ void Game_Thread( void *arg ) {
             Mem_Reset( NULL, NULL );
             Cache_Clear();
             Obj_ClearList();
+#ifdef TARGET_NATIVE
+            /* the overlays are linked in: their files are not read, but each scene start still restores its
+               overlay's .data and clears its .bss */
+            {
+                void ( *init )( void ) = Port_LoadOverlay( game_scene );
+
+                if ( init != NULL ) {
+                    Rumble_StartBoth();
+                    init();
+                }
+            }
+#else
             switch ( game_scene ) {
             case SCENE_GACODE:
                 i = FAT_GetFileSize( "GACODE  SYS" );
@@ -563,6 +591,7 @@ void Game_Thread( void *arg ) {
                 OP_Init();
                 break;
             }
+#endif
             game_loadedScene = game_scene;
         }
 

@@ -9,7 +9,11 @@
 #include "functions.h"
 
 #define BOOT_STACK_SIZE     0x200       /* bytes of stack of each boot thread */
+#ifndef TARGET_NATIVE
 #define RAM_END             0x80400000  /* end of the 4 MB of RDRAM, in KSEG0 */
+#else
+#define RAM_END             ( (uintptr_t)port_ram + PORT_RAM_SIZE )  /* the native port's (port/include/port/port.h) */
+#endif
 #define SCREEN_WIDTH        320         /* pixels of the framebuffers of sched_framebuffers */
 #define SCREEN_HEIGHT       240
 #define SCREEN_FB_SIZE      ( SCREEN_WIDTH * SCREEN_HEIGHT * 2 )  /* bytes of one RGBA5551 framebuffer */
@@ -17,7 +21,12 @@
 /* The RAM above the link: the heap from HEAP_START, then the three framebuffers filling the top of RDRAM. Plain
    numbers, not linker symbols: main loads them as lui/ori constants. The link asserts that everything it places
    (the largest overlay's bss) ends at or below HEAP_START (undefined_syms.txt). */
+#ifndef TARGET_NATIVE
 #define HEAP_START          0x80150000
+#else
+/* the native port: the same layout in a host allocation (port/include/port/port.h) */
+#define HEAP_START          ( (uintptr_t)port_ram )
+#endif
 #define SCHED_FRAMEBUFFER( i )  ( RAM_END - ( 3 - ( i ) ) * SCREEN_FB_SIZE )  /* framebuffer i of 3 */
 #define HEAP_END            ( SCHED_FRAMEBUFFER( 0 ) - 1 )  /* the heap's last byte, below the framebuffers */
 

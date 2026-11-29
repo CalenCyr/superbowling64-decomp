@@ -1,0 +1,46 @@
+/*
+port.h -- what the game's TARGET_NATIVE code calls in the port (port/hal), and the HAL's internal interface
+
+Included by prelude.h (so every game unit sees it) and by the HAL's own files.
+*/
+
+#ifndef PORT_PORT_H
+#define PORT_PORT_H
+
+#include "libultra.h"
+
+/* ===== hal_mem.c: host allocations in place of the N64's fixed RAM ===== */
+
+/* The RAM above the link on the N64, HEAP_START to RAM_END: the heap, then the three framebuffers. The port keeps
+   the shape with a heap twice the retail size, which absorbs the growth of 64-bit structs. */
+#define PORT_RETAIL_HEAP_SIZE   ( 0x80400000 - 0x80150000 - 3 * 320 * 240 * 2 )
+#define PORT_RAM_SIZE           ( 2 * PORT_RETAIL_HEAP_SIZE + 3 * 320 * 240 * 2 )
+extern u8 port_ram[PORT_RAM_SIZE];
+
+/* main's boot memset, from boot_staticFile to the end of RDRAM: clears what it covered (KNSTATICSYS, the RDP
+   FIFO, the heap and the framebuffers; the overlays' sections start cleared and are reset at each scene start) */
+void Port_ClearStaticRam( void );
+
+/* ===== hal_rom.c: the user's ROM ===== */
+
+/* Main_Thread's DMA of the BW64FAT file into fat_table: reads the disk layout (big-endian words, 32-bit name
+   pointers into the file) and builds the runtime table */
+void Port_LoadFatTable( void );
+/* the "IDX     SYS" file: its big-endian words to host order, in place */
+void Port_ConvertIdx( u32 *words, s32 size );
+
+/* ===== hal_ovl.c: the overlays, linked in ===== */
+
+/* restores the .data of scene's overlay and clears its .bss, as loading its file does on the N64; returns its
+   init function, or NULL for an unknown scene */
+void ( *Port_LoadOverlay( s32 scene ) )( void );
+
+/* ===== HAL internals ===== */
+
+void hal_os_run( void );                    /* runs the threads that main started, for ever */
+void hal_rom_init( const char *path );      /* maps the ROM, verifying its SHA-1; exits on failure */
+const u8 *hal_rom_data( u32 offset, u32 size );  /* bounds-checked view of the ROM image; NULL if outside */
+void hal_log( const char *fmt, ... );       /* stderr, when SB64_TRACE is set */
+extern s32 hal_trace;
+
+#endif
