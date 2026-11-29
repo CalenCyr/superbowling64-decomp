@@ -13,12 +13,14 @@ This repository contains no game code, assets or ROM. You need your own copy of 
 
 | | matched under the rules | bytes matched |
 |---|---|---|
-| all code | 904 / 905 functions | 333,720 / 335,856 bytes (99.4%) |
-| game | 575 / 576 functions | 258,604 / 260,740 bytes (99.2%) |
+| all code | 904 / 905 functions | 335,256 / 335,856 bytes (99.8%) |
+| game | 575 / 576 functions | 260,140 / 260,740 bytes (99.8%) |
 | libultra | 329 / 329 functions | 75,116 / 75,116 bytes (100%) |
 
 "Matched under the rules" counts functions whose bytes match *and* whose source passes the project's code rules
-(no fake matches); 10 hand-written assembly helpers are listed separately as original assembly. Run `make report` for current numbers; live progress is on
+(no fake matches); 11 functions that were hand-written assembly in the original (libkmc's 64-bit math helpers and
+the boot entry point) are listed separately as original assembly. Their `.s` files are their source, so their units
+count as complete and their 1,536 bytes as matched; 333,720 bytes (99.4%) are compiled from C. Run `make report` for current numbers; live progress is on
 [ByteMatch](https://bytematch.dev/CalenCyr/superbowling64-decomp), updated by CI on every push to `main`.
 
 ## Documentation

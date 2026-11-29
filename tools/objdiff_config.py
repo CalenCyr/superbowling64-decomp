@@ -1,12 +1,22 @@
 #!/usr/bin/env python3
 """Write objdiff.json: one unit per C file (base = build/, target = expected/), one per libultra archive member that
 superbowling.yaml links (base = build/ultralib/, target = expected/), plus every asm-only code unit as target-only,
-so progress counts the whole code image. `metadata.complete` (ByteMatch) marks units fully built from source."""
+so progress counts the whole code image. `metadata.complete` (ByteMatch) marks units fully built from source; a unit
+whose only assembly is functions listed `original-asm` in config/rules.txt (written in assembly in the original, so
+the .s is their source) counts as complete too."""
 import json, re
 from pathlib import Path
 
 ULTRALIB = Path("build/ultralib/K/libgultra_rom/src")
 ULTRALIB_SRC = Path("lib/ultralib/src")
+ORIGINAL_ASM = {ln[1] for ln in (l.split("#", 1)[0].split() for l in open("config/rules.txt"))
+                if len(ln) == 2 and ln[0] == "original-asm"}
+
+
+def complete(asm_funcs):
+    """A unit is complete when each function it still takes from assembly was assembly in the original."""
+    return all(f in ORIGINAL_ASM for f in asm_funcs)
+
 
 units = []
 for c in sorted(Path("src").rglob("*.c")):
@@ -17,7 +27,7 @@ for c in sorted(Path("src").rglob("*.c")):
         "target_path": str(Path("expected") / o),
         "metadata": {
             "source_path": str(c),
-            "complete": "INCLUDE_ASM(" not in c.read_text(),
+            "complete": complete(re.findall(r"INCLUDE_ASM\([^,]*,\s*(\w+)\s*\)", c.read_text())),
             "progress_categories": ["libultra" if "libultra" in c.parts else "game"],
         },
     })
@@ -47,7 +57,8 @@ for s in sorted(Path("asm").rglob("*.s")):
     units.append({
         "name": str(s.with_suffix("")),
         "target_path": str(Path("expected") / o),
-        "metadata": {"complete": False, "progress_categories": ["libultra" if "libultra" in s.parts else "game"]},
+        "metadata": {"complete": complete(re.findall(r"^glabel (\w+)", s.read_text(), re.M) or [None]),
+                     "progress_categories": ["libultra" if "libultra" in s.parts else "game"]},
     })
 
 config = {

@@ -86,7 +86,7 @@ clean:
 expected: gate
 	rm -rf expected && mkdir -p expected && cp -r $(BUILD) expected/$(BUILD)
 
-objdiff.json: $(C_FILES) $(LIBULTRA) superbowling.yaml tools/objdiff_config.py
+objdiff.json: $(C_FILES) $(LIBULTRA) superbowling.yaml tools/objdiff_config.py config/rules.txt
 	python3 tools/objdiff_config.py
 
 report: all objdiff.json
