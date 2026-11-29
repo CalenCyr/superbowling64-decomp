@@ -373,9 +373,9 @@ static void Hal_Retrace( void ) {
     }
 }
 
-/* ===== RSP tasks: nothing is drawn or mixed yet ===== */
+/* ===== RSP tasks ===== */
 
-/* An audio task completes at once. A graphics task completes at the next retrace, as a renderer presenting with
+/* An audio task completes at once: its commands already ran as the synthesizer added them (hal_adsp.c). A graphics task completes at the next retrace, as a renderer presenting with
    vertical sync would: the game's scheduler only paces itself through the VI framebuffers once the first swap
    happened, so tasks that completed at once would let the game thread run hundreds of frames before it. */
 

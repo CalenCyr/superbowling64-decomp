@@ -2,7 +2,7 @@
 
 This is a design for building Super Bowling 64 as a native program for Windows, Linux and macOS from the
 reconstructed source in `src/`. It describes how the game touches the N64's hardware and SDK today, and how a
-port should replace each of those interfaces with native APIs at the source level. Stages 1 to 4 are implemented in
+port should replace each of those interfaces with native APIs at the source level. Stages 1 to 5 are implemented in
 `port/` (see the staged plan); the matching build is not affected by them.
 
 Two kinds of statement appear below:
@@ -268,7 +268,8 @@ Either way, the semantics come from how `src/19F50.c`-`src/1E140.c` use each com
 pointers, the `A_INIT`/`A_CONTINUE`/`A_LOOP` flags) and from the public command layout in `include/n_libaudio.h`.
 `osAiSetFrequency` becomes the device rate (22050 Hz, or host resampling), `osAiSetNextBuffer` queues a frame,
 and `osAiGetLength` returns the queued sample count, so `Snd_NextFrameSize` keeps the queue steady with the
-host device instead of the AI. Sample DMA from `bgmwbk`/`sewbk` reads the mapped ROM.
+host device instead of the AI. Sample DMA from `bgmwbk`/`sewbk` reads the mapped ROM. Stage 5 implements the
+second way (below).
 
 ### Input and rumble
 
@@ -518,12 +519,67 @@ leave the matching build's bytes unchanged (`make gate`).
    character, lane, Rumble Pak prompt), then `key.X@T+3` every 10 retraces from 3800 (a tap reaches each
    throw's swing early in its window, which knocks pins down). Game select's menu is task 700, the results
    (`rscode`) start at retrace 18370 (task 9185); `SB64_SHOT=700,6200,9400` captures the three.
-5. **Audio.** `hal_audio_run` executing the command list, with the AI calls on an SDL audio stream. Exit
-   criterion: BGM and effects play at the correct pitch, and the queue stays steady when the window's refresh rate changes.
+5. **Audio.** The 15 commands natively, with the AI calls on an SDL audio stream. Exit criterion: BGM and effects
+   play at the correct pitch, and the queue stays steady when the window's refresh rate changes.
+
+   Implemented in `port/`: the second of the two ways above. `port/include/port/audio.h`, which
+   `include/n_libaudio.h` includes at its end under `TARGET_NATIVE`, redefines the command macros (abi.h's
+   `aClearBuffer`, `aMix`, `aSetVolume`, `aDMEMMove`, `aLoadADPCM`, `aSetLoop`, and n_libaudio.h's own) so that
+   each one runs its native function in `hal_adsp.c` as the synthesizer adds it, and still advances the list
+   pointer, so the synthesizer counts its commands as before. This was chosen over executing the list because the
+   N64 layouts pack host addresses into 24-bit fields (`n_aADPCMdec`'s and `n_aResample`'s state in `w0`) that a
+   widened `Acmd` could not hold without new layouts; called directly, every state, codebook and RDRAM buffer
+   is a host pointer, and the frame runs at the point the RSP task used to be built. The audio task itself then
+   completes at once (`osSpTaskStartGo`).
+
+   The commands work on a 4 KB host buffer that stands for DMEM, addressed by the synthesizer's offsets
+   (`N_DMEM_*`, `N_DECODE_BUFFER`, `N_FX_BUFFER_*`), in host-order `s16`:
+
+   | command | native behaviour (from the game's use) |
+   |---|---|
+   | `n_aLoadBuffer`, `n_aSaveBuffer`, `aClearBuffer`, `aDMEMMove` | copies between RDRAM and DMEM, clears, moves |
+   | `aLoadADPCM` | loads the codebook (or the low-pass's coefficients, `Synth_RunLowPass`) |
+   | `aSetLoop`, `n_aADPCMdec` | VADPCM: writes the 16 samples of the frame decoded before (the state's, zeroes with `N_ADPCM_INIT`, the loop state with `N_ADPCM_LOOP`), then decodes the 9-byte frames loaded at DMEM 0 (from the alignment offset) with the order-2 predictors of the book; the state keeps the last frame. Saturates where a sample overflows |
+   | `n_aResample`, `n_aResampleOut` | one frame of 184 samples at `pitch / 0x8000` input samples each, cubic (Catmull-Rom) interpolation two samples behind the input; the state keeps four samples and the fraction, so the input consumed equals the count the synthesizer decoded; output page `n` is DMEM `n * 0x170` (a voice's is 0) |
+   | `aSetVolume`, `n_aEnvMixer` | the three settings `Synth_MixFrame` sends (left target and step, left volume with the dry and wet gains, right target and step), then the frame at DMEM 0 into the main and effect buses; the volumes step every 8 samples (as `Synth_RampVolume` models them) toward their targets, interpolated across the 8 |
+   | `aMix` | adds one frame times a signed 1.15 gain, saturating |
+   | `n_aPoleFilter` | one-pole low-pass in place, `y = ( gain * x + c * y[-1] ) / 0x8000` |
+   | `aInterleaveFrame`, `aSaveFrame` | the main bus's left and right frames into one stereo frame in their place, then saved to the output buffer |
+
+   The effect (the big room by default, `Synth_SetupFx`) is the game's own: its delay lines, feedback and
+   feed-forward run as the commands above. `hal_audio.c` supplies the libaudio helpers it calls:
+   `_init_lpfilter` (gain `fc` and pole `0x7FFF - fc`, for the pole filter above), `_doModFunc` (a triangle
+   modulation of the line's length, for the chorus and flange presets, which the game's sequences can select
+   with command 0xAA), and `alFxParam`/`alFxParamHdl`, which have nothing to do. The decoder was checked
+   against the wave banks: each loop's stored state is the decoded frame that holds the loop start, and the
+   decoder reproduces 75 of the 76 loop states exactly (the last differs in one sample, where the bank's
+   encoder wrapped and this decoder saturates).
+
+   For 64-bit hosts, `TARGET_NATIVE` changes in the game's audio code: a voice's DMA routine returns
+   `N_ALDmaAddr` (a `uintptr_t`; `Audio_DmaRead`, `Synth_DecodeAdpcm`), the effect's delay offsets
+   (`ALDelay.input`, `output`) are signed, since the effect indexes back by `-input`, and the decoder reads a
+   wave table's ROM address through `WAVE_ROM_ADDR`.
+
+   `hal_ai.c` is the AI: `osAiSetFrequency` opens an SDL audio stream at 22050 Hz stereo (SDL resamples to the
+   device), `osAiSetNextBuffer` queues each frame, and `osAiGetLength` reports what is still queued less a margin
+   of two device periods (SDL takes a period at a time; the game's own target is 15% of a frame). The device
+   starts with the margin of silence queued. `osAiGetStatus` reports the FIFO full while more than the last frame
+   is still to play past the margin, as the N64's two-buffer AI FIFO does; without it the queue creeps up, since
+   the usual frame is 736 samples where two retraces play 735 and `Snd_NextFrameSize` makes a short frame only
+   once the queue has come back into range. The game makes a frame every other retrace of the port's own 60 Hz
+   timer and counts the sequencer's time in output samples, so neither the window's vsync nor the frame sizes
+   change pitch or tempo. Without a device (`SB64_AUDIO=0`, none found, or `SB64_FAST`, whose retraces run
+   faster than real time) the queue drains on a virtual clock of 22050 samples per 60 retraces instead.
+
+   Options: `SB64_WAV=path` records every frame as it is queued (22050 Hz stereo 16-bit WAV), with or without a
+   device, including under `SB64_FAST` and `SB64_HIDDEN` (recordings belong under the ignored `build-port/`);
+   `SB64_AUDIO=0` plays nothing; `SB64_VOLUME=0..100` scales the device's output (not the recording). At exit the
+   port prints the frames queued, the range of `osAiGetLength` and the FIFO-full and underrun counts; with
+   `SB64_TRACE` it prints them every 300 frames, and each underrun.
 6. **Saves.** Controller Pak requests over a file. Exit criterion: settings and records survive a restart, and a
    corrupted file goes through the game's own repair prompt.
-7. **Cleanup toward B.** Native 2D drawing paths, the audio macros as direct calls, and the coroutine layer
-   replaced with a host frame loop, as each one proves equivalent.
+7. **Cleanup toward B.** Native 2D drawing paths and the coroutine layer replaced with a host frame loop, as
+   each one proves equivalent (the audio macros are direct calls since stage 5).
 
 ## Risks
 
