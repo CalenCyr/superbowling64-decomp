@@ -53,6 +53,20 @@ typedef enum {
 } rBlend_t;
 
 typedef enum {
+    R_CULL_NONE,
+    R_CULL_BACK,                    /* clockwise on screen */
+    R_CULL_FRONT,
+    R_CULL_BOTH
+} rCull_t;
+
+typedef enum {
+    R_FOG_NONE,
+    R_FOG_COMBINED_ALPHA,           /* the blender's first cycle mixes the fog colour in by this alpha */
+    R_FOG_FOG_ALPHA,
+    R_FOG_SHADE_ALPHA
+} rFog_t;
+
+typedef enum {
     R_WRAP_REPEAT,
     R_WRAP_MIRROR,
     R_WRAP_CLAMP
@@ -71,15 +85,20 @@ typedef struct {
     int linear[2];                  /* bilinear filtering */
     rWrap_t wrapS[2], wrapT[2];
     rBlend_t blend;
+    rFog_t fog;
+    float fogColor[4];
     float alphaRef;                 /* discard below this alpha (< 0: no alpha test) */
     int depthTest, depthWrite;
+    int decal;                      /* depth pulled towards the viewer (coplanar decals) */
+    rCull_t cull;
+    int fogShade;                   /* the vertices' shade alpha is the fog factor times w: divided per pixel */
     int scissor[4];                 /* x0, y0, x1, y1 in screen pixels, x1 and y1 exclusive */
 } rState_t;
 
 typedef struct {
     float pos[4];                   /* clip space */
     float uv[2];                    /* texture coordinates, 1.0 = the texture's size */
-    float shade[4];
+    float shade[4];                 /* with rState_t.fogShade, shade[3] is the fog factor times w */
 } rVertex_t;
 
 /* opens the window (scale times 320x240; hidden: no window shown) and the context; 0 on failure */

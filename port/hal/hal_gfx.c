@@ -19,6 +19,7 @@ exit.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <time.h>
 
 #include "port/prelude.h"
@@ -31,7 +32,7 @@ int Hal_WritePng( const char *path, const uint8_t *rgba, int width, int height )
 /* ===== State the commands set ===== */
 
 typedef struct {
-    u8 fmt, siz, palette, cms, cmt, masks, maskt;
+    u8 fmt, siz, palette, cms, cmt, masks, maskt, shifts, shiftt;
     u16 line, tmem;
     u16 uls, ult, lrs, lrt;         /* 10.2 */
 } halTile_t;
@@ -56,7 +57,9 @@ static struct {
     u32 fill;
     u32 geometry;
     u16 scissor[4];                 /* 10.2 */
-    const void *colorImage;
+    const void *colorImage;         /* the framebuffer drawn into (its base, the render target's id) */
+    s32 originX, originY;           /* the colour image's first pixel in it (a camera's view) */
+    s32 toDepth;                    /* the colour image is the depth buffer (its clear) */
     const void *depthImage;
     struct {
         const u8 *src;
@@ -261,6 +264,9 @@ static rTexture_t *Hal_GetTexture( s32 t, s32 *outWidth, s32 *outHeight ) {
                 Hal_Ia16( out, ( (const u16 *)row )[x] );
                 break;
             default:
+                if ( hal_skipped[G_SETTILE] == 0 ) {
+                    hal_log( "hal_gfx: texture format %u, size %u\n", tile->fmt, tile->siz );
+                }
                 Hal_Skip( G_SETTILE, "with a texture format not implemented" );
                 return NULL;
             }
@@ -398,6 +404,14 @@ static void Hal_BuildState( rState_t *s ) {
          m == G_BL_CLR_MEM && b == G_BL_1MA ) {
         s->blend = R_BLEND_ALPHA;
     }
+    /* fog: a first cycle of fog colour * alpha + pixel * (1 - alpha) */
+    p = blender >> 30 & 3, a = blender >> 26 & 3, m = blender >> 22 & 3, b = blender >> 18 & 3;
+    s->fog = R_FOG_NONE;
+    if ( s->mode == R_MODE_COMBINE && p == G_BL_CLR_FOG && m == G_BL_CLR_IN && b == G_BL_1MA ) {
+        s->fog = a == G_BL_A_IN ? R_FOG_COMBINED_ALPHA : a == G_BL_A_FOG ? R_FOG_FOG_ALPHA
+               : a == G_BL_A_SHADE ? R_FOG_SHADE_ALPHA : R_FOG_NONE;
+    }
+    Hal_Colour( s->fogColor, hal_gs.fog );
 
     /* the alpha compare: copy mode drops texels whose alpha is 0; the other modes drop alpha below the blend
        colour's */
@@ -405,14 +419,19 @@ static void Hal_BuildState( rState_t *s ) {
     if ( ( hal_gs.modeL & 3 ) == G_AC_THRESHOLD ) {
         s->alphaRef = s->mode == R_MODE_COPY ? 0.5f : hal_gs.blend[3] / 255.0f;
     }
+    /* coverage times alpha, without blending (the texture-edge modes): the texels below half alpha drop out */
+    if ( s->mode == R_MODE_COMBINE && s->blend == R_BLEND_NONE && ( hal_gs.modeL & CVG_X_ALPHA ) &&
+         s->alphaRef < 0.5f ) {
+        s->alphaRef = 0.5f;
+    }
     if ( s->mode == R_MODE_FILL ) {
         s->alphaRef = -1.0f;
     }
 
-    s->scissor[0] = hal_gs.scissor[0] >> 2;
-    s->scissor[1] = hal_gs.scissor[1] >> 2;
-    s->scissor[2] = ( hal_gs.scissor[2] + 3 ) >> 2;
-    s->scissor[3] = ( hal_gs.scissor[3] + 3 ) >> 2;
+    s->scissor[0] = ( hal_gs.scissor[0] >> 2 ) + hal_gs.originX;
+    s->scissor[1] = ( hal_gs.scissor[1] >> 2 ) + hal_gs.originY;
+    s->scissor[2] = ( ( hal_gs.scissor[2] + 3 ) >> 2 ) + hal_gs.originX;
+    s->scissor[3] = ( ( hal_gs.scissor[3] + 3 ) >> 2 ) + hal_gs.originY;
     if ( s->scissor[2] > R_SCREEN_WIDTH ) {
         s->scissor[2] = R_SCREEN_WIDTH;
     }
@@ -428,8 +447,8 @@ static rWrap_t Hal_Wrap( u8 cm ) {
 /* ===== Rectangles ===== */
 
 static void Hal_Vertex( rVertex_t *v, float x, float y, float u, float t ) {
-    v->pos[0] = x / ( R_SCREEN_WIDTH / 2 ) - 1.0f;
-    v->pos[1] = 1.0f - y / ( R_SCREEN_HEIGHT / 2 );
+    v->pos[0] = ( x + hal_gs.originX ) / ( R_SCREEN_WIDTH / 2 ) - 1.0f;
+    v->pos[1] = 1.0f - ( y + hal_gs.originY ) / ( R_SCREEN_HEIGHT / 2 );
     v->pos[2] = 0.0f;
     v->pos[3] = 1.0f;
     v->uv[0] = u;
@@ -458,7 +477,7 @@ static void Hal_FillRect( u32 w0, u32 w1 ) {
     u32 cycle = Hal_CycleType();
     rState_t s;
 
-    if ( hal_gs.colorImage == hal_gs.depthImage || hal_gs.colorImage == scene_depthBuffer ) {
+    if ( hal_gs.toDepth ) {
         /* the depth buffer's clear */
         R_ClearDepth();
         return;
@@ -488,7 +507,7 @@ static void Hal_TexRect( const Gfx *cmd ) {
     rState_t s;
     float s1, t1, ox, oy;
 
-    if ( hal_gs.colorImage == scene_depthBuffer ) {
+    if ( hal_gs.toDepth ) {
         return;
     }
     Hal_BuildState( &s );
@@ -527,6 +546,386 @@ static void Hal_TexRect( const Gfx *cmd ) {
               ( t1 - oy ) / height );
 }
 
+/* ===== Geometry: matrices, vertices, lights and triangles ===== */
+
+/*
+The vertex commands' semantics, from gbi.h's encodings and the game's use: a vertex is transformed when it is
+loaded, by the modelview matrix (gSPMatrix without G_MTX_PROJECTION, with a stack for G_MTX_PUSH) and the
+projection, then mapped by the viewport into the screen; with G_LIGHTING its normal is lit by the directional
+lights and the ambient light; with G_TEXTURE_GEN its texture coordinates come from the normal and the LookAt
+directions; with G_FOG its shade alpha is the fog factor (gSPFogPosition's multiplier and offset over the screen
+depth). Matrices are row-major and multiply row vectors, as gu builds them. The triangles go to the renderer in
+batches, one for each run of triangles drawn in the same state.
+*/
+
+#define HAL_VERTICES    64
+#define HAL_MTX_DEPTH   32
+#define HAL_LIGHTS      10          /* LookAt X and Y, then up to 8 lights */
+#define HAL_BATCH       ( 3 * 2048 )
+
+typedef struct {
+    float pos[4];                   /* clip space, viewport applied */
+    float shade[4];
+    float s, t;                     /* texture coordinates in texels, gSPTexture's scale applied */
+} halVertex_t;
+
+static struct {
+    float projection[4][4];
+    float modelview[HAL_MTX_DEPTH][4][4];
+    s32 depth;
+    float mvp[4][4];
+    s32 mvpValid;
+    float vscale[3], vtrans[3];     /* the viewport, in screen pixels */
+    u8 lights[HAL_LIGHTS][16];      /* Light_t, by gSPLight's slot */
+    s32 numLights;
+    s16 fogMul, fogOffset;
+    float texScaleS, texScaleT;
+    u8 texTile, texOn;
+    halVertex_t vtx[HAL_VERTICES];
+} hal_geo;
+
+static rVertex_t hal_batch[HAL_BATCH];
+static s32 hal_batchCount;
+static rState_t hal_batchState;
+static float hal_batchTex[2][4];    /* per texture: width, height, uls, ult in texels */
+static float hal_batchShift[2][2];  /* per texture: s and t factors of the tile's shifts */
+
+static void Hal_MtxMul( float out[4][4], const float a[4][4], const float b[4][4] ) {
+    float r[4][4];
+    s32 i, j;
+
+    for ( i = 0; i < 4; i++ ) {
+        for ( j = 0; j < 4; j++ ) {
+            r[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j] + a[i][3] * b[3][j];
+        }
+    }
+    __builtin_memcpy( out, r, sizeof( r ) );
+}
+
+/* an Mtx as guMtxF2L stores it: 16.16 fixed point, the integer halves of the elements, two to a word, then the
+   fractions, read as words so that the host's byte order does not matter */
+static void Hal_LoadMtx( float out[4][4], const void *mtx ) {
+    const u32 *w = mtx;
+    s32 i, j;
+
+    for ( i = 0; i < 4; i++ ) {
+        for ( j = 0; j < 4; j++ ) {
+            u32 hi = w[i * 2 + j / 2], lo = w[8 + i * 2 + j / 2];
+            u32 ip = j & 1 ? hi & 0xFFFF : hi >> 16;
+            u32 fp = j & 1 ? lo & 0xFFFF : lo >> 16;
+
+            out[i][j] = (s32)( ip << 16 | fp ) / 65536.0f;
+        }
+    }
+}
+
+static void Hal_Matrix( u32 w0, uintptr_t w1 ) {
+    u32 flags = ( w0 & 0xFF ) ^ G_MTX_PUSH;
+    float m[4][4];
+
+    Hal_LoadMtx( m, (const void *)w1 );
+    if ( flags & G_MTX_PROJECTION ) {
+        if ( flags & G_MTX_LOAD ) {
+            __builtin_memcpy( hal_geo.projection, m, sizeof( m ) );
+        } else {
+            Hal_MtxMul( hal_geo.projection, m, hal_geo.projection );
+        }
+    } else {
+        if ( ( flags & G_MTX_PUSH ) && hal_geo.depth < HAL_MTX_DEPTH - 1 ) {
+            __builtin_memcpy( hal_geo.modelview[hal_geo.depth + 1], hal_geo.modelview[hal_geo.depth], sizeof( m ) );
+            hal_geo.depth++;
+        }
+        if ( flags & G_MTX_LOAD ) {
+            __builtin_memcpy( hal_geo.modelview[hal_geo.depth], m, sizeof( m ) );
+        } else {
+            Hal_MtxMul( hal_geo.modelview[hal_geo.depth], m, hal_geo.modelview[hal_geo.depth] );
+        }
+    }
+    hal_geo.mvpValid = FALSE;
+}
+
+static void Hal_PopMatrix( uintptr_t w1 ) {
+    u32 n = (u32)w1 / 64;
+
+    hal_geo.depth = hal_geo.depth > (s32)n ? hal_geo.depth - (s32)n : 0;
+    hal_geo.mvpValid = FALSE;
+}
+
+static void Hal_Normalize( float *v ) {
+    float len = sqrtf( v[0] * v[0] + v[1] * v[1] + v[2] * v[2] );
+
+    if ( len > 0.0f ) {
+        v[0] /= len;
+        v[1] /= len;
+        v[2] /= len;
+    }
+}
+
+/* the direction of light slot i, normalized */
+static void Hal_LightDir( float *out, s32 i ) {
+    out[0] = (s8)hal_geo.lights[i][8];
+    out[1] = (s8)hal_geo.lights[i][9];
+    out[2] = (s8)hal_geo.lights[i][10];
+    Hal_Normalize( out );
+}
+
+/* G_VTX: n vertices from v into the buffer from v0 */
+static void Hal_Vertices( const Vtx *v, s32 n, s32 v0 ) {
+    const float( *mv )[4];
+    s32 i, k;
+
+    if ( v0 < 0 || n < 0 || v0 + n > HAL_VERTICES ) {
+        Hal_Skip( G_VTX, "out of the vertex buffer" );
+        return;
+    }
+    mv = hal_geo.modelview[hal_geo.depth];
+    if ( !hal_geo.mvpValid ) {
+        Hal_MtxMul( hal_geo.mvp, mv, hal_geo.projection );
+        hal_geo.mvpValid = TRUE;
+    }
+    for ( i = 0; i < n; i++, v++ ) {
+        halVertex_t *out = &hal_geo.vtx[v0 + i];
+        float in[3] = { v->v.ob[0], v->v.ob[1], v->v.ob[2] };
+        float c[4];
+
+        for ( k = 0; k < 4; k++ ) {
+            c[k] = in[0] * hal_geo.mvp[0][k] + in[1] * hal_geo.mvp[1][k] + in[2] * hal_geo.mvp[2][k] +
+                   hal_geo.mvp[3][k];
+        }
+        /* the viewport, then back to the whole screen's clip space (w kept, for perspective) */
+        out->pos[0] = c[0] * hal_geo.vscale[0] / ( R_SCREEN_WIDTH / 2 ) +
+                      c[3] * ( ( hal_geo.vtrans[0] + hal_gs.originX ) / ( R_SCREEN_WIDTH / 2 ) - 1.0f );
+        out->pos[1] = c[1] * hal_geo.vscale[1] / ( R_SCREEN_HEIGHT / 2 ) +
+                      c[3] * ( 1.0f - ( hal_geo.vtrans[1] + hal_gs.originY ) / ( R_SCREEN_HEIGHT / 2 ) );
+        out->pos[2] = c[2];
+        out->pos[3] = c[3];
+        out->s = v->v.tc[0] * hal_geo.texScaleS / 32.0f;
+        out->t = v->v.tc[1] * hal_geo.texScaleT / 32.0f;
+
+        if ( hal_gs.geometry & G_LIGHTING ) {
+            float nrm[3], dir[3];
+            s32 l;
+
+            for ( k = 0; k < 3; k++ ) {
+                nrm[k] = v->n.n[0] * mv[0][k] + v->n.n[1] * mv[1][k] + v->n.n[2] * mv[2][k];
+            }
+            Hal_Normalize( nrm );
+            /* the ambient light follows the directional ones */
+            for ( k = 0; k < 3; k++ ) {
+                out->shade[k] = hal_geo.lights[2 + hal_geo.numLights][k] / 255.0f;
+            }
+            for ( l = 0; l < hal_geo.numLights; l++ ) {
+                float d;
+
+                Hal_LightDir( dir, 2 + l );
+                d = nrm[0] * dir[0] + nrm[1] * dir[1] + nrm[2] * dir[2];
+                if ( d > 0.0f ) {
+                    for ( k = 0; k < 3; k++ ) {
+                        out->shade[k] += d * hal_geo.lights[2 + l][k] / 255.0f;
+                    }
+                }
+            }
+            for ( k = 0; k < 3; k++ ) {
+                if ( out->shade[k] > 1.0f ) {
+                    out->shade[k] = 1.0f;
+                }
+            }
+            out->shade[3] = v->n.a / 255.0f;
+            if ( hal_gs.geometry & G_TEXTURE_GEN ) {
+                /* the normal's projections on the LookAt X and Y directions, from -1..1 to the texture's range */
+                Hal_LightDir( dir, 0 );
+                out->s = ( nrm[0] * dir[0] + nrm[1] * dir[1] + nrm[2] * dir[2] + 1.0f ) * 16384.0f *
+                         hal_geo.texScaleS / 32.0f;
+                Hal_LightDir( dir, 1 );
+                out->t = ( nrm[0] * dir[0] + nrm[1] * dir[1] + nrm[2] * dir[2] + 1.0f ) * 16384.0f *
+                         hal_geo.texScaleT / 32.0f;
+            }
+        } else {
+            for ( k = 0; k < 4; k++ ) {
+                out->shade[k] = v->v.cn[k] / 255.0f;
+            }
+        }
+        if ( hal_gs.geometry & G_FOG ) {
+            /* the fog factor z / w * fogMul + fogOffset, times w: linear in clip space, so that it survives
+               clipping; the renderer divides by w per pixel (rState_t.fogShade) and clamps to 0..255 */
+            out->shade[3] = ( c[2] * hal_geo.fogMul + c[3] * hal_geo.fogOffset ) / 255.0f;
+        }
+    }
+}
+
+/* the batch's texture t (texel 0 or 1) from tile tile */
+static rTexture_t *Hal_BatchTexture( s32 t, s32 tile ) {
+    const halTile_t *d = &hal_gs.tiles[tile];
+    s32 width, height;
+    rTexture_t *tex = Hal_GetTexture( tile, &width, &height );
+    s32 k;
+
+    if ( tex == NULL ) {
+        return NULL;
+    }
+    hal_batchTex[t][0] = width;
+    hal_batchTex[t][1] = height;
+    hal_batchTex[t][2] = d->uls >> 2;
+    hal_batchTex[t][3] = d->ult >> 2;
+    for ( k = 0; k < 2; k++ ) {
+        u8 shift = k == 0 ? d->shifts : d->shiftt;
+
+        hal_batchShift[t][k] = shift == 0 ? 1.0f : shift <= 10 ? 1.0f / ( 1 << shift ) : (float)( 1 << ( 16 - shift ) );
+    }
+    hal_batchState.wrapS[t] = Hal_Wrap( d->cms );
+    hal_batchState.wrapT[t] = Hal_Wrap( d->cmt );
+    return tex;
+}
+
+static void Hal_FlushTriangles( void ) {
+    if ( hal_batchCount != 0 ) {
+        R_DrawTriangles( &hal_batchState, hal_batch, hal_batchCount );
+        hal_batchCount = 0;
+    }
+}
+
+/* whether the combiner reads texel 1 */
+static s32 Hal_UsesTexel1( const rState_t *s ) {
+    s32 c, i;
+
+    for ( c = 0; c < s->cycles; c++ ) {
+        for ( i = 0; i < 4; i++ ) {
+            if ( s->color[c][i] == R_CC_TEXEL1 || s->color[c][i] == R_CC_TEXEL1_ALPHA || s->alpha[c][i] == R_CC_TEXEL1 ) {
+                return TRUE;
+            }
+        }
+    }
+    return FALSE;
+}
+
+/* the state of the triangles that follow */
+static void Hal_BeginBatch( void ) {
+    rState_t *s = &hal_batchState;
+    u32 geometry = hal_gs.geometry;
+
+    Hal_BuildState( s );
+    if ( hal_geo.texOn ) {
+        s->texture[0] = Hal_BatchTexture( 0, hal_geo.texTile );
+        if ( s->cycles == 2 && Hal_UsesTexel1( s ) ) {
+            s->texture[1] = Hal_BatchTexture( 1, ( hal_geo.texTile + 1 ) & 7 );
+        }
+        if ( s->texture[1] == NULL ) {
+            s->texture[1] = s->texture[0];
+            __builtin_memcpy( hal_batchTex[1], hal_batchTex[0], sizeof( hal_batchTex[0] ) );
+            __builtin_memcpy( hal_batchShift[1], hal_batchShift[0], sizeof( hal_batchShift[0] ) );
+            s->wrapS[1] = s->wrapS[0];
+            s->wrapT[1] = s->wrapT[0];
+        }
+        s->linear[0] = s->linear[1] = ( hal_gs.modeH >> G_MDSFT_TEXTFILT & 3 ) != 0;
+    }
+    s->depthTest = ( geometry & G_ZBUFFER ) && ( hal_gs.modeL & Z_CMP );
+    s->depthWrite = ( geometry & G_ZBUFFER ) && ( hal_gs.modeL & Z_UPD );
+    s->decal = ( hal_gs.modeL & ZMODE_DEC ) == ZMODE_DEC;
+    s->fogShade = ( geometry & G_FOG ) != 0;
+    s->cull = ( geometry & G_CULL_BOTH ) == G_CULL_BOTH ? R_CULL_BOTH : geometry & G_CULL_BACK ? R_CULL_BACK
+            : geometry & G_CULL_FRONT ? R_CULL_FRONT : R_CULL_NONE;
+}
+
+static void Hal_Triangle( s32 a, s32 b, s32 c ) {
+    const s32 idx[3] = { a, b, c };
+    s32 i;
+
+    if ( a >= HAL_VERTICES || b >= HAL_VERTICES || c >= HAL_VERTICES ) {
+        Hal_Skip( G_TRI1, "with a vertex outside the buffer" );
+        return;
+    }
+    if ( hal_gs.toDepth ) {
+        return;
+    }
+    if ( hal_batchCount + 3 > HAL_BATCH ) {
+        Hal_FlushTriangles();
+    }
+    if ( hal_batchCount == 0 ) {
+        Hal_BeginBatch();
+    }
+    for ( i = 0; i < 3; i++ ) {
+        const halVertex_t *v = &hal_geo.vtx[idx[i]];
+        rVertex_t *out = &hal_batch[hal_batchCount++];
+        /* bilinear filtering takes texel n at coordinate n, GL at n + 0.5 */
+        float half = hal_batchState.linear[0] ? 0.5f : 0.0f;
+
+        __builtin_memcpy( out->pos, v->pos, sizeof( out->pos ) );
+        /* flat shading: the first vertex's colour */
+        __builtin_memcpy( out->shade, ( hal_gs.geometry & G_SHADING_SMOOTH ) ? v->shade : hal_geo.vtx[a].shade,
+                          sizeof( out->shade ) );
+        if ( hal_batchState.texture[0] != NULL ) {
+            out->uv[0] = ( v->s * hal_batchShift[0][0] - hal_batchTex[0][2] + half ) / hal_batchTex[0][0];
+            out->uv[1] = ( v->t * hal_batchShift[0][1] - hal_batchTex[0][3] + half ) / hal_batchTex[0][1];
+        } else {
+            out->uv[0] = out->uv[1] = 0.0f;
+        }
+    }
+}
+
+/* G_MOVEMEM: the viewport, the lights and the LookAt directions */
+static void Hal_MoveMem( u32 w0, uintptr_t w1 ) {
+    u32 index = w0 & 0xFF, offset = ( w0 >> 8 & 0xFF ) * 8;
+
+    if ( index == G_MV_VIEWPORT ) {
+        const Vp *vp = (const Vp *)w1;
+        s32 i;
+
+        for ( i = 0; i < 3; i++ ) {
+            hal_geo.vscale[i] = vp->vp.vscale[i] / 4.0f;
+            hal_geo.vtrans[i] = vp->vp.vtrans[i] / 4.0f;
+        }
+    } else if ( index == G_MV_LIGHT && offset / 24 < HAL_LIGHTS ) {
+        __builtin_memcpy( hal_geo.lights[offset / 24], (const void *)w1, 16 );
+    } else {
+        Hal_Skip( G_MOVEMEM, "to a target not implemented" );
+    }
+}
+
+/* G_MOVEWORD: the number of lights, fog, segment 0 (addresses are host pointers), clip ratio and perspective
+   normalization (GL clips and divides) */
+static void Hal_MoveWord( u32 w0, uintptr_t w1 ) {
+    switch ( w0 >> 16 & 0xFF ) {
+    case G_MW_NUMLIGHT:
+        hal_geo.numLights = (s32)( (u32)w1 / 24 );
+        if ( hal_geo.numLights > HAL_LIGHTS - 3 ) {
+            hal_geo.numLights = HAL_LIGHTS - 3;
+        }
+        break;
+    case G_MW_FOG:
+        hal_geo.fogMul = (s16)( w1 >> 16 );
+        hal_geo.fogOffset = (s16)w1;
+        break;
+    case G_MW_SEGMENT:
+        if ( w1 != 0 ) {
+            Hal_Skip( G_MOVEWORD, "(a segment) not implemented" );
+        }
+        break;
+    case G_MW_CLIP:
+    case G_MW_PERSPNORM:
+        break;
+    default:
+        Hal_Skip( G_MOVEWORD, "not implemented" );
+        break;
+    }
+}
+
+/* G_SETCIMG: an address in one of the game's framebuffers names that framebuffer, from the pixel at that address
+   on (Scene_BeginView points the colour image at a camera's corner); an address in the depth buffer is its clear */
+static void Hal_SetColorImage( const u16 *image ) {
+    s32 i;
+
+    hal_gs.colorImage = image;
+    hal_gs.originX = hal_gs.originY = 0;
+    hal_gs.toDepth = image >= scene_depthBuffer && image < scene_depthBuffer + R_SCREEN_WIDTH * R_SCREEN_HEIGHT;
+    for ( i = 0; i < 3; i++ ) {
+        if ( image >= sched_framebuffers[i] && image < sched_framebuffers[i] + R_SCREEN_WIDTH * R_SCREEN_HEIGHT ) {
+            hal_gs.colorImage = sched_framebuffers[i];
+            hal_gs.originX = ( image - sched_framebuffers[i] ) % R_SCREEN_WIDTH;
+            hal_gs.originY = ( image - sched_framebuffers[i] ) / R_SCREEN_WIDTH;
+        }
+    }
+}
+
 /* ===== The display list ===== */
 
 static void Hal_SetOtherMode( u32 *mode, u32 w0, u32 w1 ) {
@@ -554,6 +953,13 @@ static void Hal_RunList( const Gfx *dl ) {
         uintptr_t w1 = cmd->words.w1;
         u8 op = w0 >> 24;
 
+        /* a command that changes the drawing state ends the batch of triangles */
+        if ( hal_batchCount != 0 && op != G_VTX && op != G_TRI1 && op != G_TRI2 && op != G_MODIFYVTX &&
+             op != G_MTX && op != G_POPMTX && op != G_MOVEMEM && op != G_MOVEWORD && op != G_DL &&
+             op != G_ENDDL && op != G_RDPPIPESYNC && op != G_RDPLOADSYNC && op != G_RDPTILESYNC && op != G_NOOP &&
+             op != G_SPNOOP ) {
+            Hal_FlushTriangles();
+        }
         if ( hal_dumpFrame == hal_tasks ) {
             fprintf( stderr, "%*s%02X %08X %016llX\n", depth * 2, "", op, w0, (unsigned long long)w1 );
         }
@@ -567,6 +973,7 @@ static void Hal_RunList( const Gfx *dl ) {
             break;
         case G_ENDDL:
             if ( depth == 0 ) {
+                Hal_FlushTriangles();
                 return;
             }
             dl = stack[--depth];
@@ -582,11 +989,50 @@ static void Hal_RunList( const Gfx *dl ) {
             dl = (const Gfx *)w1;
             break;
         case G_MOVEWORD:
-            /* gSPSegment( 0, 0 ): addresses are host pointers, segments are not used */
-            if ( ( w0 >> 16 & 0xFF ) == G_MW_SEGMENT && w1 == 0 ) {
-                break;
+            Hal_MoveWord( w0, w1 );
+            break;
+        case G_MOVEMEM:
+            Hal_MoveMem( w0, w1 );
+            break;
+        case G_MTX:
+            Hal_Matrix( w0, w1 );
+            break;
+        case G_POPMTX:
+            Hal_PopMatrix( w1 );
+            break;
+        case G_TEXTURE:
+            hal_geo.texScaleS = ( w1 >> 16 & 0xFFFF ) / 65536.0f;
+            hal_geo.texScaleT = ( w1 & 0xFFFF ) / 65536.0f;
+            hal_geo.texTile = w0 >> 8 & 7;
+            hal_geo.texOn = ( w0 >> 1 & 0x7F ) != 0;
+            break;
+        case G_VTX: {
+            s32 n = w0 >> 12 & 0xFF;
+
+            Hal_Vertices( (const Vtx *)w1, n, ( w0 >> 1 & 0x7F ) - n );
+            break;
+        }
+        case G_MODIFYVTX: {
+            s32 v = ( w0 & 0xFFFF ) / 2;
+
+            if ( ( w0 >> 16 & 0xFF ) == G_MWO_POINT_ST && v < HAL_VERTICES ) {
+                hal_geo.vtx[v].s = (s16)( w1 >> 16 ) / 32.0f;
+                hal_geo.vtx[v].t = (s16)w1 / 32.0f;
+            } else {
+                Hal_Skip( op, "not implemented for this field" );
             }
-            Hal_Skip( op, "(G_MOVEWORD) not implemented" );
+            break;
+        }
+        case G_TRI1:
+            Hal_Triangle( ( w0 >> 16 & 0xFF ) / 2, ( w0 >> 8 & 0xFF ) / 2, ( w0 & 0xFF ) / 2 );
+            break;
+        case G_TRI2:
+            Hal_Triangle( ( w0 >> 16 & 0xFF ) / 2, ( w0 >> 8 & 0xFF ) / 2, ( w0 & 0xFF ) / 2 );
+            Hal_Triangle( ( w1 >> 16 & 0xFF ) / 2, ( w1 >> 8 & 0xFF ) / 2, ( w1 & 0xFF ) / 2 );
+            break;
+        case G_LOAD_UCODE:
+            /* gSPLoadUcodeL: the microcodes differ in what the game draws with them (lines with L3DEX2), not
+               in the commands implemented here */
             break;
         case G_SETOTHERMODE_H:
             Hal_SetOtherMode( &hal_gs.modeH, w0, w1 );
@@ -628,8 +1074,8 @@ static void Hal_RunList( const Gfx *dl ) {
             hal_gs.scissor[3] = w1 & 0xFFF;
             break;
         case G_SETCIMG:
-            hal_gs.colorImage = (const void *)w1;
-            if ( hal_gs.colorImage != scene_depthBuffer ) {
+            Hal_SetColorImage( (const u16 *)w1 );
+            if ( !hal_gs.toDepth ) {
                 R_SetTarget( hal_gs.colorImage );
             }
             break;
@@ -654,6 +1100,8 @@ static void Hal_RunList( const Gfx *dl ) {
             tile->maskt = w1 >> 14 & 0xF;
             tile->cms = w1 >> 8 & 3;
             tile->masks = w1 >> 4 & 0xF;
+            tile->shiftt = w1 >> 10 & 0xF;
+            tile->shifts = w1 & 0xF;
             break;
         }
         case G_SETTILESIZE: {

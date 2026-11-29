@@ -121,7 +121,9 @@ static const char *r_fragmentShader =
     "uniform ivec4 uColor0, uColor1, uAlpha0, uAlpha1;\n"
     "uniform vec4 uPrim, uEnv, uFill;\n"
     "uniform float uPrimLodFrac, uK5, uAlphaRef;\n"
-    "vec4 t0, t1;\n"
+    "uniform int uFog, uFogShade;\n"
+    "uniform vec4 uFogColor;\n"
+    "vec4 t0, t1, shade;\n"
     "float noise() {\n"
     "    return fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );\n"
     "}\n"
@@ -131,14 +133,14 @@ static const char *r_fragmentShader =
     "    case 1: return t0.rgb;\n"
     "    case 2: return t1.rgb;\n"
     "    case 3: return uPrim.rgb;\n"
-    "    case 4: return vShade.rgb;\n"
+    "    case 4: return shade.rgb;\n"
     "    case 5: return uEnv.rgb;\n"
     "    case 6: return vec3( 1.0 );\n"
     "    case 8: return vec3( comb.a );\n"
     "    case 9: return vec3( t0.a );\n"
     "    case 10: return vec3( t1.a );\n"
     "    case 11: return vec3( uPrim.a );\n"
-    "    case 12: return vec3( vShade.a );\n"
+    "    case 12: return vec3( shade.a );\n"
     "    case 13: return vec3( uEnv.a );\n"
     "    case 14: return vec3( uPrimLodFrac );\n"
     "    case 15: return vec3( noise() );\n"
@@ -152,7 +154,7 @@ static const char *r_fragmentShader =
     "    case 1: return t0.a;\n"
     "    case 2: return t1.a;\n"
     "    case 3: return uPrim.a;\n"
-    "    case 4: return vShade.a;\n"
+    "    case 4: return shade.a;\n"
     "    case 5: return uEnv.a;\n"
     "    case 6: return 1.0;\n"
     "    case 14: return uPrimLodFrac;\n"
@@ -166,6 +168,10 @@ static const char *r_fragmentShader =
     "}\n"
     "void main() {\n"
     "    vec4 c;\n"
+    "    shade = vShade;\n"
+    "    if ( uFogShade != 0 ) {\n"
+    "        shade.a = clamp( vShade.a * gl_FragCoord.w, 0.0, 1.0 );\n"
+    "    }\n"
     "    t0 = texture( uTex0, vUv );\n"
     "    t1 = texture( uTex1, vUv );\n"
     "    if ( uMode == 1 ) {\n"
@@ -180,6 +186,10 @@ static const char *r_fragmentShader =
     "    }\n"
     "    if ( c.a < uAlphaRef ) {\n"
     "        discard;\n"
+    "    }\n"
+    "    if ( uFog != 0 ) {\n"
+    "        float f = uFog == 1 ? c.a : uFog == 2 ? uFogColor.a : shade.a;\n"
+    "        c.rgb = mix( c.rgb, uFogColor.rgb, f );\n"
     "    }\n"
     "    outColor = c;\n"
     "}\n";
@@ -209,6 +219,7 @@ static rTarget_t *r_current;
 
 static struct {
     GLint mode, cycles, color0, color1, alpha0, alpha1, prim, env, fill, primLodFrac, k5, alphaRef, tex0, tex1;
+    GLint fog, fogColor, fogShade;
 } r_uniforms;
 
 static void R_Fatal( const char *what, const char *detail ) {
@@ -263,6 +274,9 @@ static void R_InitProgram( void ) {
     U( alphaRef, "uAlphaRef" );
     U( tex0, "uTex0" );
     U( tex1, "uTex1" );
+    U( fog, "uFog" );
+    U( fogColor, "uFogColor" );
+    U( fogShade, "uFogShade" );
 #undef U
     glUniform1i( r_uniforms.tex0, 0 );
     glUniform1i( r_uniforms.tex1, 1 );
@@ -432,6 +446,9 @@ void R_DrawTriangles( const rState_t *state, const rVertex_t *verts, int count )
     glUniform1f( r_uniforms.primLodFrac, state->primLodFrac );
     glUniform1f( r_uniforms.k5, state->k5 );
     glUniform1f( r_uniforms.alphaRef, state->alphaRef );
+    glUniform1i( r_uniforms.fog, state->fog );
+    glUniform1i( r_uniforms.fogShade, state->fogShade );
+    glUniform4fv( r_uniforms.fogColor, 1, state->fogColor );
     for ( i = 0; i < 2; i++ ) {
         R_BindTexture( i, state->texture[i], state->linear[i], state->wrapS[i], state->wrapT[i] );
     }
@@ -449,6 +466,20 @@ void R_DrawTriangles( const rState_t *state, const rVertex_t *verts, int count )
         glDisable( GL_DEPTH_TEST );
     }
     glDepthMask( state->depthWrite ? GL_TRUE : GL_FALSE );
+    if ( state->decal ) {
+        glEnable( GL_POLYGON_OFFSET_FILL );
+        glPolygonOffset( -1.0f, -2.0f );
+    } else {
+        glDisable( GL_POLYGON_OFFSET_FILL );
+    }
+    if ( state->cull != R_CULL_NONE ) {
+        static const GLenum faces[] = { GL_BACK, GL_BACK, GL_FRONT, GL_FRONT_AND_BACK };
+
+        glEnable( GL_CULL_FACE );
+        glCullFace( faces[state->cull] );
+    } else {
+        glDisable( GL_CULL_FACE );
+    }
 
     glBufferData( GL_ARRAY_BUFFER, count * sizeof( rVertex_t ), verts, GL_STREAM_DRAW );
     glDrawArrays( GL_TRIANGLES, 0, count );
