@@ -7,6 +7,13 @@
 #include "functions.h"
 #include "variables.h"
 
+/* a wave table's base holds its ROM address (Snd_RelocateWaveBank), which the decoder reads as an s32 */
+#ifndef TARGET_NATIVE
+#define WAVE_ROM_ADDR( table )  ( (s32)( table )->base )
+#else
+#define WAVE_ROM_ADDR( table )  ( (s32)(uintptr_t)( table )->base )
+#endif
+
 /*
 ================
 Synth_DecodeSamples
@@ -69,7 +76,7 @@ Acmd *Synth_DecodeSamples( void *filter, s16 *outp, s32 outCount, Acmd *p ) {
         }
 
         pv->lastsam = pv->loopStart & 0xF;
-        pv->memin = (s32)pv->table->base + N_ADPCM_FRAME_BYTES * ( ( pv->loopStart >> 4 ) + 1 );
+        pv->memin = WAVE_ROM_ADDR( pv->table ) + N_ADPCM_FRAME_BYTES * ( ( pv->loopStart >> 4 ) + 1 );
         pv->sample = pv->loopStart;
 
         op = *outp;
@@ -98,7 +105,7 @@ Acmd *Synth_DecodeSamples( void *filter, s16 *outp, s32 outCount, Acmd *p ) {
         return ptr;
     }
 
-    overFlow = pv->memin + nbytes - ( (s32)pv->table->base + pv->table->len );
+    overFlow = pv->memin + nbytes - ( WAVE_ROM_ADDR( pv->table ) + pv->table->len );
     if ( overFlow < 0 ) {
         overFlow = 0;
     }
@@ -150,7 +157,7 @@ void Synth_DecoderParam( N_PVoice *pv, s32 paramID, void *param ) {
     switch ( paramID ) {
     case N_FILTER_SET_WAVETABLE:
         pv->table = (ALWaveTable *)param;
-        pv->memin = (s32)pv->table->base;
+        pv->memin = WAVE_ROM_ADDR( pv->table );
         pv->sample = 0;
         switch ( pv->table->type ) {
         case AL_ADPCM_WAVE:
@@ -184,7 +191,7 @@ void Synth_DecoderParam( N_PVoice *pv, s32 paramID, void *param ) {
         pv->first = TRUE;
         pv->sample = 0;
         if ( pv->table != NULL ) {
-            pv->memin = (s32)pv->table->base;
+            pv->memin = WAVE_ROM_ADDR( pv->table );
             switch ( pv->table->type ) {
             case AL_ADPCM_WAVE:
                 if ( pv->table->waveInfo.adpcmWave.loop != NULL ) {
@@ -213,7 +220,7 @@ N_ADPCM_LOOP, and the decode itself. Returns the end of the commands.
 ================
 */
 Acmd *Synth_DecodeAdpcm( Acmd *ptr, N_PVoice *pv, s32 tsam, s32 nbytes, s16 outp, s16 inp, s32 flags ) {
-    s32 addr;
+    N_ALDmaAddr addr;
     s32 overFlow;
 
     if ( nbytes > 0 ) {

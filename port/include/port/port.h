@@ -82,6 +82,11 @@ void hal_input_init( void );
 s32 hal_input_poll( void );                 /* the window's and the devices' events; FALSE once it was closed */
 void hal_input_shutdown( void );
 
+/* hal_ai.c: the audio interface on an SDL audio stream (SB64_AUDIO, SB64_WAV); the device opens at
+   osAiSetFrequency */
+void hal_audio_init( void );
+void hal_audio_shutdown( void );            /* closes the device and completes the WAV recording */
+
 void hal_os_run( void );                    /* runs the threads that main started, for ever */
 void hal_rom_init( const char *path );      /* maps the ROM, verifying its SHA-1; exits on failure */
 const u8 *hal_rom_data( u32 offset, u32 size );  /* bounds-checked view of the ROM image; NULL if outside */

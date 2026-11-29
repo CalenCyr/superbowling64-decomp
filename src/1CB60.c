@@ -162,7 +162,11 @@ Acmd *Synth_ReadDelayLine( ALFx *fx, ALDelay *delay, s32 buff, Acmd *p ) {
         delay->rs->delta = inCountF - (f32)inCount;
 
         inPos = &fx->input[delay->rsdelta - delay->output];
+#ifndef TARGET_NATIVE
         misalign = ( (s32)inPos & 7 ) >> 1;
+#else
+        misalign = (s32)( (uintptr_t)inPos & 7 ) >> 1;
+#endif
         inPos -= misalign;
         p = Synth_LoadDelay( fx, inPos, N_FX_RESAMPLE_BUFFER, inCount + misalign, p );
 

@@ -50,7 +50,7 @@ s32 Synth_SetFxPreset( s32 index );
 ALDMANew Audio_InitDmaCache( s32 count, s32 size );
 void Audio_UpdateDmaCache( void );
 ALDMAproc Audio_DmaSetup( void *state );
-s32 Audio_DmaRead( s32 addr, s32 len, void *state );
+N_ALDmaAddr Audio_DmaRead( s32 addr, s32 len, void *state );
 dmaBuffer_t *Audio_FindDmaBuffer( u32 addr, s32 len );
 void Audio_SetScheduler( OSSched *sc );
 void Audio_ClientInit( void );

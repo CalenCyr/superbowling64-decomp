@@ -1,7 +1,7 @@
 /*
 hal_stubs.c -- the libultra calls the port does not implement yet: each succeeds and does nothing
 
-Stage 1 of docs/porting.md: no window, no sound, no input. The controller calls report one standard controller
+Stage 1 of docs/porting.md (the window, the sound and the input are in their own files since). The controller calls report one standard controller
 on port 1 with nothing pressed and no pak; the serial reads complete at once with the SI event, as the
 hardware's interrupt would.
 */
@@ -49,24 +49,6 @@ void osWritebackDCache( void *vaddr, s32 nbytes ) {
 }
 
 void osWritebackDCacheAll( void ) {
-}
-
-/* ===== AI ===== */
-
-s32 osAiSetFrequency( u32 frequency ) {
-    return (s32)frequency;
-}
-
-s32 osAiSetNextBuffer( void *bufPtr, u32 size ) {
-    return 0;
-}
-
-u32 osAiGetLength( void ) {
-    return 0;
-}
-
-u32 osAiGetStatus( void ) {
-    return 0;
 }
 
 /* ===== The libultra scheduler's client calls (1A7A0's default audio path, which the game replaces) ===== */

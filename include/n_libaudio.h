@@ -13,6 +13,14 @@ n_alSyn* take no ALSynth argument: n_audio has a single synthesizer.
 struct N_PVoice_s;
 struct ALParam_s;
 
+/* the address a voice's DMA routine returns: RDRAM on the N64, a host pointer in the native build */
+#ifdef TARGET_NATIVE
+typedef uintptr_t N_ALDmaAddr;
+#else
+typedef s32 N_ALDmaAddr;
+#endif
+typedef N_ALDmaAddr (*N_ALDMAproc)( s32 addr, s32 len, void *state );   /* ALDMAproc, with that result */
+
 /* n_audio voice: owned by the synthesizer once n_alSynAllocVoice has set it up */
 typedef struct {
     /* 0x00 */ ALLink node;
@@ -37,7 +45,7 @@ typedef struct N_PVoice_s {
     /* 0x1C */ u32 loopCount;
     /* 0x20 */ ALWaveTable *table;      /* the wave table it plays, NULL: none */
     /* 0x24 */ s32 bookSize;            /* bytes of the table's ADPCM codebook */
-    /* 0x28 */ ALDMAproc dma;           /* reads ROM: returns the RDRAM address of the bytes asked for */
+    /* 0x28 */ N_ALDMAproc dma;         /* reads ROM: returns the RDRAM address of the bytes asked for */
     /* 0x2C */ void *dmaState;
     /* 0x30 */ u32 sample;              /* samples decoded since the start or the last loop */
     /* 0x34 */ s32 lastsam;             /* samples of the last 16-sample ADPCM frame already used */
@@ -133,8 +141,15 @@ typedef struct {
 } ALResampler;
 
 typedef struct {
+#ifndef TARGET_NATIVE
     /* 0x00 */ u32 input;               /* delay line start and end, in samples into the buffer */
     /* 0x04 */ u32 output;
+#else
+    /* signed: the effect indexes back from ALFx.input by -input and -output, which as u32 a 64-bit host
+       does not wrap round to the pointer below */
+    s32 input;
+    s32 output;
+#endif
     /* 0x08 */ s16 ffcoef;
     /* 0x0A */ s16 fbcoef;
     /* 0x0C */ s16 gain;
@@ -439,5 +454,10 @@ Acmd *Synth_SaveDelay( ALFx *fx, s16 *pos, s32 buff, Acmd *p );     /* saves one
 Acmd *Synth_RunLowPass( ALLowPass *lp, s32 buff, Acmd *p );              /* runs a low-pass over buff */
 
 /* ===== end of the effect block ===== */
+
+/* the native build runs each command as the synthesizer adds it (port/include/port/audio.h) */
+#ifdef TARGET_NATIVE
+#include "port/audio.h"
+#endif
 
 #endif

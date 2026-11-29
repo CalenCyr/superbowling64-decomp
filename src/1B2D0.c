@@ -159,7 +159,11 @@ Sets up pv's decoder, resampler and envelope mixer, with their states on hp and 
 void Synth_InitPVoice( N_PVoice *pv, ALDMANew dmaNew, ALHeap *hp ) {
     pv->decState = alHeapAlloc( hp, 1, sizeof( ADPCM_STATE ) );
     pv->loopState = alHeapAlloc( hp, 1, sizeof( ADPCM_STATE ) );
+#ifndef TARGET_NATIVE
     pv->dma = dmaNew( &pv->dmaState );
+#else
+    pv->dma = (N_ALDMAproc)dmaNew( &pv->dmaState );    /* Audio_DmaSetup's routine: it returns a host pointer */
+#endif
     pv->lastsam = 0;
     pv->first = TRUE;
     pv->memin = 0;

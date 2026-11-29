@@ -112,7 +112,13 @@ The synthesizer's DMA set-up routine: every voice reads through Audio_DmaRead.
 ================
 */
 ALDMAproc Audio_DmaSetup( void *state ) {
+#ifndef TARGET_NATIVE
     return Audio_DmaRead;
+#else
+    ALDMAproc read = (ALDMAproc)Audio_DmaRead;  /* Synth_InitPVoice stores it back as the N_ALDMAproc it is */
+
+    return read;
+#endif
 }
 
 /*
@@ -123,7 +129,7 @@ Returns the physical address of the samples at addr, len bytes: in a cache buffe
 they need no DMA.
 ================
 */
-s32 Audio_DmaRead( s32 addr, s32 len, void *state ) {
+N_ALDmaAddr Audio_DmaRead( s32 addr, s32 len, void *state ) {
     dmaBuffer_t *buf;
 
     buf = Audio_FindDmaBuffer( addr, len );
@@ -269,7 +275,11 @@ void Audio_ClientRunTask( audioTask_t *audio ) {
     task.list.t.data_size = audio->cmdSize;
     task.list.t.type = M_AUDTASK;
     task.list.t.ucode_boot = (u64 *)rspbootTextStart;
+#ifndef TARGET_NATIVE
     task.list.t.ucode_boot_size = (s32)rspbootTextEnd - (s32)rspbootTextStart;
+#else
+    task.list.t.ucode_boot_size = (u8 *)rspbootTextEnd - (u8 *)rspbootTextStart;
+#endif
     task.list.t.flags = 0;
     task.list.t.ucode = audio->ucode;
     task.list.t.ucode_data = audio->ucodeData;
