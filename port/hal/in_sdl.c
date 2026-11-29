@@ -9,7 +9,8 @@ device that deflects it further). A port is connected while a device is bound to
 Bindings come from the input config file (SB64_INPUT, or input.cfg in SDL's preference directory, ~/.local/share/
 sb64/ on Linux), whose lines override the defaults below; its format is in docs/porting.md (stage 4). The keyboard's
 state is kept from its key events rather than SDL's keyboard state, so that the events SB64_PRESS injects drive it
-the same way.
+the same way. Besides the N64 inputs, each port has a pak swap input (hal_input.c swaps the pak in its controller)
+and may own a Controller Pak (controller_pak).
 */
 
 #include <ctype.h>

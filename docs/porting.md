@@ -2,7 +2,7 @@
 
 This is a design for building Super Bowling 64 as a native program for Windows, Linux and macOS from the
 reconstructed source in `src/`. It describes how the game touches the N64's hardware and SDK today, and how a
-port should replace each of those interfaces with native APIs at the source level. Stages 1 to 5 are implemented in
+port should replace each of those interfaces with native APIs at the source level. Stages 1 to 6 are implemented in
 `port/` (see the staged plan); the matching build is not affected by them.
 
 Two kinds of statement appear below:
@@ -286,11 +286,11 @@ it is. No PIF or SI protocol is modelled: the calls fill the game-facing structu
 `NBWE`. It has no EEPROM or SRAM saves. All Pak access goes through `Cont_Thread`'s request queue
 (`contRequest_t`: find, allocate, read, write, delete, count notes and free space, open, repair, probe rumble).
 
-**Recommended:** implement the request handler's Pak operations over a file, one note per port, for example
-`saves/NBWE-port1.bin`, holding the 0x100 bytes in their big-endian on-cartridge layout so that `Save_Checksum`
-and the loaders work as they are. `osPfsNumFiles`/`osPfsFreeBlocks` report one note and plenty of free space.
-`OP_PakScreen`, which lists the notes of a pak, shows only the game's own note. A full Controller Pak image
-format is not needed.
+**Recommended** (implemented in stage 6): implement the request handler's Pak operations over a file, one note per
+port, for example `saves/NBWE-port1.bin`, holding the 0x100 bytes in their big-endian on-cartridge layout so that
+`Save_Checksum` and the loaders work as they are. `osPfsNumFiles`/`osPfsFreeBlocks` report one note and plenty of
+free space. `OP_PakScreen`, which lists the notes of a pak, shows only the game's own note. A full Controller Pak
+image format is not needed.
 
 ### Build
 
@@ -450,11 +450,12 @@ leave the matching build's bytes unchanged (`make gate`).
      `osContGetReadData` hands that sample to `Cont_Thread`. The gamepad stick (left by default) is scaled to
      ±80 (`stick_range`) after an optional dead zone (`deadzone`, 0 by default, since `Cont_ReadPads` applies
      the game's own of 6); the keyboard's stick keys give ±80, or ±40 with the half-tilt key.
-   - **Rumble.** A port whose gamepad can rumble has a Rumble Pak: `osMotorInit` succeeds, the query status shows
-     `CONT_CARD_ON` (so game select's prompt finds a pak plugged in later), and each motor start or stop is an SDL
-     rumble at `rumble_strength` (both motors) or off. The pulses are the game's own (`Cont_Thread`). Each start
-     is bounded to 1 s should the game stop calling. `rumble = 0` hides every Rumble Pak.
-   - **Controller Pak:** none, on any port (stage 6).
+   - **Rumble.** A port whose gamepad can rumble owns a Rumble Pak: while it is the pak in the controller (stage 6),
+     `osMotorInit` succeeds, and each motor start or stop is an SDL rumble at `rumble_strength` (both motors) or
+     off. The pulses are the game's own (`Cont_Thread`). Each start is bounded to 1 s should the game stop calling.
+     `rumble = 0` hides every Rumble Pak.
+   - **Paks.** The query status shows `CONT_CARD_ON` while a pak is in the controller (so game select's prompt
+     finds a pak put in later); which pak that is, and the Controller Pak, are stage 6's.
 
    **Controls** (defaults; the config file below changes them):
 
@@ -469,6 +470,7 @@ leave the matching build's bytes unchanged (`make gate`).
    | Start | Return | start |
    | D-pad | W A S D | D-pad |
    | C-buttons | I J K L (up, left, down, right) | right stick; also east = C-down, north = C-left |
+   | pak swap (stage 6; not an N64 button) | P | back |
 
    In the game: Start leaves the title; A confirms and B goes back in the menus; in a throw, the stick moves the
    aim and then the stance, A confirms each, A at the swing releases the ball.
@@ -491,10 +493,13 @@ leave the matching build's bytes unchanged (`make gate`).
    stick_range = 80               # a full deflection
    rumble = 1
    rumble_strength = 100          # percent
+   controller_pak = 1             # ports whose controller holds a Controller Pak (stage 6): 1,2 or none
+   keyboard.pak_swap = P          # stage 6: swap the pak in the keyboard's port
+   gamepad.pak_swap = back
    ```
 
-   The N64 inputs are `a b z l r start up down left right cu cd cl cr` (`up` to `right` are the D-pad), and for the
-   keyboard also `stick_up stick_down stick_left stick_right stick_half`. Unknown names are reported on stderr and
+   The N64 inputs are `a b z l r start up down left right cu cd cl cr` (`up` to `right` are the D-pad), then
+   `pak_swap`, and for the keyboard also `stick_up stick_down stick_left stick_right stick_half`. Unknown names are reported on stderr and
    skipped.
 
    **Scripted input** (`SB64_PRESS`, for automated runs): entries `[P:]NAME[VALUE]@[+]START[+FRAMES]`, separated by
@@ -508,6 +513,7 @@ leave the matching build's bytes unchanged (`make gate`).
    | `key.X`, `key.Left_Shift` | an SDL key-down event at the start and a key-up at the end, through the window's event queue (SDL scancode names, `_` for a space), so they drive the keyboard bindings like real keys |
    | `vpad.attach`, `vpad.detach` | plugs or unplugs a virtual SDL gamepad (it takes a port as a real one would, and can rumble) |
    | `vpad.south`, `vpad.leftx-32768`, `vpad.lefttrigger+32767` | holds a button or axis of the virtual gamepad |
+   | `pak.swap`, `2:pak.swap` | swaps the pak in port P's controller at `START` (stage 6) |
 
    A port named by a direct entry counts as connected. With `SB64_TRACE`, every change of a port's pad is logged
    (`hal_input: port 1 at retrace 1000: buttons 0x8000 stick 0,0`), as are gamepads plugged in or out and the
@@ -519,6 +525,9 @@ leave the matching build's bytes unchanged (`make gate`).
    character, lane, Rumble Pak prompt), then `key.X@T+3` every 10 retraces from 3800 (a tap reaches each
    throw's swing early in its window, which knocks pins down). Game select's menu is task 700, the results
    (`rscode`) start at retrace 18370 (task 9185); `SB64_SHOT=700,6200,9400` captures the three.
+   The script answers the opening's prompts for a port without a Controller Pak (X at 1000 and 1200: "No
+   Controller Pak detected", then "Start without saving?"), so it runs with `SB64_INPUT` naming a config file
+   that holds `controller_pak = none` (stage 6).
 5. **Audio.** The 15 commands natively, with the AI calls on an SDL audio stream. Exit criterion: BGM and effects
    play at the correct pitch, and the queue stays steady when the window's refresh rate changes.
 
@@ -578,6 +587,52 @@ leave the matching build's bytes unchanged (`make gate`).
    `SB64_TRACE` it prints them every 300 frames, and each underrun.
 6. **Saves.** Controller Pak requests over a file. Exit criterion: settings and records survive a restart, and a
    corrupted file goes through the game's own repair prompt.
+
+   Implemented in `port/hal/`: `hal_pak.c` is libultra's Controller Pak calls (`osPfsInitPak`, `osPfsFindFile`,
+   `osPfsAllocateFile`, `osPfsReadWriteFile`, `osPfsDeleteFile`, `osPfsFileState`, `osPfsNumFiles`,
+   `osPfsFreeBlocks`, `osPfsIsPlug`, `osPfsRepairId`); `hal_input.c` decides which pak is in each controller. No
+   pak image, directory, inode table or PIF protocol is modelled: each call gives the game the result it would
+   give for that pak.
+
+   - **Files.** A Controller Pak holds one note, the game's own (company `0x364B`, game code `NBWE`, the name and
+     extension in `cont_note*`), and the note is a file: `NBWE-port<n>.bin` in `SB64_SAVES=dir`, or else in
+     `saves/` of SDL's preference directory for the app `sb64` (Linux: `~/.local/share/sb64/saves/`; Windows:
+     `%APPDATA%\sb64\saves\`; macOS: `~/Library/Application Support/sb64/saves/`). The file is exactly the
+     note's 0x100 bytes: the game's `saveData_t` in the cartridge's big-endian layout (the checksum word, the unlock
+     bits, four 0x1C-byte records of 16-bit fields, then the option bytes), so `Save_Checksum`, the sum of bytes
+     0x04-0xFF, holds for the file as it is. `osPfsReadWriteFile` reads or writes the whole note and swaps its
+     16- and 32-bit fields between that layout and the host's. A test run's saves belong under the ignored
+     `build-port/`, never in the repository.
+   - **Writes** go to `NBWE-port<n>.bin.tmp`, which is flushed to the disk and then renamed over the note, so the
+     file is always either the old note or the new one.
+   - **The pak's state.** The note exists while its file does (`osPfsAllocateFile` creates it zeroed, the game then
+     writes it; `osPfsDeleteFile` removes it). A file of another size is a damaged pak: `osPfsInitPak` reports
+     `PFS_ERR_ID_FATAL`, the game shows its "Corrupt Controller Pak detected. Attempt repair?" prompt, and its
+     repair (`osPfsRepairId`) moves the file aside to `NBWE-port<n>.bin.damaged`, which leaves the pak empty; the
+     game then offers to create the note. A file of the right size with bad bytes reads back as it is: the game's
+     checksum fails and it shows "Load failed", then "Start without saving?". Its own way out, as on the N64, is the
+     Controller Pak menu (hold Start at power-on), whose "Delete note" removes the file. `osPfsNumFiles` reports a
+     16-note pak, `osPfsFreeBlocks` 123 free pages less the note's, and `OP_PakScreen` lists the one note. The
+     pak's id is fixed per port, so the game's check that it saves to the pak it loaded from holds across runs.
+   - **Which ports have a Controller Pak:** port 1 by default; `controller_pak` in the input config file (stage 4)
+     lists the ports (`controller_pak = 1, 2`), or `none`. A pak plugs into a controller: a port without one has no
+     pak.
+   - **One pak at a time.** As on the N64, a controller holds one pak. A port that owns both a Controller Pak and a
+     Rumble Pak (a gamepad that can rumble) starts with the Controller Pak in, so the opening loads the settings;
+     the pak swap input (P on the keyboard's port, back on a gamepad; `keyboard.pak_swap`, `gamepad.pak_swap`;
+     `pak.swap` in `SB64_PRESS`) changes the one that is in, through half a second with none. On a port that owns
+     one pak, it pulls the pak out or puts it back. The game's own probes then ask for the pak they need: game
+     select's "To use the Rumble Pak insert it in the Controller and press any Button" (swap, then a button), and,
+     when the game saves with the Rumble Pak in, "Rumble Pak detected in Controller 1", "No Controller Pak detected
+     in Controller 1: Save / Cancel" and "Insert Controller Pak in Controller 1 and press any Button" (swap, then
+     Save and a button). A pak changed since `osPfsInitPak` reports `PFS_ERR_NEW_PACK`; `osPfsInitPak` on a Rumble
+     Pak reports `PFS_ERR_DEVICE`, and `osMotorInit` on a Controller Pak too.
+   - **No Controller Pak** (`controller_pak = none`, or pulled out): the opening shows "No Controller Pak detected in
+     Controller 1" and "Start without saving?"; the game then plays and never saves.
+
+   **Resetting saves:** delete `NBWE-port<n>.bin` (the game then offers to create the note), or use the game's
+   Controller Pak menu. With `SB64_TRACE`, the port logs the save directory, each write, delete and repair, each pak
+   swap and the pak in each controller as it changes.
 7. **Cleanup toward B.** Native 2D drawing paths and the coroutine layer replaced with a host frame loop, as
    each one proves equivalent (the audio macros are direct calls since stage 5).
 
