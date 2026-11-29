@@ -309,6 +309,17 @@ sites) decides gameplay randomness, so its sequence must be reproduced exactly. 
 gate are untouched. The port is a second consumer of the same `src/`, and any `#ifdef TARGET_NATIVE` in game code must
 leave the matching build's bytes unchanged (`make gate`).
 
+## Decisions (user rulings)
+
+- **64-bit from the start.** No 32-bit bring-up: the disk-to-runtime converters at the relocation points are
+  written in stage 2, before the first frame.
+- **gu math from ultralib.** The port compiles decompals' ultralib `gu` sources (the matching build's libultra,
+  open source) for the host, so matrices, `sinf`/`cosf` and `guRandom` give the N64's results.
+- **SDL3 from the system.** CMake finds SDL3 through pkg-config (Fedora: `SDL3-devel`, plus `mesa-libGL-devel`);
+  nothing is vendored.
+- **In this repository.** The port lives in `port/` and builds the shared `src/` and `include/`; `make gate` keeps
+  checking that no `TARGET_NATIVE` change moves a byte of the matching build.
+
 ## Staged plan (recommended)
 
 1. **Compile and link.** Build all of `src/` natively against stub HAL functions that return success. Fix the
