@@ -13,7 +13,8 @@ on neither. Without a device (SB64_AUDIO=0, no device, or SB64_FAST, which runs 
 queue drains on a virtual clock instead: 22050 samples per 60 retraces, so the game sees the queue it would at
 full speed and makes the same frames.
 
-SB64_WAV=path records every frame as it is queued (22050 Hz stereo s16), with or without a device. At exit (and
+SB64_WAV=path records every frame as it is queued (22050 Hz stereo s16), with or without a device; SB64_VOLUME
+(0-100, default 100) scales what the device plays, not the recording. At exit (and
 under SB64_TRACE every 300 frames) the port prints the frames queued and the range of osAiGetLength.
 */
 
@@ -33,11 +34,12 @@ under SB64_TRACE every 300 frames) the port prints the frames queued and the ran
 #define AI_CHANNELS         2
 #define AI_FRAME_BYTES      ( AI_CHANNELS * sizeof( s16 ) )
 #define AI_RETRACE_HZ       60
-#define AI_FULL_SECONDS     4       /* osAiGetStatus reports the FIFO full past this much queued audio */
 
 static SDL_AudioStream *ai_stream;          /* NULL: the virtual clock */
-static SDL_AtomicInt ai_starved;            /* device periods the stream could not fill */
+static SDL_AtomicInt ai_starved;            /* device periods the stream could not fill, once it had a frame */
+static SDL_AtomicInt ai_started;            /* the first frame was queued */
 static s32 ai_wanted = TRUE;                /* SB64_AUDIO, and not SB64_FAST */
+static f32 ai_volume = 1.0f;                /* SB64_VOLUME, in percent: the device's gain (not the recording's) */
 static u32 ai_rate;
 static u32 ai_margin;                       /* sample frames osAiGetLength leaves out */
 static u64 ai_queued;                       /* sample frames queued since the start */
@@ -45,6 +47,8 @@ static u64 ai_played;                       /* the virtual clock: sample frames 
 static u32 ai_clockRetrace;                 /* the retrace the virtual clock last advanced to */
 static u32 ai_clockRemainder;               /* its fraction of a sample frame, in 1/AI_RETRACE_HZ */
 static u32 ai_frames;
+static u32 ai_lastFrame;                    /* sample frames of the last buffer queued */
+static u32 ai_full;                         /* osAiGetStatus's FIFO-full reports */
 static u32 ai_lengthMin = ~0u, ai_lengthMax;    /* osAiGetLength since the last report, in sample frames */
 static u32 ai_lengthMinAll = ~0u, ai_lengthMaxAll;
 static FILE *ai_wav;
@@ -88,7 +92,7 @@ static void Ai_WriteWavHeader( void ) {
 
 /* SDL's request for more of the stream (its audio thread): counts the periods it could not fill */
 static void SDLCALL Ai_StreamRequest( void *userdata, SDL_AudioStream *stream, int additional, int total ) {
-    if ( additional > 0 ) {
+    if ( additional > 0 && SDL_GetAtomicInt( &ai_started ) ) {
         SDL_AddAtomicInt( &ai_starved, 1 );
     }
 }
@@ -117,6 +121,7 @@ static void Ai_OpenDevice( void ) {
     }
     hal_log( "hal_ai: %s at %d Hz, a period of %d frames: %u samples kept back\n", SDL_GetCurrentAudioDriver(),
              device.freq, periodFrames, ai_margin );
+    SDL_SetAudioStreamGain( ai_stream, ai_volume );
     SDL_ResumeAudioStreamDevice( ai_stream );
 }
 
@@ -148,9 +153,9 @@ static u32 Ai_Pending( void ) {
 }
 
 static void Ai_Report( void ) {
-    fprintf( stderr, "hal_ai: %u frames, %.1f s queued (%s), osAiGetLength %u..%u samples, %d underruns\n", ai_frames,
-             (double)ai_queued / ( ai_rate ? ai_rate : 1 ), ai_stream != NULL ? "device" : "virtual clock",
-             ai_lengthMinAll == ~0u ? 0 : ai_lengthMinAll, ai_lengthMaxAll, SDL_GetAtomicInt( &ai_starved ) );
+    fprintf( stderr, "hal_ai: %u frames, %.1f s queued (%s), osAiGetLength %u..%u samples, %u full, %d underruns\n",
+             ai_frames, (double)ai_queued / ( ai_rate ? ai_rate : 1 ), ai_stream != NULL ? "device" : "virtual clock",
+             ai_lengthMinAll == ~0u ? 0 : ai_lengthMinAll, ai_lengthMaxAll, ai_full, SDL_GetAtomicInt( &ai_starved ) );
 }
 
 /* ===== libultra's AI calls ===== */
@@ -169,8 +174,20 @@ s32 osAiSetFrequency( u32 frequency ) {
 
 s32 osAiSetNextBuffer( void *bufPtr, u32 size ) {
     ai_frames++;
-    ai_queued += size / AI_FRAME_BYTES;
+    ai_lastFrame = size / AI_FRAME_BYTES;
+    ai_queued += ai_lastFrame;
     if ( ai_stream != NULL ) {
+        if ( !SDL_GetAtomicInt( &ai_started ) ) {
+            /* the device starts with the margin's worth of silence queued, so it does not starve while the game
+               fills the queue up to its target */
+            s16 *silence = calloc( ai_margin, AI_FRAME_BYTES );
+
+            if ( silence != NULL ) {
+                SDL_PutAudioStreamData( ai_stream, silence, (int)( ai_margin * AI_FRAME_BYTES ) );
+                free( silence );
+            }
+            SDL_SetAtomicInt( &ai_started, 1 );
+        }
         SDL_PutAudioStreamData( ai_stream, bufPtr, (int)size );
     }
     if ( ai_wav != NULL ) {
@@ -179,8 +196,8 @@ s32 osAiSetNextBuffer( void *bufPtr, u32 size ) {
         Ai_WriteWavHeader();
     }
     if ( hal_trace && ai_frames % 300 == 0 ) {
-        hal_log( "hal_ai: frame %u at retrace %u: osAiGetLength %u..%u samples, %d underruns\n", ai_frames,
-                 hal_retrace_count(), ai_lengthMin, ai_lengthMax, SDL_GetAtomicInt( &ai_starved ) );
+        hal_log( "hal_ai: frame %u at retrace %u: osAiGetLength %u..%u samples, %u full, %d underruns\n", ai_frames,
+                 hal_retrace_count(), ai_lengthMin, ai_lengthMax, ai_full, SDL_GetAtomicInt( &ai_starved ) );
         ai_lengthMin = ~0u;
         ai_lengthMax = 0;
     }
@@ -191,6 +208,13 @@ s32 osAiSetNextBuffer( void *bufPtr, u32 size ) {
 u32 osAiGetLength( void ) {
     u32 pending = Ai_Pending();
     u32 length = pending > ai_margin ? pending - ai_margin : 0;
+    static s32 starved;
+
+    if ( SDL_GetAtomicInt( &ai_starved ) != starved ) {
+        starved = SDL_GetAtomicInt( &ai_starved );
+        hal_log( "hal_ai: underrun before retrace %u (frame %u, %u samples queued now)\n", hal_retrace_count(),
+                 ai_frames, pending );
+    }
 
     if ( length < ai_lengthMin ) {
         ai_lengthMin = length;
@@ -209,9 +233,20 @@ u32 osAiGetLength( void ) {
     return length * AI_FRAME_BYTES;
 }
 
-/* full past AI_FULL_SECONDS of queued audio, so a stalled device cannot make the queue grow without bound */
+/*
+The AI's FIFO holds two buffers: the one playing and one queued. It is full when more than the last buffer is
+still to play (past the margin), and then Audio_Thread waits for its next wake without queuing a frame. This is
+what bounds the queue from above: Snd_NextFrameSize only makes another short frame once the queue has come back
+into its range, and its usual frame (736 samples, where two retraces play 735) adds a little every time.
+*/
 u32 osAiGetStatus( void ) {
-    return ai_rate != 0 && Ai_Pending() > AI_FULL_SECONDS * ai_rate ? AI_STATUS_FIFO_FULL : 0;
+    u32 pending = Ai_Pending();
+
+    if ( ai_lastFrame != 0 && pending > ai_margin + ai_lastFrame ) {
+        ai_full++;
+        return AI_STATUS_FIFO_FULL;
+    }
+    return 0;
 }
 
 /* ===== Start and end ===== */
@@ -219,8 +254,13 @@ u32 osAiGetStatus( void ) {
 void hal_audio_init( void ) {
     const char *audio = getenv( "SB64_AUDIO" );
     const char *wav = getenv( "SB64_WAV" );
+    const char *volume = getenv( "SB64_VOLUME" );
 
     ai_wanted = getenv( "SB64_FAST" ) == NULL && ( audio == NULL || strtol( audio, NULL, 10 ) != 0 );
+    if ( volume != NULL ) {
+        ai_volume = strtol( volume, NULL, 10 ) / 100.0f;
+        ai_volume = ai_volume < 0.0f ? 0.0f : ai_volume > 1.0f ? 1.0f : ai_volume;
+    }
     if ( wav != NULL && *wav != '\0' ) {
         ai_wav = fopen( wav, "wb" );
         if ( ai_wav == NULL ) {
