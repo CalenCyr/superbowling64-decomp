@@ -132,11 +132,9 @@ target_link_libraries(sb64 PRIVATE -Wl,--whole-archive ${OVERLAY_ARCHIVES} -Wl,-
 target_compile_definitions(sb64 PRIVATE SB64_ROOT="${ROOT}")
 
 # The ROM segments' bounds, which the game passes to PI DMA as ROM offsets: absolute symbols with those values
-# (as in the retail link, build/superbowling.map); and the KNSTATICSYS objects, addresses inside boot_staticFile.
+# (as in the retail link, build/superbowling.map).
 set(ROM_SYMBOLS fat_ROM_START=0x3C2A0 fat_ROM_END=0x3C470 knstatic_ROM_START=0x3C470 knstatic_ROM_END=0x3C570
-    str_ROM_START=0x767E0 bgmwbk_ROM_START=0x3DADF0 sewbk_ROM_START=0x4DB6C0
-    scene_viewport=boot_staticFile+0x40 scene_rspInitDl=boot_staticFile+0x50
-    scene_rdpInitDl=boot_staticFile+0x78)
+    str_ROM_START=0x767E0 bgmwbk_ROM_START=0x3DADF0 sewbk_ROM_START=0x4DB6C0)
 foreach(sym ${ROM_SYMBOLS})
     target_link_options(sb64 PRIVATE -Wl,--defsym=${sym})
 endforeach()

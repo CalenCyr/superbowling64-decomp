@@ -214,6 +214,9 @@ void Main_Thread( void *arg ) {
 #endif
     osInvalDCache( boot_staticFile, knstatic_ROM_END - knstatic_ROM_START );
     FAT_ReadFile( "KNSTATICSYS", boot_staticFile, FAT_GetFileSize( "KNSTATICSYS" ), 0 );
+#ifdef TARGET_NATIVE
+    Port_ConvertStaticFile();   /* the viewport and the two display lists, in host order with 16-byte Gfx */
+#endif
     Cont_Init();
     osContStartReadData( &cont_siQueue );
     osCreateThread( &boot_contThread, 2, Cont_Thread, arg, &boot_contStack[CONT_STACK_SIZE / sizeof( u64 )], 0x11 );

@@ -21,6 +21,10 @@ extern u8 port_ram[PORT_RAM_SIZE];
    FIFO, the heap and the framebuffers; the overlays' sections start cleared and are reset at each scene start) */
 void Port_ClearStaticRam( void );
 
+/* main's load of KNSTATICSYS into boot_staticFile: builds scene_viewport, scene_rspInitDl and scene_rdpInitDl from
+   it (native Vp and Gfx; its one address, the viewport's, becomes &scene_viewport) */
+void Port_ConvertStaticFile( void );
+
 /* ===== hal_rom.c: the user's ROM ===== */
 
 /* Main_Thread's DMA of the BW64FAT file into fat_table: reads the disk layout (big-endian words, 32-bit name
