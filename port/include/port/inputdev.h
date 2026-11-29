@@ -48,6 +48,11 @@ int IN_Read( int port, inPad_t *pad );
 int IN_HasRumble( int port );
 /* runs or stops the rumble motor of port's gamepad */
 void IN_Rumble( int port, int on );
+/* whether port's controller holds a Controller Pak (the config's controller_pak; port 1 by default) */
+int IN_HasControllerPak( int port );
+/* whether the pak swap input of port (keyboard.pak_swap, gamepad.pak_swap) went down since the last call; call it
+   once a retrace for each port */
+int IN_TakePakSwap( int port );
 
 /* test hooks for SB64_PRESS: a key event through SDL's queue (SDL's scancode name, '_' for a space); a virtual
    SDL gamepad attached or detached, and set by input name (south, dpup, leftx, lefttrigger, ...) to value (0 or 1

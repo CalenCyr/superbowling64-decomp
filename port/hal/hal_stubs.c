@@ -1,9 +1,8 @@
 /*
 hal_stubs.c -- the libultra calls the port does not implement yet: each succeeds and does nothing
 
-Stage 1 of docs/porting.md (the window, the sound and the input are in their own files since). The controller calls report one standard controller
-on port 1 with nothing pressed and no pak; the serial reads complete at once with the SI event, as the
-hardware's interrupt would.
+Stage 1 of docs/porting.md (the window, the sound, the input and the Controller Pak are in their own files
+since).
 */
 
 #include <stdio.h>
@@ -60,48 +59,4 @@ void osScAddClient( OSSched *sc, OSScClient *c, OSMesgQueue *msgQ ) {
 
 OSMesgQueue *osScGetCmdQ( OSSched *sc ) {
     return &hal_scCmdQueue;
-}
-
-/* ===== Controller Pak: none plugged in (the controllers and Rumble Paks are hal_input.c's) ===== */
-
-s32 osPfsInitPak( OSMesgQueue *queue, OSPfs *pfs, s32 channel ) {
-    return PFS_ERR_NOPACK;
-}
-
-s32 osPfsIsPlug( OSMesgQueue *queue, u8 *pattern ) {
-    *pattern = 0;
-    return 0;
-}
-
-s32 osPfsFindFile( OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8 *ext_name, s32 *file_no ) {
-    return PFS_ERR_NOPACK;
-}
-
-s32 osPfsAllocateFile( OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8 *ext_name, s32 length,
-                       s32 *file_no ) {
-    return PFS_ERR_NOPACK;
-}
-
-s32 osPfsReadWriteFile( OSPfs *pfs, s32 file_no, u8 flag, s32 offset, s32 nbytes, u8 *data_buffer ) {
-    return PFS_ERR_NOPACK;
-}
-
-s32 osPfsDeleteFile( OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8 *ext_name ) {
-    return PFS_ERR_NOPACK;
-}
-
-s32 osPfsFileState( OSPfs *pfs, s32 file_no, OSPfsState *state ) {
-    return PFS_ERR_NOPACK;
-}
-
-s32 osPfsNumFiles( OSPfs *pfs, s32 *max_files, s32 *files_used ) {
-    return PFS_ERR_NOPACK;
-}
-
-s32 osPfsFreeBlocks( OSPfs *pfs, s32 *bytes_not_used ) {
-    return PFS_ERR_NOPACK;
-}
-
-s32 osPfsRepairId( OSPfs *pfs ) {
-    return PFS_ERR_NOPACK;
 }

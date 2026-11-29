@@ -27,13 +27,16 @@ void hal_log( const char *fmt, ... );
 
 /* ===== Bindings ===== */
 
-/* the N64 inputs a binding names: the buttons, then (keyboard only) the stick's directions and half tilt */
+/* the inputs a binding names: the N64 buttons, the pak swap (a player's hand at the controller's pak slot), then
+   (keyboard only) the stick's directions and half tilt */
 typedef enum {
     IN_BTN_A, IN_BTN_B, IN_BTN_Z, IN_BTN_L, IN_BTN_R, IN_BTN_START,
     IN_BTN_DUP, IN_BTN_DDOWN, IN_BTN_DLEFT, IN_BTN_DRIGHT,
     IN_BTN_CU, IN_BTN_CD, IN_BTN_CL, IN_BTN_CR,
     IN_NUM_BUTTONS,
-    IN_STICK_UP = IN_NUM_BUTTONS, IN_STICK_DOWN, IN_STICK_LEFT, IN_STICK_RIGHT, IN_STICK_HALF,
+    IN_PAK_SWAP = IN_NUM_BUTTONS,
+    IN_NUM_PAD_INPUTS,
+    IN_STICK_UP = IN_NUM_PAD_INPUTS, IN_STICK_DOWN, IN_STICK_LEFT, IN_STICK_RIGHT, IN_STICK_HALF,
     IN_NUM_INPUTS
 } inInput_t;
 
@@ -44,6 +47,7 @@ static const struct {
     { "a", IN_A }, { "b", IN_B }, { "z", IN_Z }, { "l", IN_L }, { "r", IN_R }, { "start", IN_START },
     { "up", IN_DUP }, { "down", IN_DDOWN }, { "left", IN_DLEFT }, { "right", IN_DRIGHT },
     { "cu", IN_CU }, { "cd", IN_CD }, { "cl", IN_CL }, { "cr", IN_CR },
+    { "pak_swap", 0 },
     { "stick_up", 0 }, { "stick_down", 0 }, { "stick_left", 0 }, { "stick_right", 0 }, { "stick_half", 0 },
 };
 
@@ -81,22 +85,25 @@ static const char *const in_defaultKeys[IN_NUM_INPUTS] = {
     "X", "C", "Z", "Q", "E", "Return",
     "W", "S", "A", "D",
     "I", "K", "J", "L",
+    "P",
     "Up", "Down", "Left", "Right", "Left Shift",
 };
-static const char *const in_defaultPad[IN_NUM_BUTTONS] = {
+static const char *const in_defaultPad[IN_NUM_PAD_INPUTS] = {
     "south", "west", "lefttrigger", "leftshoulder", "rightshoulder, righttrigger", "start",
     "dpup", "dpdown", "dpleft", "dpright",
     "-righty", "+righty, east", "-rightx, north", "+rightx",
+    "back",
 };
 
 static SDL_Scancode in_keyBinds[IN_NUM_INPUTS][IN_MAX_BINDS];
-static inSrc_t in_padBinds[IN_NUM_BUTTONS][IN_MAX_BINDS];
+static inSrc_t in_padBinds[IN_NUM_PAD_INPUTS][IN_MAX_BINDS];
 static int in_padStick = 0;             /* the stick that is the N64 stick: 0 left, 1 right */
 static int in_keyboardPort = 1;         /* 1-based; 0: the keyboard plays on no port */
 static int in_rumbleOn = 1;
 static int in_rumbleStrength = 100;     /* percent */
 static int in_deadzone = 0;             /* percent of each gamepad stick axis, before the game's own */
 static int in_stickRange = IN_STICK_RANGE;
+static unsigned in_controllerPaks = 1;  /* bit per port (0-based) whose controller holds a Controller Pak */
 
 /* ===== Devices ===== */
 
@@ -105,6 +112,8 @@ static struct {
     SDL_Gamepad *pad;
     SDL_JoystickID id;
 } in_pads[IN_PORTS];                         /* by port */
+
+static int in_swapHeld[IN_PORTS];           /* the pak swap input held at the last IN_TakePakSwap */
 
 static SDL_JoystickID in_virtualId;          /* SB64_PRESS's virtual gamepad, 0 when none */
 static SDL_Joystick *in_virtualJoystick;
@@ -191,6 +200,24 @@ static int IN_Bind( int gamepad, int input, const char *list, const char *where 
     return 1;
 }
 
+/* controller_pak's value: a comma-separated list of ports (1-4), or none */
+static void IN_ParsePorts( const char *value, const char *where ) {
+    char buf[64];
+    char *p;
+
+    in_controllerPaks = 0;
+    SDL_strlcpy( buf, value, sizeof( buf ) );
+    for ( p = strtok( buf, ", \t" ); p != NULL; p = strtok( NULL, ", \t" ) ) {
+        int port = atoi( p );
+
+        if ( port >= 1 && port <= IN_PORTS ) {
+            in_controllerPaks |= 1u << ( port - 1 );
+        } else if ( SDL_strcasecmp( p, "none" ) != 0 ) {
+            fprintf( stderr, "sb64: %s: controller_pak: no port \"%s\"\n", where, p );
+        }
+    }
+}
+
 static void IN_ConfigLine( char *line, const char *where ) {
     char *s = line, *end, *eq, *value, *vend;
     int i, gamepad;
@@ -225,14 +252,17 @@ static void IN_ConfigLine( char *line, const char *where ) {
         in_deadzone = SDL_clamp( atoi( value ), 0, 90 );
     } else if ( strcmp( s, "stick_range" ) == 0 ) {
         in_stickRange = SDL_clamp( atoi( value ), 1, 127 );
+    } else if ( strcmp( s, "controller_pak" ) == 0 ) {
+        IN_ParsePorts( value, where );
     } else if ( strcmp( s, "gamepad.stick" ) == 0 ) {
         in_padStick = SDL_strcasecmp( value, "right" ) == 0;
     } else if ( strncmp( s, "keyboard.", 9 ) == 0 || strncmp( s, "gamepad.", 8 ) == 0 ) {
         gamepad = s[0] == 'g';
         s += gamepad ? 8 : 9;
-        for ( i = 0; i < ( gamepad ? IN_NUM_BUTTONS : IN_NUM_INPUTS ) && strcmp( in_inputs[i].name, s ) != 0; i++ ) {
+        for ( i = 0; i < ( gamepad ? IN_NUM_PAD_INPUTS : IN_NUM_INPUTS ) && strcmp( in_inputs[i].name, s ) != 0;
+              i++ ) {
         }
-        if ( i == ( gamepad ? IN_NUM_BUTTONS : IN_NUM_INPUTS ) ) {
+        if ( i == ( gamepad ? IN_NUM_PAD_INPUTS : IN_NUM_INPUTS ) ) {
             fprintf( stderr, "sb64: %s: no N64 input \"%s\"\n", where, s );
             return;
         }
@@ -251,7 +281,7 @@ static void IN_ReadConfig( void ) {
 
     for ( i = 0; i < IN_NUM_INPUTS; i++ ) {
         IN_Bind( 0, i, in_defaultKeys[i], "defaults" );
-        if ( i < IN_NUM_BUTTONS ) {
+        if ( i < IN_NUM_PAD_INPUTS ) {
             IN_Bind( 1, i, in_defaultPad[i], "defaults" );
         }
     }
@@ -440,6 +470,7 @@ int IN_Read( int port, inPad_t *pad ) {
             case IN_STICK_LEFT:     x--; break;
             case IN_STICK_RIGHT:    x++; break;
             case IN_STICK_HALF:     range = in_stickRange / 2; break;
+            case IN_PAK_SWAP:       break;
             default:                pad->buttons |= in_inputs[i].bit; break;
             }
         }
@@ -480,6 +511,29 @@ void IN_Rumble( int port, int on ) {
         /* the motor runs until the game stops it; the duration only bounds it should the game stall */
         SDL_RumbleGamepad( in_pads[port].pad, on ? strength : 0, on ? strength : 0, on ? 1000 : 0 );
     }
+}
+
+int IN_HasControllerPak( int port ) {
+    return in_controllerPaks >> port & 1;
+}
+
+int IN_TakePakSwap( int port ) {
+    SDL_Gamepad *gp = in_pads[port].pad;
+    int held = 0, was = in_swapHeld[port];
+    int j;
+
+    if ( in_keyboardPort == port + 1 ) {
+        for ( j = 0; j < IN_MAX_BINDS && in_keyBinds[IN_PAK_SWAP][j] != SDL_SCANCODE_UNKNOWN; j++ ) {
+            held |= in_keys[in_keyBinds[IN_PAK_SWAP][j]];
+        }
+    }
+    if ( gp != NULL ) {
+        for ( j = 0; j < IN_MAX_BINDS && in_padBinds[IN_PAK_SWAP][j].kind != IN_SRC_NONE; j++ ) {
+            held |= IN_SrcHeld( gp, &in_padBinds[IN_PAK_SWAP][j] );
+        }
+    }
+    in_swapHeld[port] = held;
+    return held && !was;
 }
 
 /* ===== Test hooks ===== */

@@ -4,8 +4,13 @@ hal_input.c -- libultra's controller and Rumble Pak calls, from the port's input
 The game sees standard controllers on the ports that have a device bound to them (the keyboard on port 1, gamepads
 on the ports they took), and no controller elsewhere. A read samples every port when the game starts it
 (osContStartReadData) and completes at once with the SI event, as the hardware's interrupt would; osContGetReadData
-then hands out that sample. A port's Rumble Pak is its gamepad's rumble, when it has one; the game's own code
-pulses it (Cont_Thread). No Controller Pak is plugged in (saves are stage 6).
+then hands out that sample.
+
+Paks: each controller holds at most one pak at a time, as on the N64. A port can own a Controller Pak (the config's
+controller_pak; port 1 by default; its notes are hal_pak.c's) and a Rumble Pak (its gamepad's rumble, when it has
+one; the game's own code pulses it, Cont_Thread). A port that owns both starts with the Controller Pak in, and the
+pak swap input (or a pak.swap entry) changes the one that is in, through half a second with none; with one pak,
+it pulls the pak out or puts it back. The game's own probes and prompts then ask for the pak they need.
 
 SB64_PRESS scripts input for testing, merged with the devices' (docs/porting.md, stage 4): entries of the form
 [P:]NAME[VALUE]@[+]START[+FRAMES], separated by commas or white space, or @path for a file of them (# comments).
@@ -17,6 +22,7 @@ default). NAME is one of:
                                                    through the window's event queue as a real key would come
   vpad.attach vpad.detach                          plug or unplug a virtual SDL gamepad (hotplug)
   vpad.NAME  vpad.AXIS-32768                       hold a button or axis of the virtual gamepad (in_sdl.c names)
+  pak.swap                                         port P's pak swap (at START; FRAMES is ignored)
 */
 
 #include <stdio.h>
@@ -33,6 +39,7 @@ default). NAME is one of:
 #undef strncmp
 
 void hal_raise_event( OSEvent event );
+static void Hal_PakSwap( s32 port );
 
 _Static_assert( IN_A == A_BUTTON && IN_B == B_BUTTON && IN_Z == Z_TRIG && IN_START == START_BUTTON &&
                 IN_L == L_TRIG && IN_R == R_TRIG && IN_DUP == U_JPAD && IN_DDOWN == D_JPAD &&
@@ -51,7 +58,8 @@ typedef enum {
     HAL_PRESS_KEY,          /* a key event pair */
     HAL_PRESS_VPAD_ATTACH,
     HAL_PRESS_VPAD_DETACH,
-    HAL_PRESS_VPAD_SET      /* a virtual gamepad input */
+    HAL_PRESS_VPAD_SET,     /* a virtual gamepad input */
+    HAL_PRESS_PAK_SWAP      /* port's pak swap */
 } halPressKind_t;
 
 typedef struct {
@@ -126,6 +134,8 @@ static void Hal_ParseEntry( char *entry, u32 *lastStart ) {
         press.kind = HAL_PRESS_VPAD_ATTACH;
     } else if ( strcmp( name, "vpad.detach" ) == 0 ) {
         press.kind = HAL_PRESS_VPAD_DETACH;
+    } else if ( strcmp( name, "pak.swap" ) == 0 ) {
+        press.kind = HAL_PRESS_PAK_SWAP;
     } else if ( strncmp( name, "vpad.", 5 ) == 0 ) {
         press.kind = HAL_PRESS_VPAD_SET;
         name += 5;
@@ -243,6 +253,11 @@ static void Hal_RunScript( u32 now ) {
         case HAL_PRESS_VPAD_SET:
             ok = IN_VirtualPadSet( press->name, now == press->start ? press->value : 0 );
             break;
+        case HAL_PRESS_PAK_SWAP:
+            if ( now == press->start ) {
+                Hal_PakSwap( press->port );
+            }
+            break;
         default:
             break;
         }
@@ -292,8 +307,16 @@ void hal_input_shutdown( void ) {
 }
 
 s32 hal_input_poll( void ) {
+    s32 open, port;
+
     Hal_RunScript( hal_retrace_count() );
-    return IN_Poll();
+    open = IN_Poll();
+    for ( port = 0; port < MAXCONTROLLERS; port++ ) {
+        if ( IN_TakePakSwap( port ) ) {
+            Hal_PakSwap( port );
+        }
+    }
+    return open;
 }
 
 /* ===== Controllers ===== */
@@ -313,7 +336,7 @@ static void Hal_ContStatus( OSContStatus *data ) {
         s32 connected = Hal_Connected( i );
 
         data[i].type = connected ? CONT_TYPE_NORMAL : 0;
-        data[i].status = connected && IN_HasRumble( i ) ? CONT_CARD_ON : 0;
+        data[i].status = hal_pak_inserted( i ) != HAL_PAK_NONE ? CONT_CARD_ON : 0;
         data[i].errno = connected ? 0 : CONT_NO_RESPONSE_ERROR;
     }
 }
@@ -382,20 +405,81 @@ s32 osContSetCh( u8 ch ) {
     return 0;
 }
 
-/* ===== Rumble Pak: a gamepad's rumble ===== */
+/* ===== Paks: the one in each controller ===== */
+
+#define HAL_PAK_SWAP_RETRACES   30      /* a swap leaves the controller without a pak this long */
+
+static struct {
+    s32 wantRumble;         /* the port owns both paks: the Rumble Pak is the one in */
+    s32 pulled;             /* the port owns one pak: it is out */
+    u32 swapEnd;            /* retrace until which a swap leaves no pak in */
+    u32 generation;         /* counts the changes of the pak that is in */
+    s32 last;               /* the pak that was in at the last look */
+} hal_paks[MAXCONTROLLERS];
+
+s32 hal_pak_inserted( s32 port ) {
+    s32 hasCp = IN_HasControllerPak( port ), hasRp = IN_HasRumble( port );
+    s32 pak;
+
+    if ( !Hal_Connected( port ) || hal_paks[port].pulled || hal_retrace_count() < hal_paks[port].swapEnd ) {
+        pak = HAL_PAK_NONE;
+    } else if ( hasRp && ( hal_paks[port].wantRumble || !hasCp ) ) {
+        pak = HAL_PAK_RUMBLE;
+    } else if ( hasCp ) {
+        pak = HAL_PAK_CONTROLLER;
+    } else {
+        pak = HAL_PAK_NONE;
+    }
+    if ( pak != hal_paks[port].last ) {
+        static const char *const names[] = { "no pak", "a Controller Pak", "a Rumble Pak" };
+
+        hal_log( "hal_input: port %d holds %s (retrace %u)\n", port + 1, names[pak], hal_retrace_count() );
+        hal_paks[port].last = pak;
+        hal_paks[port].generation++;
+    }
+    return pak;
+}
+
+u32 hal_pak_generation( s32 port ) {
+    hal_pak_inserted( port );
+    return hal_paks[port].generation;
+}
+
+/* the player's hand at port's pak slot: the other pak in, or the one pak out or back in */
+static void Hal_PakSwap( s32 port ) {
+    if ( IN_HasControllerPak( port ) && IN_HasRumble( port ) ) {
+        hal_paks[port].wantRumble = !hal_paks[port].wantRumble;
+        hal_paks[port].pulled = FALSE;
+    } else {
+        hal_paks[port].pulled = !hal_paks[port].pulled;
+    }
+    IN_Rumble( port, FALSE );
+    hal_paks[port].swapEnd = hal_retrace_count() + HAL_PAK_SWAP_RETRACES;
+    hal_paks[port].generation++;
+    hal_log( "hal_input: port %d pak swap at retrace %u\n", port + 1, hal_retrace_count() );
+}
+
+/* ===== Rumble Pak: a gamepad's rumble, while it is the pak in ===== */
 
 s32 osMotorInit( OSMesgQueue *mq, OSPfs *pfs, int channel ) {
     pfs->queue = mq;
     pfs->channel = channel;
     pfs->status = 0;
-    if ( channel < 0 || channel >= MAXCONTROLLERS || !IN_HasRumble( channel ) ) {
+    if ( channel < 0 || channel >= MAXCONTROLLERS ) {
+        return PFS_ERR_INVALID;
+    }
+    switch ( hal_pak_inserted( channel ) ) {
+    case HAL_PAK_RUMBLE:
+        return 0;
+    case HAL_PAK_CONTROLLER:
+        return PFS_ERR_DEVICE;
+    default:
         return PFS_ERR_NOPACK;
     }
-    return 0;
 }
 
 s32 __osMotorAccess( OSPfs *pfs, s32 flag ) {
-    if ( pfs->channel < 0 || pfs->channel >= MAXCONTROLLERS || !IN_HasRumble( pfs->channel ) ) {
+    if ( pfs->channel < 0 || pfs->channel >= MAXCONTROLLERS || hal_pak_inserted( pfs->channel ) != HAL_PAK_RUMBLE ) {
         return PFS_ERR_NOPACK;
     }
     IN_Rumble( pfs->channel, flag == MOTOR_START );

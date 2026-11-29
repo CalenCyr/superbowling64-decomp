@@ -81,6 +81,13 @@ void hal_gfx_shutdown( void );
 void hal_input_init( void );
 s32 hal_input_poll( void );                 /* the window's and the devices' events; FALSE once it was closed */
 void hal_input_shutdown( void );
+/* the pak in port's controller (0-based), and a count that changes whenever that changes (a swap, a gamepad
+   plugged in or out) */
+#define HAL_PAK_NONE        0
+#define HAL_PAK_CONTROLLER  1
+#define HAL_PAK_RUMBLE      2
+s32 hal_pak_inserted( s32 port );
+u32 hal_pak_generation( s32 port );
 
 /* hal_ai.c: the audio interface on an SDL audio stream (SB64_AUDIO, SB64_WAV); the device opens at
    osAiSetFrequency */
