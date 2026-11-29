@@ -333,6 +333,8 @@ leave the matching build's bytes unchanged (`make gate`).
   `void (*)( void * )`, as the original does; the source is not retyped.
 - **The Controller Pak prompt's overrun gets its own storage.** Under `TARGET_NATIVE` the four `save_choice*` arrays
   have a third entry (`SAVE_CHOICE_SLOTS`), so the original's write past them (R36) can't reach host memory.
+- **The results screen's ranking overrun is guarded.** Under `TARGET_NATIVE`, `RS_RankHighest` uses its stray fifth
+  entry (R36) only inside the caller's four entries and with a score between `low` and `high` (`RS_IN_TALLY`).
 
 ## Staged plan (recommended)
 

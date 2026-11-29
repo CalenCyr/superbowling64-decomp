@@ -686,6 +686,13 @@ void RS_AddToRecord( playerRecord_t *record, s32 player ) {
     }
 }
 
+#ifdef TARGET_NATIVE
+/* The native port's guard for the bug above (user ruling): the stray entry is used only where it stays inside the
+   caller's four scores and ranks and its score inside the tally (low to high); on a host the overrun would land on
+   unrelated memory. */
+#define RS_IN_TALLY( i )    ( (i) < 4 && scores[i] >= low && scores[i] <= high )
+#endif
+
 /*
 ================
 RS_RankHighest
@@ -703,6 +710,11 @@ void RS_RankHighest( u8 *ranks, u8 count, s16 *scores, s16 low, s16 high ) {
         tally[i] = 0;
     }
     for ( i = 0; i <= count; i++ ) {
+#ifdef TARGET_NATIVE
+        if ( !RS_IN_TALLY( i ) ) {
+            continue;
+        }
+#endif
         tally[scores[i]]++;
     }
     tally[high + 1] = 1;
@@ -710,6 +722,11 @@ void RS_RankHighest( u8 *ranks, u8 count, s16 *scores, s16 low, s16 high ) {
         tally[i] += tally[i + 1];
     }
     for ( i = 0; i <= count; i++ ) {
+#ifdef TARGET_NATIVE
+        if ( !RS_IN_TALLY( i ) ) {
+            continue;
+        }
+#endif
         ranks[i] = tally[scores[i] + 1];
     }
 }
