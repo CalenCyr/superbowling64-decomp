@@ -2,8 +2,8 @@
 
 This is a design for building Super Bowling 64 as a native program for Windows, Linux and macOS from the
 reconstructed source in `src/`. It describes how the game touches the N64's hardware and SDK today, and how a
-port should replace each of those interfaces with native APIs at the source level. Nothing here is implemented
-yet, and the matching build is not affected by it.
+port should replace each of those interfaces with native APIs at the source level. Stage 1 is implemented in `port/` (see the staged plan);
+the matching build is not affected by it.
 
 Two kinds of statement appear below:
 
