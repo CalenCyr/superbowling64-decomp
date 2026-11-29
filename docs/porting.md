@@ -28,16 +28,13 @@ Two kinds of statement appear below:
 
 ## Prerequisite: every function in C
 
-**Measured.** 19 game functions are still `INCLUDE_ASM` (`Game_Thread`, `Scene_AddToDrawList`,
-`Scene_DrawPuffs`, `Synth_DecodeSamples`, `Snd_UpdateVolumePan`, `Snd_RelocateWaveBank`, `Txt_NumberToGlyphs`,
-`GridEd_Frame`, `Maze_Build`, `Score_DrawFrame`, `Score_DrawRecordTable`, five `GA_*` and three `GS_*`). Every one of
-them has a complete `#ifdef NON_MATCHING` draft. libkmc's `llmath.c` is original assembly; it contains the 64-bit
-division helpers (`__udivdi3`, called at 4 sites), which the host compiler provides anyway.
+**Measured.** One game function is still `INCLUDE_ASM`: `GA_RunPlayer` (`src/gacode/3E350.c`), whose complete
+`#ifdef NON_MATCHING` draft differs from retail in one register (3 instructions) and agrees with it on 963 random
+cases of `make equiv`. libkmc's `llmath.c` is original assembly; it contains the 64-bit division helpers
+(`__udivdi3`, called at 4 sites), which the host compiler provides anyway.
 
-**Recommended.** The port builds with `NON_MATCHING` defined, so it compiles the drafts. A draft's comment
-names its remaining byte difference. Most of these are register or schedule differences, which don't change what
-the function does, but no test proves the drafts equivalent. Treat a draft as a suspect first whenever its
-subsystem misbehaves.
+**Recommended.** The port builds with `NON_MATCHING` defined, so it compiles `GA_RunPlayer`'s draft. Its only
+difference is register allocation, which doesn't change what the function does.
 
 ## How the game touches the hardware (measured)
 
@@ -340,7 +337,7 @@ leave the matching build's bytes unchanged (`make gate`).
 | pointer width | 93 pointer fields in file and sound structs, in-place relocation (13 `FILE_RELOC`, 7 `Snd_RelocateTable` calls), 32 pointer-to-int casts, 32-bit `Gfx.w1` | disk/runtime struct split in the converters; widened `Gfx`; a 32-bit build only for bring-up |
 | endianness | every asset format; `Vtx`, `f32` data, ADPCM books, save block | swap in the converters only; keep save files in the cartridge layout |
 | undefined behaviour the original relied on | `Obj_ConvertModel` copies 0x18 bytes from each 8-byte command, which reads past the end of the last one; float-to-unsigned casts of parameter floats (`(u32)params->args[5]`); writes through structs overlaid on file data (aliasing); the 11 `R36` quirks | pad file buffers; `-fno-strict-aliasing -fwrapv`; check float-to-int conversions under UBSan and match MIPS truncation where values can be negative; keep the R36 behaviour |
-| unproven drafts | 19 `NON_MATCHING` functions, including `Game_Thread` and `Synth_DecodeSamples` | finish matching them before relying on them; suspect them first |
+| one draft | `GA_RunPlayer` (`NON_MATCHING`, register allocation only, tested equivalent) | suspect it first if a player's turn misbehaves |
 | timing | logic counted in 30 Hz frames, audio woken every other retrace, frame sizes tied to the AI queue | fixed 30 Hz simulation step, 60 Hz retrace tick, audio paced by the device queue; never tie the step to the monitor's refresh rate |
 | floating point | single precision (`-mfp32`), gcc 2.7.2's promotions to `double` in literals, `guMtxF2L` fixed point | compile with the same literal types as `src/`; no FMA; the gu math from one source |
 | overlay state | each scene start restores `.data` and clears `.bss` | per-overlay section snapshots |
