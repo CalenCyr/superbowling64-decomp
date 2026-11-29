@@ -568,15 +568,3 @@ int R_ReadTarget( const void *id, uint8_t **rgba, int *width, int *height ) {
     *height = h;
     return 1;
 }
-
-int R_PollEvents( void ) {
-    SDL_Event event;
-    int open = 1;
-
-    while ( SDL_PollEvent( &event ) ) {
-        if ( event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ) {
-            open = 0;
-        }
-    }
-    return open;
-}

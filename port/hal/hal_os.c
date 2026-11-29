@@ -452,7 +452,7 @@ void hal_os_run( void ) {
                 hal_log( "hal_os: %u retraces, stopping\n", hal_retraces );
                 return;
             }
-            if ( !hal_gfx_poll() ) {
+            if ( !hal_input_poll() ) {
                 hal_log( "hal_os: window closed, stopping\n" );
                 return;
             }

@@ -120,7 +120,5 @@ void R_DeleteTexture( rTexture_t *texture );
 void R_Present( const void *id );
 /* reads target id back as RGBA8, top row first, into rgba (*width by *height); returns 0 if it has none */
 int R_ReadTarget( const void *id, uint8_t **rgba, int *width, int *height );
-/* polls the window's events; returns 0 once the user closed it */
-int R_PollEvents( void );
 
 #endif

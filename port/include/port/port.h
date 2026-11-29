@@ -76,8 +76,11 @@ void ( *Port_LoadOverlay( s32 scene ) )( void );
 void hal_gfx_init( void );
 void hal_gfx_run( OSTask *task );           /* draws a graphics task's display list */
 void hal_gfx_present( void *fb );           /* shows framebuffer fb (the VI's current one) */
-s32 hal_gfx_poll( void );                   /* the window's events; FALSE once it was closed */
 void hal_gfx_shutdown( void );
+/* hal_input.c: the controllers (SB64_PRESS, the input config file) */
+void hal_input_init( void );
+s32 hal_input_poll( void );                 /* the window's and the devices' events; FALSE once it was closed */
+void hal_input_shutdown( void );
 
 void hal_os_run( void );                    /* runs the threads that main started, for ever */
 void hal_rom_init( const char *path );      /* maps the ROM, verifying its SHA-1; exits on failure */

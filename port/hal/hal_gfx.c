@@ -1240,11 +1240,6 @@ void hal_gfx_present( void *fb ) {
     }
 }
 
-/* polls the window; FALSE once it was closed */
-s32 hal_gfx_poll( void ) {
-    return R_PollEvents();
-}
-
 void hal_gfx_shutdown( void ) {
     double seconds = ( Hal_GfxNow() - hal_startNs ) / 1e9;
     s32 i;
