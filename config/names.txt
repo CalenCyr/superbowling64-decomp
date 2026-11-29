@@ -1495,7 +1495,6 @@ ga_bonusOwed	0x8012CDE0	invented: per player: the bonus state (0 none, 1 spare, 
 ga_endThrowFunc	0x8012D23C	invented: the game mode's handler that ends the throw
 ga_throwCount	0x8012D8D8	invented: counts throws; picks the camera paths by its remainder
 ga_paused	0x8012D650	invented: set while the pause menu shows (START)
-rspProgram_t	boot.h	invented: the task microcode, its data and its data pointer an audio task runs
 Synth_AllocPVoice	0x80042338	invented: takes a waiting or free physical voice onto the allocated list, else picks one to steal (n_alSynAllocVoice)
 offset	N_PVoice+0x88	invented: samples the physical voice's updates wait; n_alSynAllocVoice sets 552 on a stolen voice, the n_alSyn* calls add it to each update's delta
 unityPitch	ALParam+0x0A	invented: n_alSynStartVoice copies the voice's unityPitch there

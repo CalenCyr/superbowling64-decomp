@@ -36,47 +36,6 @@ _Static_assert( offsetof( fileType1Part_t, refs ) == offsetof( fileType1Part_dis
 _Static_assert( sizeof( Vtx ) == sizeof( vtx_disk_t ), "Vtx layout" );
 _Static_assert( offsetof( fileRefB_t, scroll ) == offsetof( fileRefB_disk_t, scroll ), "material layout" );
 
-/* ===== Byte order ===== */
-
-static u32 Hal_Be32( const void *p ) {
-    const u8 *b = p;
-
-    return ( (u32)b[0] << 24 ) | ( (u32)b[1] << 16 ) | ( (u32)b[2] << 8 ) | b[3];
-}
-
-static u16 Hal_Be16( const void *p ) {
-    const u8 *b = p;
-
-    return (u16)( ( b[0] << 8 ) | b[1] );
-}
-
-static f32 Hal_BeF32( const void *p ) {
-    u32 w = Hal_Be32( p );
-    f32 f;
-
-    __builtin_memcpy( &f, &w, sizeof( f ) );
-    return f;
-}
-
-/* count big-endian words at p to host order, in place */
-static void Hal_Swap32( void *p, u32 count ) {
-    u32 *w = p;
-    u32 i;
-
-    for ( i = 0; i < count; i++ ) {
-        w[i] = Hal_Be32( &w[i] );
-    }
-}
-
-static void Hal_Swap16( void *p, u32 count ) {
-    u16 *h = p;
-    u32 i;
-
-    for ( i = 0; i < count; i++ ) {
-        h[i] = Hal_Be16( &h[i] );
-    }
-}
-
 static void Hal_Fail( s16 index, const char *what, u32 value ) {
     fprintf( stderr, "hal_files: file 0x%X: %s (0x%X)\n", index, what, value );
     abort();
@@ -118,9 +77,9 @@ static void Hal_ConvertImage( s16 index, void *data, u32 size ) {
     u32 type, width, height, colours = 0, pixels = 0;
 
     Hal_Check( index, 0, offsetof( fileImage_disk_t, data ), size, "image header past the end" );
-    type = Hal_Be32( &disk->type );
-    width = Hal_Be32( &disk->width );
-    height = Hal_Be32( &disk->height );
+    type = Disk_Be32( &disk->type );
+    width = Disk_Be32( &disk->width );
+    height = Disk_Be32( &disk->height );
     if ( type == IMAGE_CI4 ) {
         colours = 16;
         pixels = ( width * height + 1 ) / 2;
@@ -130,7 +89,7 @@ static void Hal_ConvertImage( s16 index, void *data, u32 size ) {
     } else {
         Hal_Fail( index, "not a CI4 or CI8 image", type );
     }
-    if ( width == 0 || width >= 1024 || height == 0 || height >= 1024 || Hal_Be32( &disk->unk_0C ) != 0 ) {
+    if ( width == 0 || width >= 1024 || height == 0 || height >= 1024 || Disk_Be32( &disk->unk_0C ) != 0 ) {
         Hal_Fail( index, "image header out of range", width << 16 | height );
     }
     Hal_Check( index, offsetof( fileImage_disk_t, data ), colours * 2 + pixels, size, "image past the end" );
@@ -138,7 +97,7 @@ static void Hal_ConvertImage( s16 index, void *data, u32 size ) {
     image->width = width;
     image->height = height;
     image->unk_0C = 0;
-    Hal_Swap16( image->data, colours );
+    Disk_Swap16( image->data, colours );
     hal_log( "hal_files: file 0x%X: image %s %ux%u\n", index, type == IMAGE_CI4 ? "CI4" : "CI8", width, height );
 }
 
@@ -169,7 +128,7 @@ static void Hal_ConvertModelCmds( Gfx *gfx, const u8 *cmds ) {
             gSP2Triangles( gfx++, cmd[1], cmd[2], cmd[3], cmd[7] & 0xF, cmd[4], cmd[5], cmd[6], cmd[7] >> 4 );
             break;
         case MDLCMD_VTX_ST:
-            gSPModifyVertex( gfx++, cmd[1], G_MWO_POINT_ST, Hal_Be32( &cmd[2] ) );
+            gSPModifyVertex( gfx++, cmd[1], G_MWO_POINT_ST, Disk_Be32( &cmd[2] ) );
             break;
         }
     } while ( end != -1 );
@@ -185,9 +144,9 @@ static void Hal_ConvertMesh( s16 index ) {
     u8 *data;
 
     Hal_Check( index, 0, sizeof( fileRefA_disk_t ), size, "mesh header past the end" );
-    numVerts = Hal_Be16( &disk->numVerts );
-    offVerts = Hal_Be32( &disk->offVerts );
-    offCmds = Hal_Be32( &disk->offCmds );
+    numVerts = Disk_Be16( &disk->numVerts );
+    offVerts = Disk_Be32( &disk->offVerts );
+    offCmds = Disk_Be32( &disk->offCmds );
     Hal_Check( index, offVerts, numVerts * sizeof( vtx_disk_t ), size, "mesh vertices past the end" );
     for ( numCmds = 1;; numCmds++ ) {
         Hal_Check( index, offCmds + ( numCmds - 1 ) * 8, 8, size, "mesh commands without an end" );
@@ -205,7 +164,7 @@ static void Hal_ConvertMesh( s16 index ) {
     mesh->cmds = (Gfx *)( (u8 *)mesh + HAL_ALIGN16( sizeof( fileRefA_t ) ) );
     verts = mesh->verts;
     for ( i = 0; i < numVerts; i++ ) {
-        Hal_Swap16( &verts[i], 8 - 2 );     /* ob[3], flag, tc[2]; then the cn bytes */
+        Disk_Swap16( &verts[i], 8 - 2 );     /* ob[3], flag, tc[2]; then the cn bytes */
     }
     Hal_ConvertModelCmds( mesh->cmds, data + offCmds );
 }
@@ -219,15 +178,15 @@ static void Hal_ConvertMaterial( s16 index ) {
     u8 *data;
 
     Hal_Check( index, 0, sizeof( fileRefB_disk_t ), size, "material header past the end" );
-    offPalette = Hal_Be32( &disk->offPalette );
-    offTexels = Hal_Be32( &disk->offTexels );
+    offPalette = Disk_Be32( &disk->offPalette );
+    offTexels = Disk_Be32( &disk->offTexels );
     data = Hal_Rebuild( index, HAL_ALIGN16( sizeof( fileRefB_t ) ), size );
     disk = (fileRefB_disk_t *)data;
     mat = cache_files[index].data;
-    mat->flags = Hal_Be32( &disk->flags );
+    mat->flags = Disk_Be32( &disk->flags );
     __builtin_memcpy( &mat->prim, disk->bytes04, sizeof( disk->bytes04 ) );
-    mat->scroll[0] = Hal_Be16( &disk->scroll[0] );
-    mat->scroll[1] = Hal_Be16( &disk->scroll[1] );
+    mat->scroll[0] = Disk_Be16( &disk->scroll[0] );
+    mat->scroll[1] = Disk_Be16( &disk->scroll[1] );
     __builtin_memcpy( mat->unk_28, disk->unk_28, sizeof( disk->unk_28 ) );
     Hal_Check( index, offPalette, 0, size, "material palette past the end" );
     Hal_Check( index, offTexels, 0, size, "material texels past the end" );
@@ -247,11 +206,11 @@ static void Hal_ConvertMaterial( s16 index ) {
         u32 colours = mat->fmt == MAT_CI4 ? 16 : 256;
 
         Hal_Check( index, offPalette, colours * 2, size, "material palette past the end" );
-        Hal_Swap16( mat->palette, colours );
+        Disk_Swap16( mat->palette, colours );
     } else if ( mat->fmt == MAT_RGBA16 ) {
         texels = (u32)mat->width * mat->height;
         Hal_Check( index, offTexels, texels * 2, size, "material texels past the end" );
-        Hal_Swap16( mat->texels, texels );
+        Disk_Swap16( mat->texels, texels );
     }
 }
 
@@ -264,25 +223,25 @@ static void Hal_ConvertModel( s16 index ) {
     u8 *data;
 
     Hal_Check( index, 0, offsetof( fileType1_disk_t, offParts ), size, "model header past the end" );
-    numParts = Hal_Be32( &disk->numParts );
+    numParts = Disk_Be32( &disk->numParts );
     Hal_Check( index, offsetof( fileType1_disk_t, offParts ), numParts * 4, size, "model parts past the end" );
     data = Hal_Rebuild( index, HAL_ALIGN16( offsetof( fileType1_t, parts ) + numParts * sizeof( void * ) ), size );
     disk = (fileType1_disk_t *)data;
     model = cache_files[index].data;
     model->numParts = numParts;
-    Hal_Check( index, Hal_Be32( &disk->off04 ), 0, size, "model unk_04 past the end" );
-    model->unk_04 = data + Hal_Be32( &disk->off04 );
+    Hal_Check( index, Disk_Be32( &disk->off04 ), 0, size, "model unk_04 past the end" );
+    model->unk_04 = data + Disk_Be32( &disk->off04 );
     for ( i = 0; i < numParts; i++ ) {
-        u32 off = Hal_Be32( &disk->offParts[i] );
+        u32 off = Disk_Be32( &disk->offParts[i] );
         fileType1Part_t *part;
         s32 numRefs;
 
         Hal_Check( index, off, offsetof( fileType1Part_disk_t, refs ), size, "model part past the end" );
         part = (fileType1Part_t *)( data + off );
-        numRefs = (s16)Hal_Be16( &( (fileType1Part_disk_t *)part )->numRefs );
+        numRefs = (s16)Disk_Be16( &( (fileType1Part_disk_t *)part )->numRefs );
         Hal_Check( index, off + offsetof( fileType1Part_disk_t, refs ), numRefs * 4, size, "part refs past the end" );
-        Hal_Swap32( part, offsetof( fileType1Part_disk_t, layer ) / 4 );    /* flags to scale */
-        Hal_Swap16( &part->layer, 2 + numRefs * 2 );                         /* layer, numRefs, the refs */
+        Disk_Swap32( part, offsetof( fileType1Part_disk_t, layer ) / 4 );    /* flags to scale */
+        Disk_Swap16( &part->layer, 2 + numRefs * 2 );                         /* layer, numRefs, the refs */
         model->parts[i] = part;
     }
     /* the meshes and materials the parts name, as Cache_GetFile loads them: each once */
@@ -311,25 +270,25 @@ static void Hal_ConvertAnim( s16 index ) {
     u8 *data;
 
     Hal_Check( index, 0, sizeof( fileType2_disk_t ), size, "animation header past the end" );
-    offMasks = Hal_Be32( &disk->offMasks );
-    offData = Hal_Be32( &disk->offData );
+    offMasks = Disk_Be32( &disk->offMasks );
+    offData = Disk_Be32( &disk->offData );
     if ( offMasks < sizeof( fileType2_disk_t ) || offData < offMasks || offData > size || ( offData & 3 ) ) {
         Hal_Fail( index, "animation offsets", offData );
     }
     data = Hal_Rebuild( index, HAL_ALIGN16( sizeof( fileType2_t ) ), size );
     disk = (fileType2_disk_t *)data;
     anim = cache_files[index].data;
-    anim->numFrames = Hal_Be32( &disk->numFrames );
+    anim->numFrames = Disk_Be32( &disk->numFrames );
     __builtin_memcpy( anim->unk_04, disk->unk_04, sizeof( disk->unk_04 ) );
-    anim->numJoints = Hal_Be32( &disk->numJoints );
-    anim->frameSize = Hal_Be32( &disk->frameSize );
+    anim->numJoints = Disk_Be32( &disk->numJoints );
+    anim->frameSize = Disk_Be32( &disk->frameSize );
     anim->masks = (u16 *)( data + offMasks );
     anim->data = (f32 *)( data + offData );
     if ( ( offData - offMasks ) / 2 < anim->numJoints ) {
         Hal_Fail( index, "animation masks", anim->numJoints );
     }
-    Hal_Swap16( anim->masks, ( offData - offMasks ) / 2 );
-    Hal_Swap32( anim->data, ( size - offData ) / 4 );
+    Disk_Swap16( anim->masks, ( offData - offMasks ) / 2 );
+    Disk_Swap32( anim->data, ( size - offData ) / 4 );
     hal_log( "hal_files: file 0x%X: animation, %u frames, %u joints\n", index, anim->numFrames, anim->numJoints );
 }
 
@@ -343,9 +302,9 @@ static void Hal_ConvertCameraPath( s16 index ) {
     u8 *data;
 
     Hal_Check( index, 0, sizeof( fileType3_disk_t ), size, "camera path header past the end" );
-    offFrames = Hal_Be32( &disk->offFrames );
-    offLight = Hal_Be32( &disk->offLight );
-    offImage = Hal_Be32( &disk->offImage );
+    offFrames = Disk_Be32( &disk->offFrames );
+    offLight = Disk_Be32( &disk->offLight );
+    offImage = Disk_Be32( &disk->offImage );
     if ( offFrames < sizeof( fileType3_disk_t ) || offLight < offFrames || ( offFrames & 3 ) ) {
         Hal_Fail( index, "camera path offsets", offLight );
     }
@@ -354,30 +313,30 @@ static void Hal_ConvertCameraPath( s16 index ) {
     data = Hal_Rebuild( index, HAL_ALIGN16( sizeof( fileType3_t ) ), size );
     disk = (fileType3_disk_t *)data;
     path = cache_files[index].data;
-    path->numFrames = Hal_Be32( &disk->numFrames );
+    path->numFrames = Disk_Be32( &disk->numFrames );
     __builtin_memcpy( path->unk_04, disk->unk_04, sizeof( disk->unk_04 ) );
-    path->fovy = Hal_BeF32( &disk->fovy );
-    path->frameSize = Hal_Be16( &disk->frameSize );
+    path->fovy = Disk_BeF32( &disk->fovy );
+    path->frameSize = Disk_Be16( &disk->frameSize );
     __builtin_memcpy( path->unk_0E, disk->unk_0E, sizeof( disk->unk_0E ) );
-    path->eyeMask = Hal_Be16( &disk->eyeMask );
-    path->upPointMask = Hal_Be16( &disk->upPointMask );
+    path->eyeMask = Disk_Be16( &disk->eyeMask );
+    path->upPointMask = Disk_Be16( &disk->upPointMask );
     for ( i = 0; i < 3; i++ ) {
-        path->at[i] = Hal_BeF32( &disk->at[i] );
-        path->eye[i] = Hal_BeF32( &disk->eye[i] );
-        path->upPoint[i] = Hal_BeF32( &disk->upPoint[i] );
+        path->at[i] = Disk_BeF32( &disk->at[i] );
+        path->eye[i] = Disk_BeF32( &disk->eye[i] );
+        path->upPoint[i] = Disk_BeF32( &disk->upPoint[i] );
     }
-    path->flags = Hal_Be32( &disk->flags );
-    path->fogColor = Hal_Be32( &disk->fogColor );
-    path->fogFar = Hal_Be16( &disk->fogFar );
-    path->fogNear = Hal_Be16( &disk->fogNear );
-    path->clearColor = Hal_Be32( &disk->clearColor );
+    path->flags = Disk_Be32( &disk->flags );
+    path->fogColor = Disk_Be32( &disk->fogColor );
+    path->fogFar = Disk_Be16( &disk->fogFar );
+    path->fogNear = Disk_Be16( &disk->fogNear );
+    path->clearColor = Disk_Be32( &disk->clearColor );
     path->frames = (f32 *)( data + offFrames );
     path->light = (Lights1 *)( data + offLight );       /* bytes only */
     path->unk_50 = data + offImage;
     if ( (u64)path->numFrames * path->frameSize * 4 > offLight - offFrames ) {
         Hal_Fail( index, "camera path frames overlap the light", path->numFrames );
     }
-    Hal_Swap32( path->frames, ( offLight - offFrames ) / 4 );
+    Disk_Swap32( path->frames, ( offLight - offFrames ) / 4 );
     if ( path->flags & FILE3_IMAGE ) {
         Hal_ConvertImage( index, path->unk_50, size - offImage );
     }
@@ -413,7 +372,7 @@ void Port_ConvertFloorGrid( void *grid, u32 size ) {
     if ( size > sizeof( floorGrid_t ) || size < offsetof( floorGrid_t, heights ) ) {
         Hal_Fail( -1, "floor grid size", size );
     }
-    Hal_Swap16( grid, size / 2 );
+    Disk_Swap16( grid, size / 2 );
     if ( offsetof( floorGrid_t, heights ) + (u32)g->numX * g->numZ * 2 > size ) {
         Hal_Fail( -1, "floor grid points past the end", g->numX << 16 | g->numZ );
     }

@@ -12,6 +12,47 @@ width; the offsets are the file's. A field named off* is an offset from the star
 
 #include "common.h"
 
+/* ===== Reading the disk layouts ===== */
+
+static inline u32 Disk_Be32( const void *p ) {
+    const u8 *b = p;
+
+    return ( (u32)b[0] << 24 ) | ( (u32)b[1] << 16 ) | ( (u32)b[2] << 8 ) | b[3];
+}
+
+static inline u16 Disk_Be16( const void *p ) {
+    const u8 *b = p;
+
+    return (u16)( ( b[0] << 8 ) | b[1] );
+}
+
+static inline f32 Disk_BeF32( const void *p ) {
+    u32 w = Disk_Be32( p );
+    f32 f;
+
+    __builtin_memcpy( &f, &w, sizeof( f ) );
+    return f;
+}
+
+/* count big-endian words (halfwords) at p to host order, in place */
+static inline void Disk_Swap32( void *p, u32 count ) {
+    u32 *w = p;
+    u32 i;
+
+    for ( i = 0; i < count; i++ ) {
+        w[i] = Disk_Be32( &w[i] );
+    }
+}
+
+static inline void Disk_Swap16( void *p, u32 count ) {
+    u16 *h = p;
+    u32 i;
+
+    for ( i = 0; i < count; i++ ) {
+        h[i] = Disk_Be16( &h[i] );
+    }
+}
+
 /* ===== File cache (unit BEF0) ===== */
 
 /* An image file (fileImage_t, sprite.h). The palette is RGBA5551 words; the pixels are bytes. */
@@ -113,5 +154,61 @@ typedef struct {
 #define KNSTATIC_VIEWPORT   0x40        /* a Vp: 8 s16 */
 #define KNSTATIC_RSPINIT    0x50        /* display list of 8-byte commands, to KNSTATIC_RDPINIT */
 #define KNSTATIC_RDPINIT    0x78        /* display list, to the end of the file */
+
+/* ===== Sound (units 12C70, 166B0) ===== */
+
+/* A wave bank (waveBank_t): the BGMPTR and SEPTR files. The three offsets are from the file's start. */
+typedef struct {
+    /* 0x00 */ u8 unk_00[0x10];     /* "N64 PtrTablesV2" */
+    /* 0x10 */ s32 flags;
+    /* 0x14 */ u8 unk_14[0x20 - 0x14];
+    /* 0x20 */ s32 numWaves;
+    /* 0x24 */ u32 offTuneDigits;   /* numWaves bytes */
+    /* 0x28 */ u32 offTunes;        /* numWaves words: the tune's byte first (waveTune_t.raw) */
+    /* 0x2C */ u32 offWaves;        /* numWaves offsets of waveTable_disk_t */
+} waveBank_disk_t;
+
+/* ALWaveTable (PR/libaudio.h) as stored. loop is an ALADPCMloop (an ALRawLoop for AL_RAW16_WAVE), book an
+   ALADPCMBook; both hold no pointers and are converted in place. */
+typedef struct {
+    /* 0x00 */ u32 base;            /* the samples: an offset into the bank's ROM segment, or tagged 0xFF000000 */
+    /* 0x04 */ s32 len;
+    /* 0x08 */ u8 type;             /* AL_ADPCM_WAVE, AL_RAW16_WAVE */
+    /* 0x09 */ u8 flags;            /* 0 until Snd_RelocateWaveBank patches it */
+    /* 0x0A */ u8 pad[2];
+    /* 0x0C */ u32 offLoop;         /* 0: none */
+    /* 0x10 */ u32 offBook;         /* AL_ADPCM_WAVE */
+} waveTable_disk_t;                 /* size 0x14 */
+
+/* An SE table (seTable_t): the BFX file */
+typedef struct {
+    /* 0x00 */ u32 offCmds;         /* the effect's command stream (bytes) */
+    /* 0x04 */ s32 priority;
+} seEntry_disk_t;
+
+typedef struct {
+    /* 0x00 */ s32 numEntries;
+    /* 0x04 */ s32 unk_04;
+    /* 0x08 */ s32 unk_08;
+    /* 0x0C */ s32 flags;
+    /* 0x10 */ u32 waveBank;        /* 0 */
+    /* 0x14 */ u32 offPrograms;     /* u16 words, to the end of the file */
+    /* 0x18 */ seEntry_disk_t entries[1];
+} seTable_disk_t;
+
+/* A BGM sequence (seqHeader_t): str files 0xB5F-0xB72. Offsets are from the file's start, 0: none. */
+typedef struct {
+    /* 0x00 */ s32 unk_00;
+    /* 0x04 */ s32 numTracks;
+    /* 0x08 */ s32 unk_08;          /* the programs' count */
+    /* 0x0C */ u32 offTrackCmds;    /* numTracks offsets of byte streams */
+    /* 0x10 */ u32 offTrackVolStreams;
+    /* 0x14 */ u32 offTrackBendStreams;
+    /* 0x18 */ u32 offEnvelopes;    /* envelope_t, bytes */
+    /* 0x1C */ u32 offDrumMaps;     /* drumEntry_t: two u16, two u8 */
+    /* 0x20 */ u32 offPrograms;     /* u16 */
+    /* 0x24 */ u32 offMasterCmds;   /* byte stream */
+    /* 0x28 */ s32 relocated;       /* 0 */
+} seqHeader_disk_t;                 /* size 0x2C */
 
 #endif

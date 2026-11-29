@@ -149,9 +149,9 @@ void Main_StartAudioTask( void ) {
     sched_audioTask.t.ucode_data = sched_audioProgram->ucodeData;
     sched_audioTask.t.ucode_size = 0x1000;
     sched_audioTask.t.ucode_data_size = 0x800;
-    sched_audioTask.t.data_ptr = sched_audioProgram->dataPtr;
+    sched_audioTask.t.data_ptr = (u64 *)sched_audioProgram->cmdList;
     sched_rspBusy = 1;
-    sched_audioTask.t.data_size = sched_audioProgram->dataSize;
+    sched_audioTask.t.data_size = sched_audioProgram->cmdSize;
     osSpTaskLoad( &sched_audioTask );
     osSpTaskStartGo( &sched_audioTask );
     if ( sound_bgmStartVolume != 0 ) {
@@ -223,12 +223,7 @@ void Main_Thread( void *arg ) {
     osStartThread( &boot_contThread );
     osCreateThread( &boot_gameThread, 5, Game_Thread, arg, &boot_gameStack[GAME_STACK_SIZE / sizeof( u64 )], 8 );
     osStartThread( &boot_gameThread );
-#ifndef TARGET_NATIVE
     Sound_Init();
-#else
-    /* not yet in the native port: the wave banks and the SE table (BGMPTR, SEPTR, BFX) need their disk-to-runtime
-       converters before the sound driver can start (docs/porting.md) */
-#endif
 
     for ( ;; ) {
         osRecvMesg( &sched_queue, &msg, OS_MESG_BLOCK );

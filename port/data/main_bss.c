@@ -36,7 +36,7 @@ u8 scene_renderModeChanged;                                            /* 0x8006
 u8 scene_cullBack;                                                     /* 0x80066B31, 0x1 bytes on the N64 */
 u8 scene_lighting;                                                     /* 0x80066B32, 0x6 bytes on the N64 */
 OSMesgQueue cont_siQueue;                                              /* 0x80066B38, 0x18 bytes on the N64 */
-rspProgram_t *sched_audioProgram;                                      /* 0x80066B50, 0x8 bytes on the N64 */
+audioTask_t *sched_audioProgram;                                      /* 0x80066B50, 0x8 bytes on the N64 */
 OSContPad cont_pads[MAXCONTROLLERS];                                   /* 0x80066B58, 0x18 bytes on the N64 */
 OSIoMesg boot_dmaRequest;                                              /* 0x80066B70, 0x18 bytes on the N64 */
 s32 mem_lastFree;                                                      /* 0x80066B88, 0x4 bytes on the N64 */
@@ -56,7 +56,7 @@ objNode_t obj_list;                                                    /* 0x8006
 u8 cont_deleteExtName[4];                                              /* 0x80066E10, 0x4 bytes on the N64 */
 u16 scene_addLayer;                                                    /* 0x80066E14, 0x4 bytes on the N64 */
 s8 game_firstRolls[4][10];                                             /* 0x80066E18, 0x28 bytes on the N64 */
-seTable_t sound_seTable;                                               /* 0x80066E40, 0x1390 bytes on the N64 */
+/* sound_seTable (0x80066E40, 0x1390 bytes on the N64): at the end of this file */
 playerName_t game_playerNames[4];                                       /* 0x80068218, 0x38 bytes on the N64 */
 u64 boot_contStack[CONT_STACK_SIZE / sizeof( u64 )];                   /* 0x80068250, 0x800 bytes on the N64 */
 u8 game_throw[8];                                                       /* 0x80068A50, 0x8 bytes on the N64 */
@@ -129,7 +129,7 @@ void *scene_modelMtx;                                                  /* 0x800A
 u8 scene_surface;                                                      /* 0x800A30B4, 0xC bytes on the N64 */
 u32 str_files[0x8CA0 / 4];                                                       /* 0x800A30C0, 0x8CA0 bytes on the N64 */
 OSPiHandle *boot_romHandle;                                            /* 0x800ABD60, 0x10 bytes on the N64 */
-u8 sound_heap[0x33800];                                                       /* 0x800ABD70, 0x33800 bytes on the N64 */
+u8 sound_heap[SOUND_HEAP_SIZE] __attribute__(( aligned( 16 ) ));                                                 /* 0x800ABD70, 0x33800 bytes on the N64 */
 u32 scene_geometryMode;                                                /* 0x800DF570, 0x8 bytes on the N64 */
 OSMesgQueue boot_dmaQueue;                                             /* 0x800DF578, 0x18 bytes on the N64 */
 s16 save_choiceWidth[2];                                               /* 0x800DF590, 0x4 bytes on the N64 */
@@ -195,7 +195,7 @@ s32 cam_manual;                                                        /* 0x800E
 rgba8_t scene_envColor;                                                /* 0x800EA0C8, 0x4 bytes on the N64 */
 u8 scene_combineChanged;                                               /* 0x800EA0CC, 0x14 bytes on the N64 */
 void *obj_scene[0x320 / 4];                                                     /* 0x800EA120, 0x320 bytes on the N64 */
-u8 sound_bgmBuffers[2][BGM_BUFFER_SIZE];                               /* 0x800EA440, 0x8CA0 bytes on the N64 */
+u8 sound_bgmBuffers[2][BGM_BUFFER_SIZE] __attribute__(( aligned( 16 ) ));                            /* 0x800EA440, 0x8CA0 bytes on the N64 */
 u8 obj_hostFile[0x4B00];                                               /* 0x800F30E0, 0x4B00 bytes on the N64 */
 u8 scene_texGen;                                                       /* 0x800F7BE0, 0x8 bytes on the N64 */
 OSContStatus cont_status[MAXCONTROLLERS];                              /* 0x800F7BE8, 0x10 bytes on the N64 */
@@ -217,3 +217,11 @@ GfxFrame *sched_buildFrame;                                            /* 0x8010
 u8 lz_readBuffer[0x8000];                                                    /* 0x80102080, 0x8000 bytes on the N64 */
 u16 cont_stickDpad[NUM_PLAYERS];                                       /* 0x800619B0, 0x8 bytes on the N64 */
 u8 cont_siEvent[0x28];                                                     /* 0x800619B8, 0x28 bytes on the N64 */
+
+/* sound_seTable holds the BFX file's entries after its header, as many as the retail object's 0x1390 bytes hold on
+   the N64 (8 bytes each); a host seEntry_t is wider, so the storage is a header and that many entries */
+static struct {
+    seTable_t table;
+    seEntry_t more[PORT_SETABLE_ENTRIES - 1];
+} port_seTable;
+extern seTable_t sound_seTable __attribute__(( alias( "port_seTable" ) ));

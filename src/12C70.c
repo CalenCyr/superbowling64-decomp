@@ -91,7 +91,13 @@ void Sound_PlayBgm( s32 index ) {
         Snd_Stop( sound_bgmId, 5 );
     }
     sound_bgmBuffer ^= 1;
+#ifndef TARGET_NATIVE
     Str_ReadFile( sound_bgmFiles[index], sound_bgmBuffers[sound_bgmBuffer] );
+#else
+    /* the sequence's runtime header and track tables, then its disk bytes, in the same buffer */
+    Port_ConvertSequence( sound_bgmBuffers[sound_bgmBuffer],
+                          Str_ReadFile( sound_bgmFiles[index], sound_bgmBuffers[sound_bgmBuffer] ), BGM_BUFFER_SIZE );
+#endif
     if ( save_data.music != 0 || sound_bgmIsMusic[index] == 0 ) {
         sound_bgm = index;
         sound_bgmDelay = BGM_START_DELAY;
@@ -159,10 +165,10 @@ Sound_RunAudioTask
 Runs program as the audio task and waits for it; sound_taskTime gets the time it took.
 ================
 */
-void Sound_RunAudioTask( rspProgram_t *program ) {
+void Sound_RunAudioTask( audioTask_t *program ) {
     sound_taskStart = osGetTime();
     sched_audioProgram = program;
-    osWritebackDCache( sound_heap, 0x33800 );
+    osWritebackDCache( sound_heap, SOUND_HEAP_SIZE );
     osSendMesg( &sched_queue, &sched_msgAudio, OS_MESG_NOBLOCK );
     osRecvMesg( &sound_doneQueue, NULL, OS_MESG_BLOCK );
     sound_taskTime = OS_CYCLES_TO_USEC( osGetTime() - sound_taskStart );
@@ -179,15 +185,22 @@ unit's task routines and starts the sound driver.
 void Sound_Init( void ) {
     sndConfig_t config;
 
+#ifndef TARGET_NATIVE
     FAT_ReadFile( "BGMPTR  SYS", &sound_bgmWaveBank, FAT_GetFileSize( "BGMPTR  SYS" ), 0 );
     FAT_ReadFile( "SEPTR   SYS", &sound_seWaveBank, FAT_GetFileSize( "SEPTR   SYS" ), 0 );
     FAT_ReadFile( "BFX     SYS", &sound_seTable, FAT_GetFileSize( "BFX     SYS" ), 0 );
+#else
+    /* the disk layouts to the runtime types, with host pointers (port/hal/hal_sound.c) */
+    Port_LoadWaveBank( &sound_bgmWaveBank, "BGMPTR  SYS" );
+    Port_LoadWaveBank( &sound_seWaveBank, "SEPTR   SYS" );
+    Port_LoadSeTable( &sound_seTable, "BFX     SYS", PORT_SETABLE_ENTRIES );
+#endif
     config.unk_00 = 0;
     config.numVoices = 32;
     config.sched = NULL;
     config.voicePriority = 18;
     config.heapBase = sound_heap;
-    config.heapSize = 0x33800;
+    config.heapSize = SOUND_HEAP_SIZE;
     config.waveBank = &sound_bgmWaveBank;
     config.seTable = &sound_seTable;
     config.numMsgs = 64;

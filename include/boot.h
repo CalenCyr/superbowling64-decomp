@@ -55,14 +55,6 @@ typedef struct {
     /* 0x7C */ u8 unk_7C[0x100 - 0x7C];
 } saveData_t;                               /* size 0x100; Save_Checksum sums bytes 0x04-0xFF */
 
-/* What Main_StartAudioTask runs on the RSP; set through sched_audioProgram. Names invented. */
-typedef struct {
-    /* 0x00 */ u64 *dataPtr;
-    /* 0x04 */ u32 dataSize;
-    /* 0x08 */ u64 *ucode;
-    /* 0x0C */ u64 *ucodeData;
-} rspProgram_t;
-
 /*
 libultra's raw PI register access, which the SDK headers of 2.0K declare only in the library's internal
 piint.h; prototypes as there.
@@ -93,7 +85,7 @@ extern playerRecord_t game_sessionRecords[4];  /* per character: records since p
 extern OSMesgQueue boot_piQueue;    /* PI manager commands */
 extern OSMesg boot_piMsgs[8];
 
-extern rspProgram_t *sched_audioProgram;
+extern audioTask_t *sched_audioProgram;
 extern u64 sound_bgmId;             /* sound id of the playing BGM, zero-extended; 0: none */
 extern s32 sound_bgmDelay;          /* frames until the BGM sound_nextBgm starts */
 extern s32 sound_bgmStartVolume;    /* volume it starts at; nonzero while it waits */

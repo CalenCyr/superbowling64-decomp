@@ -842,10 +842,12 @@ void Snd_LoadSeTable( void *data ) {
         }
         table->flags = SETABLE_RELOCATED;
         table->waveBank = 0;
+#ifndef TARGET_NATIVE
         table->programs = (u16 *)( (u8 *)table + (s32)table->programs );
         for ( i = 0; i < table->numEntries; i++ ) {
             table->entries[i].cmds = (u8 *)data + (s32)table->entries[i].cmds;
         }
+#endif
     }
 }
 
@@ -1642,8 +1644,10 @@ void Snd_RelocateWaveBank( void *data, s32 romBase ) {
         return;
     }
     bank->flags |= WAVEBANK_RELOCATED;
+#ifndef TARGET_NATIVE
     Snd_RelocateTable( (s32 *)&bank->tuneDigits, bank, 3 );
     Snd_RelocateTable( (s32 *)bank->waves, bank, bank->numWaves );
+#endif
     for ( i = 0; i < bank->numWaves; i++ ) {
         tune = &bank->tunes[i];
         byte = tune->raw;
@@ -1659,6 +1663,7 @@ void Snd_RelocateWaveBank( void *data, s32 romBase ) {
                 bank->waves[i]->base = base;
             }
             bank->waves[i]->flags = 1;
+#ifndef TARGET_NATIVE
             if ( bank->waves[i]->waveInfo.adpcmWave.loop != NULL ) {
                 bank->waves[i]->waveInfo.adpcmWave.loop =
                     (ALADPCMloop *)( (u8 *)bank->waves[i]->waveInfo.adpcmWave.loop + (s32)data );
@@ -1667,6 +1672,7 @@ void Snd_RelocateWaveBank( void *data, s32 romBase ) {
                 bank->waves[i]->waveInfo.adpcmWave.book =
                     (ALADPCMBook *)( (u8 *)bank->waves[i]->waveInfo.adpcmWave.book + (s32)data );
             }
+#endif
         }
     }
     osWritebackDCacheAll();

@@ -43,6 +43,20 @@ void Port_ConvertFile( s16 index, s16 type );
 /* a floor grid (floorGrid_t, all 16-bit) of size bytes, just read by Str_ReadFile, to host order in place */
 void Port_ConvertFloorGrid( void *grid, u32 size );
 
+/* ===== hal_sound.c: the sound driver's files, converted once at load (port/include/port/disk.h) ===== */
+
+/* entries of sound_seTable: as many as the retail object (0x1390 bytes, 8 per entry after a 0x18-byte header)
+   holds */
+#define PORT_SETABLE_ENTRIES    ( ( 0x1390 - 0x18 ) / 8 )
+
+/* Sound_Init's loads of the BGMPTR and SEPTR wave banks and the BFX SE table (FAT file name), into the game's
+   globals (a waveBank_t, a seTable_t of capacity entries); Snd_RelocateWaveBank and Snd_LoadSeTable then do the rest of their work */
+void Port_LoadWaveBank( void *bank, const char *name );
+void Port_LoadSeTable( void *table, const char *name, s32 capacity );
+/* Sound_PlayBgm's load of a sequence of size bytes into buffer (capacity bytes): its runtime seqHeader_t at the
+   start, relocated, then its track tables and disk bytes */
+void Port_ConvertSequence( u8 *buffer, u32 size, u32 capacity );
+
 /* ===== hal_ovl.c: the overlays, linked in ===== */
 
 /* restores the .data of scene's overlay and clears its .bss, as loading its file does on the N64; returns its

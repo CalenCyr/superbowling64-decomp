@@ -39,7 +39,7 @@ set(COMMON_FLAGS -std=gnu89 -fno-strict-aliasing -fwrapv -ffp-contract=off -fsig
     $<$<C_COMPILER_ID:GNU>:-fno-aggressive-loop-optimizations>
     -Wall -Wno-unused -Wno-pointer-sign -Wno-missing-braces -Wno-main -Wpointer-to-int-cast -Wint-to-pointer-cast
     $<$<C_COMPILER_ID:GNU>:-Wno-builtin-declaration-mismatch>
-    $<$<C_COMPILER_ID:Clang>:-Wno-deprecated-non-prototype -Wno-error=incompatible-function-pointer-types>)
+    $<$<C_COMPILER_ID:Clang>:-Wno-deprecated-non-prototype>)
 set(GAME_DEFS TARGET_NATIVE NON_MATCHING)
 set(GAME_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/include ${GEN} ${ROOT}/include ${ROOT}/src ${ULTRALIB}/include)
 set(PRELUDE -include ${CMAKE_CURRENT_SOURCE_DIR}/include/port/prelude.h)

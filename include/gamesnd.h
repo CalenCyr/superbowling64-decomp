@@ -9,6 +9,11 @@
 #include "boot.h"
 
 #define BGM_BUFFER_SIZE     0x4650      /* bytes of each BGM sequence buffer */
+#ifndef TARGET_NATIVE
+#define SOUND_HEAP_SIZE     0x33800     /* bytes of sound_heap */
+#else
+#define SOUND_HEAP_SIZE     ( 2 * 0x33800 )  /* the native port: room for the sound driver's 64-bit structs */
+#endif
 #define BGM_START_DELAY     10          /* frames from loading a BGM to starting it */
 #define BGM_STOPPED         0x100       /* sound_bgm: the BGM is not playing */
 
@@ -49,7 +54,7 @@ void Sound_StopBgm( void );
 void Sound_UpdateBgmVolume( void );
 void Sound_AudioInit( void );
 void Sound_WaitFrame( void );
-void Sound_RunAudioTask( rspProgram_t *program );
+void Sound_RunAudioTask( audioTask_t *program );
 void Sound_Init( void );
 
 #endif
