@@ -74,3 +74,16 @@ float __libm_qnan_f;
 __attribute__(( constructor )) static void Hal_InitLibm( void ) {
     memcpy( &__libm_qnan_f, &hal_qnanBits, sizeof( __libm_qnan_f ) );
 }
+
+/* ultralib's sinf and cosf define __sinf and __cosf and name them by #pragma weak, whose names gcc does not
+   macro-expand: the game's calls (renamed by prelude.h) reach them here */
+float __sinf( float x );
+float __cosf( float x );
+
+float ultra_sinf( float x ) {
+    return __sinf( x );
+}
+
+float ultra_cosf( float x ) {
+    return __cosf( x );
+}

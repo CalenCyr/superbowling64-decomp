@@ -33,8 +33,10 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ULTRALIB}/inclu
 
 # ---- flags -------------------------------------------------------------------------------------------------------
 # gnu89: the dialect of gcc 2.7.2 (K&R declarations, GNU inline). No type-based aliasing and wrapping signed
-# overflow, as on the original; no FMA; plain char stays signed.
+# overflow, as on the original; no FMA; plain char stays signed. gcc: no loop bounds inferred from undefined
+# behaviour, since the game indexes declared objects past a trailing [1] array (fat_table.entries).
 set(COMMON_FLAGS -std=gnu89 -fno-strict-aliasing -fwrapv -ffp-contract=off -fsigned-char -fno-pie
+    $<$<C_COMPILER_ID:GNU>:-fno-aggressive-loop-optimizations>
     -Wall -Wno-unused -Wno-pointer-sign -Wno-missing-braces -Wno-main -Wpointer-to-int-cast -Wint-to-pointer-cast
     $<$<C_COMPILER_ID:GNU>:-Wno-builtin-declaration-mismatch>
     $<$<C_COMPILER_ID:Clang>:-Wno-deprecated-non-prototype -Wno-error=incompatible-function-pointer-types>)
@@ -44,12 +46,17 @@ set(PRELUDE -include ${CMAKE_CURRENT_SOURCE_DIR}/include/port/prelude.h)
 # the game's code calls its own C runtime: no builtin knowledge of the renamed names
 set(GAME_FLAGS ${COMMON_FLAGS} ${PRELUDE} -fno-builtin)
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+# ASan and UBSan in Debug: clang's runtime (compiler-rt), or gcc's when libasan and libubsan are installed
+option(SB64_SANITIZE "build with ASan and UBSan (Debug)" ON)
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND SB64_SANITIZE)
     # clang: keep instrumented globals in .data and .bss (not a section each), for the overlays' sections
     set(SAN -fsanitize=address,undefined -fno-omit-frame-pointer
         $<$<C_COMPILER_ID:Clang>:-fno-sanitize-address-globals-dead-stripping>)
-    add_compile_options(-O0 -g ${SAN})
     add_link_options(${SAN})
+    add_compile_options(${SAN})
+endif()
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    add_compile_options(-O0 -g)
 endif()
 add_link_options(-no-pie)
 

@@ -305,6 +305,7 @@ static u32 hal_retraces;
 static u32 hal_pendingEvents;               /* bit per OS_EVENT_*: raised, delivered by the scheduler loop */
 static void *hal_viCurrentFb;
 static void *hal_viNextFb;
+static s32 hal_gfxTaskPending;              /* a graphics task runs: it completes at the next retrace */
 
 void osSetEventMesg( OSEvent event, OSMesgQueue *mq, OSMesg msg ) {
     hal_events[event].queue = mq;
@@ -354,21 +355,37 @@ void *osViGetNextFramebuffer( void ) {
 
 static void Hal_Retrace( void ) {
     hal_retraces++;
+    if ( hal_gfxTaskPending ) {
+        hal_gfxTaskPending = FALSE;
+        hal_raise_event( OS_EVENT_SP );
+        hal_raise_event( OS_EVENT_DP );
+    }
     hal_viCurrentFb = hal_viNextFb;
     if ( hal_viEvent.queue != NULL && hal_retraces % hal_viRetraceCount == 0 ) {
         osSendMesg( hal_viEvent.queue, hal_viEvent.msg, OS_MESG_NOBLOCK );
     }
 }
 
-/* ===== RSP tasks: nothing is drawn or mixed yet; a task completes at once ===== */
+/* ===== RSP tasks: nothing is drawn or mixed yet ===== */
+
+/* An audio task completes at once. A graphics task completes at the next retrace, as a renderer presenting with
+   vertical sync would: the game's scheduler only paces itself through the VI framebuffers once the first swap
+   happened, so tasks that completed at once would let the game thread run hundreds of frames before it. */
 
 void osSpTaskLoad( OSTask *task ) {
 }
 
 void osSpTaskStartGo( OSTask *task ) {
-    hal_raise_event( OS_EVENT_SP );
+    static u32 tasks;
+
+    if ( tasks++ < 8 || tasks % 30 == 0 ) {
+        hal_log( "hal_os: %s task %u at retrace %u\n", task->t.type == M_GFXTASK ? "graphics" : "audio", tasks,
+                 hal_retraces );
+    }
     if ( task->t.type == M_GFXTASK ) {
-        hal_raise_event( OS_EVENT_DP );
+        hal_gfxTaskPending = TRUE;
+    } else {
+        hal_raise_event( OS_EVENT_SP );
     }
 }
 
