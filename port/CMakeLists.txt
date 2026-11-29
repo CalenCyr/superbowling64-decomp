@@ -50,7 +50,9 @@ set(GAME_FLAGS ${COMMON_FLAGS} ${PRELUDE} -fno-builtin)
 option(SB64_SANITIZE "build with ASan and UBSan (Debug)" ON)
 if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND SB64_SANITIZE)
     # clang: keep instrumented globals in .data and .bss (not a section each), for the overlays' sections
-    set(SAN -fsanitize=address,undefined -fno-omit-frame-pointer
+    # -fno-sanitize=function: the object classes call every update handler through void (*)( void * ) while the
+    # handlers take their own pointer types, as the original does (user ruling: the check is off, the source stays)
+    set(SAN -fsanitize=address,undefined -fno-sanitize=function -fno-omit-frame-pointer
         $<$<C_COMPILER_ID:Clang>:-fno-sanitize-address-globals-dead-stripping>)
     add_link_options(${SAN})
     add_compile_options(${SAN})

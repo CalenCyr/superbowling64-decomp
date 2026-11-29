@@ -32,10 +32,17 @@ extern u16 save_promptChoice;       /* choice under the cursor */
 /* cursor rectangle of each choice, from the prompt's corner. Two entries each: the next bss objects
    (cont_held, scene_twoCycle, __osContLastCmd; unused bss after the heights) follow each; a three-choice
    prompt's third rectangle overruns them (OP_CheckSettings) */
-extern u16 save_choiceX[2];         /* x */
-extern u16 save_choiceY[2];         /* y */
-extern s16 save_choiceWidth[2];     /* width */
-extern s16 save_choiceHeight[2];    /* height */
+#ifndef TARGET_NATIVE
+#define SAVE_CHOICE_SLOTS   2
+#else
+/* the native port: a third entry takes the three-choice prompt's overrun (R36), which on the N64 lands on the
+   next bss objects and on a host would land on unrelated memory */
+#define SAVE_CHOICE_SLOTS   3
+#endif
+extern u16 save_choiceX[SAVE_CHOICE_SLOTS];         /* x */
+extern u16 save_choiceY[SAVE_CHOICE_SLOTS];         /* y */
+extern s16 save_choiceWidth[SAVE_CHOICE_SLOTS];     /* width */
+extern s16 save_choiceHeight[SAVE_CHOICE_SLOTS];    /* height */
 
 s32 Save_ShowPrompt( s32 id, s32 mode );
 s32 Save_Checksum( void );

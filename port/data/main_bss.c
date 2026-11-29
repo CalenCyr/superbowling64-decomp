@@ -132,7 +132,7 @@ OSPiHandle *boot_romHandle;                                            /* 0x800A
 u8 sound_heap[SOUND_HEAP_SIZE] __attribute__(( aligned( 16 ) ));                                                 /* 0x800ABD70, 0x33800 bytes on the N64 */
 u32 scene_geometryMode;                                                /* 0x800DF570, 0x8 bytes on the N64 */
 OSMesgQueue boot_dmaQueue;                                             /* 0x800DF578, 0x18 bytes on the N64 */
-s16 save_choiceWidth[2];                                               /* 0x800DF590, 0x4 bytes on the N64 */
+s16 save_choiceWidth[SAVE_CHOICE_SLOTS];                                               /* 0x800DF590, 0x4 bytes on the N64 */
 u8 game_ballState[2];                                                  /* 0x800DF595, 0x3 bytes on the N64 */
 gameSetup_t game_setup;                                                /* 0x800DF59C, 0x34 bytes on the N64 */
 s8 score_plateNumbers[4];                                               /* 0x800DF5D0, 0x4 bytes on the N64 */
@@ -157,21 +157,21 @@ s16 scene_bucketTails[DRAW_BUCKETS];                                   /* 0x800E
 u8 scene_zBuffer;                                                      /* 0x800E4D60, 0x2 bytes on the N64 */
 u16 cont_allPressed;                                                   /* 0x800E4D62, 0x2 bytes on the N64 */
 u32 scene_renderMode2;                                                 /* 0x800E4D64, 0x4 bytes on the N64 */
-u16 save_choiceY[2];                                                   /* 0x800E4D68, 0x4 bytes on the N64 */
+u16 save_choiceY[SAVE_CHOICE_SLOTS];                                                   /* 0x800E4D68, 0x4 bytes on the N64 */
 u8 scene_twoCycle;                                                     /* 0x800E4D6C, 0x4 bytes on the N64 */
 puff_t scene_puffs[NUM_PUFFS];                                         /* 0x800E4D70, 0x258 bytes on the N64 */
 s32 cont_pakPort;                                                      /* 0x800E4FC8, 0x4 bytes on the N64 */
 OSMesg cont_siMsgs;                                                    /* 0x800E4FCC, 0x4 bytes on the N64 */
 u8 cont_hasRumble[NUM_PLAYERS];                                        /* 0x800E4FD0, 0x10 bytes on the N64 */
 s16 scene_bucketHeads[DRAW_BUCKETS];                                   /* 0x800E4FE0, 0x800 bytes on the N64 */
-u16 save_choiceX[2];                                                   /* 0x800E57E0, 0x4 bytes on the N64 */
+u16 save_choiceX[SAVE_CHOICE_SLOTS];                                                   /* 0x800E57E0, 0x4 bytes on the N64 */
 u16 cont_held[NUM_PLAYERS];                                            /* 0x800E57E4, 0x4 bytes on the N64 */
 OSMesgQueue sched_retraceQueue;                                        /* 0x800E57E8, 0x18 bytes on the N64 */
 u64 boot_yieldBuffer[OS_YIELD_DATA_SIZE / sizeof( u64 )];              /* 0x800E5800, 0xC00 bytes on the N64 */
 OSPfs cont_rumblePfs[NUM_PLAYERS];                                     /* 0x800E6400, 0xD0 bytes on the N64 */
 N_ALGlobals audio_globals;                                             /* 0x800E64D0, 0x50 bytes on the N64 */
 OSMesgQueue sound_frameQueue;                                          /* 0x800E6520, 0x18 bytes on the N64 */
-s16 save_choiceHeight[2];                                              /* 0x800E6538, 0x28 bytes on the N64 */
+s16 save_choiceHeight[SAVE_CHOICE_SLOTS];                                              /* 0x800E6538, 0x28 bytes on the N64 */
 f32 game_ballPos[2][3];                                                /* 0x800E6560, 0x18 bytes on the N64 */
 u8 cont_pakWrite;                                                      /* 0x800E6578, 0x1 bytes on the N64 */
 u8 scene_smooth;                                                       /* 0x800E6579, 0x3 bytes on the N64 */
