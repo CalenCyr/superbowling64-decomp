@@ -319,6 +319,12 @@ leave the matching build's bytes unchanged (`make gate`).
   nothing is vendored.
 - **In this repository.** The port lives in `port/` and builds the shared `src/` and `include/`; `make gate` keeps
   checking that no `TARGET_NATIVE` change moves a byte of the matching build.
+- **Data converted once, at load.** Images and other files are converted to native byte order and pointers when
+  the file cache (or the game's other load sites) loads them; the drawing code reads native data unchanged.
+- **libaudio clean-room.** The port's libaudio utilities (heap, links, copy, reverb) are written from the ROM's
+  assembly and the game's needs, like n_audio; ultralib's audio sources are not compiled or used as a model.
+- **clang for the sanitizer build.** The Debug build (ASan, UBSan) is documented with clang; gcc builds Release.
+- **Retrace pacing until the renderer exists.** A graphics task completes at the next 60 Hz retrace.
 
 ## Staged plan (recommended)
 
