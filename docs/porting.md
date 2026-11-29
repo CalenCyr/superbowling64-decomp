@@ -2,7 +2,7 @@
 
 This is a design for building Super Bowling 64 as a native program for Windows, Linux and macOS from the
 reconstructed source in `src/`. It describes how the game touches the N64's hardware and SDK today, and how a
-port should replace each of those interfaces with native APIs at the source level. Stages 1 and 2 are implemented in
+port should replace each of those interfaces with native APIs at the source level. Stages 1 to 3 are implemented in
 `port/` (see the staged plan); the matching build is not affected by them.
 
 Two kinds of statement appear below:
@@ -325,7 +325,9 @@ leave the matching build's bytes unchanged (`make gate`).
 - **libaudio clean-room.** The port's libaudio utilities (heap, links, copy, reverb) are written from the ROM's
   assembly and the game's needs, like n_audio; ultralib's audio sources are not compiled or used as a model.
 - **clang for the sanitizer build.** The Debug build (ASan, UBSan) is documented with clang; gcc builds Release.
-- **Retrace pacing until the renderer exists.** A graphics task completes at the next 60 Hz retrace.
+- **Retrace pacing.** A graphics task is drawn when the scheduler starts it and completes at the next 60 Hz retrace,
+  so the game runs at most 30 frames a second by the port's own timer; vsync only paces the window's buffer swaps,
+  never the game.
 - **UBSan's function-type check is off** (`-fno-sanitize=function`): the object classes call handlers through
   `void (*)( void * )`, as the original does; the source is not retyped.
 - **The Controller Pak prompt's overrun gets its own storage.** Under `TARGET_NATIVE` the four `save_choice*` arrays
@@ -380,6 +382,54 @@ leave the matching build's bytes unchanged (`make gate`).
    screens use: 2D rectangles, CI4/CI8 images, fill and copy modes, the `KNSTATICSYS` lists. Exit criterion: the
    logos and the title screen draw correctly in a window at 30 frames a second. Then extend to the 3D path
    (`Scene_Draw`, models, cameras, fog, lines) until the demo game runs.
+   Implemented in `port/hal/`: `hal_gfx.c` walks the display list (path A) and keeps the state its commands set;
+   `r_gl.c` implements the renderer interface `port/include/port/renderer.h` on OpenGL 3.3 core through SDL3 (one
+   window, vsync); `hal_png.c` writes captures. The interface takes decoded state only (`rState_t`: mode, combiner
+   inputs, colours, textures, blend, fog, alpha test, depth, cull, scissor) and clip-space triangles, so another
+   backend replaces `r_gl.c` alone. The pieces:
+
+   - **Targets.** Each game framebuffer is a render target of 320x240 times `SB64_SCALE`, named by its address. A
+     colour image inside a framebuffer draws to that framebuffer from the pixel it addresses (`Scene_BeginView`'s
+     split-screen views); one inside `scene_depthBuffer` is the depth clear. `osViSwapBuffer`'s framebuffer is shown
+     in the window at the retrace that makes it current, scaled to the largest 4:3 rectangle.
+   - **Textures.** `G_LOADBLOCK`, `G_LOADTILE` and `G_LOADTLUT` record which host image (with its row length) or
+     palette the game loaded for a texture-memory address; nothing is copied. A tile naming that address, with its
+     format, size, line and palette, selects the texels, which are decoded to RGBA8 (CI4 and CI8 through RGBA16 or
+     IA16 palettes, I4, I8, RGBA16, IA16; 16-bit texels and palettes are host order after the stage 2 converters)
+     and cached by source, palette, format, size and a hash of their bytes, since the game rewrites palettes and
+     texels in place. Unused textures are dropped after 120 tasks.
+   - **Rectangles.** `G_FILLRECT` and `G_TEXRECT` (with its two `G_RDPHALF` words) become screen quads; in fill and
+     copy modes the lower-right corner is inclusive and copy mode steps 4 texels a pixel. Copy mode draws texel 0
+     as it is and drops alpha 0 under `G_AC_THRESHOLD`; fill mode draws the fill colour's first RGBA5551 pixel.
+   - **Combiner and blender.** One shader evaluates `(A - B) * C + D` for each cycle from the `G_SETCOMBINE` muxes
+     (the inputs as gbi.h's `G_CCMUX_`/`G_ACMUX_` number them; key and LOD fraction inputs read 0). The blender
+     blends `pixel * alpha + memory * (1 - alpha)` when `FORCE_BL` selects exactly that, mixes the fog colour in
+     when its first cycle is `CLR_FOG` over `CLR_IN`, and is opaque otherwise; `G_AC_THRESHOLD` compares against
+     the blend colour's alpha, and `CVG_X_ALPHA` without blending drops alpha below one half.
+   - **Geometry.** `G_MTX` (projection, and the modelview with its push stack) and `G_POPMTX`; `G_VTX` transforms
+     each vertex at load (row vectors, as gu builds `Mtx`, read as the words `guMtxF2L` stores), maps it through the
+     `G_MOVEMEM` viewport, lights it from the directional and ambient lights of `gSPSetLights2` and `gSPNumLights`
+     with `G_LIGHTING`, generates texture coordinates from the LookAt directions with `G_TEXTURE_GEN`, and scales
+     them by `G_TEXTURE`; `G_MODIFYVTX` sets a vertex's ST; `G_TRI1`/`G_TRI2` go to the renderer in batches of
+     equal state, with depth from `G_ZBUFFER` and `Z_CMP`/`Z_UPD`, a depth offset for `ZMODE_DEC`, culling from
+     `G_CULL_BACK`/`G_CULL_FRONT` and flat shading from the first vertex. With `G_FOG` the shade alpha is the fog
+     factor `z / w * fm + fo` of `gSPFogPosition`, carried as `z * fm + w * fo` (linear in clip space, so clipped
+     polygons keep it) and divided by w per pixel.
+   - **Ignored on purpose:** syncs, `gSPSegment( 0, 0 )` (addresses are host pointers), `G_LOAD_UCODE` (the
+     microcodes differ in what the game draws, not in the commands here), clip ratio, perspective normalization.
+   - **Not implemented** (reported once each under `SB64_TRACE`, counted at exit, and skipped): every other
+     command, among them `G_LINE3D` (the grid editor's lines), `G_TEXRECTFLIP`, `G_SETCONVERT`, other
+     `G_MOVEWORD`/`G_MOVEMEM` targets, and the texture formats not listed above. The opening, the title and the
+     title's demo games hit none of them.
+
+   Options: `SB64_SCALE=n` (render scale, default 2: a 640x480 window), `SB64_HIDDEN=1` (no window shown; for
+   headless captures), `SB64_VSYNC=0|1` (default on, off with `SB64_FAST` or `SB64_HIDDEN`),
+   `SB64_SHOT=frame[,frame...]` with `SB64_SHOT_DIR=dir` (default `.`; captures go under the ignored `build-port/`,
+   never into the repository) writes the framebuffer each listed graphics task (1-based) drew as
+   `dir/frameNNNNN.png` (RGB, stored deflate, no compression library), and `SB64_GFXDUMP=frame` lists that task's
+   commands on stderr. At exit the port prints the tasks drawn, the frames shown and their rate. The opening's
+   first logo is task 60, the second 240 and the title 390 (`SB64_SHOT=60,240,390`). LeakSanitizer is told to skip
+   the few allocations the system's SDL3 keeps past `SDL_Quit`.
 4. **Input.** `hal_input` and rumble. Exit criterion: a full game can be played from game select to results.
 5. **Audio.** `hal_audio_run` executing the command list, with the AI calls on an SDL audio stream. Exit
    criterion: BGM and effects play at the correct pitch, and the queue stays steady when the window's refresh rate changes.

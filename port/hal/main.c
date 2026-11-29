@@ -4,7 +4,8 @@ threads
 
 Usage: sb64 [rom.z64]. Environment: SB64_ROM (the ROM, when no argument is given), SB64_TRACE (log the HAL's
 events to stderr), SB64_SECONDS (stop after that many seconds of retraces), SB64_FAST (no waiting for the 60 Hz
-retrace: a retrace whenever no thread is ready).
+retrace: a retrace whenever no thread is ready), and the renderer's (hal_gfx.c): SB64_SCALE, SB64_HIDDEN, SB64_VSYNC,
+SB64_SHOT, SB64_SHOT_DIR, SB64_GFXDUMP (docs/porting.md, stage 3).
 */
 
 #include <stdio.h>
