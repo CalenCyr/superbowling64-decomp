@@ -14,13 +14,21 @@ retrace: a retrace whenever no thread is ready).
 
 void game_main( void );
 
+/* LeakSanitizer: the system's SDL3 and GL driver keep a few allocations past SDL_Quit */
+const char *__lsan_default_suppressions( void );
+const char *__lsan_default_suppressions( void ) {
+    return "leak:libSDL3.so\n";
+}
+
 #undef main
 int main( int argc, char **argv ) {
     const char *rom = argc > 1 ? argv[1] : getenv( "SB64_ROM" );
 
     hal_trace = getenv( "SB64_TRACE" ) != NULL;
     hal_rom_init( rom != NULL ? rom : SB64_ROOT "/rom.z64" );
+    hal_gfx_init();
     game_main();
     hal_os_run();
+    hal_gfx_shutdown();
     return 0;
 }

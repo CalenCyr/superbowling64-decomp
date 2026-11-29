@@ -1,0 +1,107 @@
+/*
+renderer.h -- the renderer interface: what hal_gfx.c (the display-list walker) asks of a native graphics backend
+
+hal_gfx.c reads the game's display lists and turns each command into the state and draw calls below. A backend
+(r_gl.c: OpenGL 3.3 core through SDL3) owns the window, the render targets and the textures. It knows nothing of
+the game's command encodings: every value here is already decoded (colours as floats, combiner inputs as
+rCombinerInput_t, positions in clip space).
+
+Targets: the game draws into framebuffers it names by address (its colour image). The backend keeps one target of
+the logical size (320x240, rendered at the backend's scale) for each such address, and shows one in the window
+when the VI swaps to it.
+*/
+
+#ifndef PORT_RENDERER_H
+#define PORT_RENDERER_H
+
+#include <stdint.h>
+
+#define R_SCREEN_WIDTH      320
+#define R_SCREEN_HEIGHT     240
+
+/* a combiner input, as the colour combiner's (A - B) * C + D selects it */
+typedef enum {
+    R_CC_COMBINED,          /* the first cycle's result (second cycle only) */
+    R_CC_TEXEL0,
+    R_CC_TEXEL1,
+    R_CC_PRIM,
+    R_CC_SHADE,
+    R_CC_ENV,
+    R_CC_ONE,
+    R_CC_ZERO,
+    R_CC_COMBINED_ALPHA,
+    R_CC_TEXEL0_ALPHA,
+    R_CC_TEXEL1_ALPHA,
+    R_CC_PRIM_ALPHA,
+    R_CC_SHADE_ALPHA,
+    R_CC_ENV_ALPHA,
+    R_CC_PRIM_LOD_FRAC,
+    R_CC_NOISE,
+    R_CC_K5,
+    R_CC_COUNT
+} rCombinerInput_t;
+
+typedef enum {
+    R_MODE_COMBINE,         /* one or two combiner cycles */
+    R_MODE_COPY,            /* texel 0 as it is */
+    R_MODE_FILL             /* the fill colour */
+} rMode_t;
+
+typedef enum {
+    R_BLEND_NONE,           /* the pixel replaces the target's */
+    R_BLEND_ALPHA           /* pixel * alpha + target * (1 - alpha) */
+} rBlend_t;
+
+typedef enum {
+    R_WRAP_REPEAT,
+    R_WRAP_MIRROR,
+    R_WRAP_CLAMP
+} rWrap_t;
+
+typedef struct rTexture_s rTexture_t;
+
+typedef struct {
+    rMode_t mode;
+    int cycles;                     /* 1 or 2 (R_MODE_COMBINE) */
+    uint8_t color[2][4];            /* per cycle: A, B, C, D of the colour combiner (rCombinerInput_t) */
+    uint8_t alpha[2][4];            /* per cycle: A, B, C, D of the alpha combiner */
+    float prim[4], env[4], fill[4];
+    float primLodFrac, k5;
+    rTexture_t *texture[2];         /* texel 0 and texel 1, or NULL */
+    int linear[2];                  /* bilinear filtering */
+    rWrap_t wrapS[2], wrapT[2];
+    rBlend_t blend;
+    float alphaRef;                 /* discard below this alpha (< 0: no alpha test) */
+    int depthTest, depthWrite;
+    int scissor[4];                 /* x0, y0, x1, y1 in screen pixels, x1 and y1 exclusive */
+} rState_t;
+
+typedef struct {
+    float pos[4];                   /* clip space */
+    float uv[2];                    /* texture coordinates, 1.0 = the texture's size */
+    float shade[4];
+} rVertex_t;
+
+/* opens the window (scale times 320x240; hidden: no window shown) and the context; 0 on failure */
+int R_Init( int scale, int hidden, int vsync );
+void R_Shutdown( void );
+
+/* the target of colour image address id, created on first use; subsequent draws go to it */
+void R_SetTarget( const void *id );
+/* clears the current target's depth */
+void R_ClearDepth( void );
+/* triangles (count vertices, a multiple of 3) in state */
+void R_DrawTriangles( const rState_t *state, const rVertex_t *verts, int count );
+
+/* an RGBA8 texture of width by height texels, row-major from the top */
+rTexture_t *R_CreateTexture( int width, int height, const uint8_t *rgba );
+void R_DeleteTexture( rTexture_t *texture );
+
+/* shows target id in the window */
+void R_Present( const void *id );
+/* reads target id back as RGBA8, top row first, into rgba (*width by *height); returns 0 if it has none */
+int R_ReadTarget( const void *id, uint8_t **rgba, int *width, int *height );
+/* polls the window's events; returns 0 once the user closed it */
+int R_PollEvents( void );
+
+#endif

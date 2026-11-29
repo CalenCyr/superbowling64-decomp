@@ -1,0 +1,551 @@
+/*
+r_gl.c -- the renderer interface (port/include/port/renderer.h) on OpenGL 3.3 core, through SDL3
+
+One window with a 3.3 core context. Each game framebuffer is a framebuffer object of 320x240 times the scale,
+with a colour texture and a depth renderbuffer; R_Present scales the one the VI shows into the window, keeping
+its 4:3 shape. One shader program draws everything: its fragment stage evaluates the colour combiner's
+(A - B) * C + D for one or two cycles from uniform input selectors, or passes texel 0 (copy mode) or the fill colour
+(fill mode) through, then applies the alpha test.
+*/
+
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_opengl.h>
+
+#include "port/renderer.h"
+
+/* ===== GL 3.3 entry points, from SDL_GL_GetProcAddress ===== */
+
+#define R_GL_FUNCS \
+    X( PFNGLGENBUFFERSPROC, glGenBuffers ) \
+    X( PFNGLBINDBUFFERPROC, glBindBuffer ) \
+    X( PFNGLBUFFERDATAPROC, glBufferData ) \
+    X( PFNGLGENVERTEXARRAYSPROC, glGenVertexArrays ) \
+    X( PFNGLBINDVERTEXARRAYPROC, glBindVertexArray ) \
+    X( PFNGLENABLEVERTEXATTRIBARRAYPROC, glEnableVertexAttribArray ) \
+    X( PFNGLVERTEXATTRIBPOINTERPROC, glVertexAttribPointer ) \
+    X( PFNGLCREATESHADERPROC, glCreateShader ) \
+    X( PFNGLSHADERSOURCEPROC, glShaderSource ) \
+    X( PFNGLCOMPILESHADERPROC, glCompileShader ) \
+    X( PFNGLGETSHADERIVPROC, glGetShaderiv ) \
+    X( PFNGLGETSHADERINFOLOGPROC, glGetShaderInfoLog ) \
+    X( PFNGLCREATEPROGRAMPROC, glCreateProgram ) \
+    X( PFNGLATTACHSHADERPROC, glAttachShader ) \
+    X( PFNGLBINDATTRIBLOCATIONPROC, glBindAttribLocation ) \
+    X( PFNGLLINKPROGRAMPROC, glLinkProgram ) \
+    X( PFNGLGETPROGRAMIVPROC, glGetProgramiv ) \
+    X( PFNGLGETPROGRAMINFOLOGPROC, glGetProgramInfoLog ) \
+    X( PFNGLUSEPROGRAMPROC, glUseProgram ) \
+    X( PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation ) \
+    X( PFNGLUNIFORM1IPROC, glUniform1i ) \
+    X( PFNGLUNIFORM1FPROC, glUniform1f ) \
+    X( PFNGLUNIFORM4FVPROC, glUniform4fv ) \
+    X( PFNGLUNIFORM4IVPROC, glUniform4iv ) \
+    X( PFNGLACTIVETEXTUREPROC, glActiveTexture ) \
+    X( PFNGLGENFRAMEBUFFERSPROC, glGenFramebuffers ) \
+    X( PFNGLBINDFRAMEBUFFERPROC, glBindFramebuffer ) \
+    X( PFNGLFRAMEBUFFERTEXTURE2DPROC, glFramebufferTexture2D ) \
+    X( PFNGLGENRENDERBUFFERSPROC, glGenRenderbuffers ) \
+    X( PFNGLBINDRENDERBUFFERPROC, glBindRenderbuffer ) \
+    X( PFNGLRENDERBUFFERSTORAGEPROC, glRenderbufferStorage ) \
+    X( PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer ) \
+    X( PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus ) \
+    X( PFNGLBLITFRAMEBUFFERPROC, glBlitFramebuffer )
+
+#define X( type, name ) static type p_##name;
+R_GL_FUNCS
+#undef X
+
+#define glGenBuffers                p_glGenBuffers
+#define glBindBuffer                p_glBindBuffer
+#define glBufferData                p_glBufferData
+#define glGenVertexArrays           p_glGenVertexArrays
+#define glBindVertexArray           p_glBindVertexArray
+#define glEnableVertexAttribArray   p_glEnableVertexAttribArray
+#define glVertexAttribPointer       p_glVertexAttribPointer
+#define glCreateShader              p_glCreateShader
+#define glShaderSource              p_glShaderSource
+#define glCompileShader             p_glCompileShader
+#define glGetShaderiv               p_glGetShaderiv
+#define glGetShaderInfoLog          p_glGetShaderInfoLog
+#define glCreateProgram             p_glCreateProgram
+#define glAttachShader              p_glAttachShader
+#define glBindAttribLocation        p_glBindAttribLocation
+#define glLinkProgram               p_glLinkProgram
+#define glGetProgramiv              p_glGetProgramiv
+#define glGetProgramInfoLog         p_glGetProgramInfoLog
+#define glUseProgram                p_glUseProgram
+#define glGetUniformLocation        p_glGetUniformLocation
+#define glUniform1i                 p_glUniform1i
+#define glUniform1f                 p_glUniform1f
+#define glUniform4fv                p_glUniform4fv
+#define glUniform4iv                p_glUniform4iv
+#define glActiveTexture             p_glActiveTexture
+#define glGenFramebuffers           p_glGenFramebuffers
+#define glBindFramebuffer           p_glBindFramebuffer
+#define glFramebufferTexture2D      p_glFramebufferTexture2D
+#define glGenRenderbuffers          p_glGenRenderbuffers
+#define glBindRenderbuffer          p_glBindRenderbuffer
+#define glRenderbufferStorage       p_glRenderbufferStorage
+#define glFramebufferRenderbuffer   p_glFramebufferRenderbuffer
+#define glCheckFramebufferStatus    p_glCheckFramebufferStatus
+#define glBlitFramebuffer           p_glBlitFramebuffer
+
+/* ===== Shaders ===== */
+
+static const char *r_vertexShader =
+    "#version 330 core\n"
+    "in vec4 aPos;\n"
+    "in vec2 aUv;\n"
+    "in vec4 aShade;\n"
+    "out vec2 vUv;\n"
+    "out vec4 vShade;\n"
+    "void main() {\n"
+    "    gl_Position = aPos;\n"
+    "    vUv = aUv;\n"
+    "    vShade = aShade;\n"
+    "}\n";
+
+/* the selectors follow rCombinerInput_t */
+static const char *r_fragmentShader =
+    "#version 330 core\n"
+    "in vec2 vUv;\n"
+    "in vec4 vShade;\n"
+    "out vec4 outColor;\n"
+    "uniform sampler2D uTex0, uTex1;\n"
+    "uniform int uMode, uCycles;\n"
+    "uniform ivec4 uColor0, uColor1, uAlpha0, uAlpha1;\n"
+    "uniform vec4 uPrim, uEnv, uFill;\n"
+    "uniform float uPrimLodFrac, uK5, uAlphaRef;\n"
+    "vec4 t0, t1;\n"
+    "float noise() {\n"
+    "    return fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );\n"
+    "}\n"
+    "vec3 colorIn( int sel, vec4 comb ) {\n"
+    "    switch ( sel ) {\n"
+    "    case 0: return comb.rgb;\n"
+    "    case 1: return t0.rgb;\n"
+    "    case 2: return t1.rgb;\n"
+    "    case 3: return uPrim.rgb;\n"
+    "    case 4: return vShade.rgb;\n"
+    "    case 5: return uEnv.rgb;\n"
+    "    case 6: return vec3( 1.0 );\n"
+    "    case 8: return vec3( comb.a );\n"
+    "    case 9: return vec3( t0.a );\n"
+    "    case 10: return vec3( t1.a );\n"
+    "    case 11: return vec3( uPrim.a );\n"
+    "    case 12: return vec3( vShade.a );\n"
+    "    case 13: return vec3( uEnv.a );\n"
+    "    case 14: return vec3( uPrimLodFrac );\n"
+    "    case 15: return vec3( noise() );\n"
+    "    case 16: return vec3( uK5 );\n"
+    "    }\n"
+    "    return vec3( 0.0 );\n"
+    "}\n"
+    "float alphaIn( int sel, vec4 comb ) {\n"
+    "    switch ( sel ) {\n"
+    "    case 0: return comb.a;\n"
+    "    case 1: return t0.a;\n"
+    "    case 2: return t1.a;\n"
+    "    case 3: return uPrim.a;\n"
+    "    case 4: return vShade.a;\n"
+    "    case 5: return uEnv.a;\n"
+    "    case 6: return 1.0;\n"
+    "    case 14: return uPrimLodFrac;\n"
+    "    }\n"
+    "    return 0.0;\n"
+    "}\n"
+    "vec4 combine( ivec4 c, ivec4 a, vec4 comb ) {\n"
+    "    vec3 rgb = ( colorIn( c.x, comb ) - colorIn( c.y, comb ) ) * colorIn( c.z, comb ) + colorIn( c.w, comb );\n"
+    "    float al = ( alphaIn( a.x, comb ) - alphaIn( a.y, comb ) ) * alphaIn( a.z, comb ) + alphaIn( a.w, comb );\n"
+    "    return clamp( vec4( rgb, al ), 0.0, 1.0 );\n"
+    "}\n"
+    "void main() {\n"
+    "    vec4 c;\n"
+    "    t0 = texture( uTex0, vUv );\n"
+    "    t1 = texture( uTex1, vUv );\n"
+    "    if ( uMode == 1 ) {\n"
+    "        c = t0;\n"
+    "    } else if ( uMode == 2 ) {\n"
+    "        c = uFill;\n"
+    "    } else {\n"
+    "        c = combine( uColor0, uAlpha0, vec4( 0.0 ) );\n"
+    "        if ( uCycles == 2 ) {\n"
+    "            c = combine( uColor1, uAlpha1, c );\n"
+    "        }\n"
+    "    }\n"
+    "    if ( c.a < uAlphaRef ) {\n"
+    "        discard;\n"
+    "    }\n"
+    "    outColor = c;\n"
+    "}\n";
+
+/* ===== State ===== */
+
+struct rTexture_s {
+    GLuint name;
+    int width, height;
+};
+
+typedef struct {
+    const void *id;
+    GLuint fbo, color, depth;
+} rTarget_t;
+
+#define R_MAX_TARGETS   8
+
+static SDL_Window *r_window;
+static SDL_GLContext r_context;
+static int r_scale;
+static GLuint r_program, r_vao, r_vbo, r_white;
+static rTexture_t *r_whiteTexture;        /* bound where a draw has no texture */
+static rTarget_t r_targets[R_MAX_TARGETS];
+static int r_numTargets;
+static rTarget_t *r_current;
+
+static struct {
+    GLint mode, cycles, color0, color1, alpha0, alpha1, prim, env, fill, primLodFrac, k5, alphaRef, tex0, tex1;
+} r_uniforms;
+
+static void R_Fatal( const char *what, const char *detail ) {
+    fprintf( stderr, "r_gl: %s%s%s\n", what, detail != NULL ? ": " : "", detail != NULL ? detail : "" );
+    exit( 1 );
+}
+
+static GLuint R_CompileShader( GLenum type, const char *source ) {
+    GLuint shader = glCreateShader( type );
+    GLint ok;
+    char log[1024];
+
+    glShaderSource( shader, 1, &source, NULL );
+    glCompileShader( shader );
+    glGetShaderiv( shader, GL_COMPILE_STATUS, &ok );
+    if ( !ok ) {
+        glGetShaderInfoLog( shader, sizeof( log ), NULL, log );
+        R_Fatal( "shader", log );
+    }
+    return shader;
+}
+
+static void R_InitProgram( void ) {
+    GLint ok;
+    char log[1024];
+
+    r_program = glCreateProgram();
+    glAttachShader( r_program, R_CompileShader( GL_VERTEX_SHADER, r_vertexShader ) );
+    glAttachShader( r_program, R_CompileShader( GL_FRAGMENT_SHADER, r_fragmentShader ) );
+    glBindAttribLocation( r_program, 0, "aPos" );
+    glBindAttribLocation( r_program, 1, "aUv" );
+    glBindAttribLocation( r_program, 2, "aShade" );
+    glLinkProgram( r_program );
+    glGetProgramiv( r_program, GL_LINK_STATUS, &ok );
+    if ( !ok ) {
+        glGetProgramInfoLog( r_program, sizeof( log ), NULL, log );
+        R_Fatal( "program", log );
+    }
+    glUseProgram( r_program );
+#define U( field, name ) r_uniforms.field = glGetUniformLocation( r_program, name )
+    U( mode, "uMode" );
+    U( cycles, "uCycles" );
+    U( color0, "uColor0" );
+    U( color1, "uColor1" );
+    U( alpha0, "uAlpha0" );
+    U( alpha1, "uAlpha1" );
+    U( prim, "uPrim" );
+    U( env, "uEnv" );
+    U( fill, "uFill" );
+    U( primLodFrac, "uPrimLodFrac" );
+    U( k5, "uK5" );
+    U( alphaRef, "uAlphaRef" );
+    U( tex0, "uTex0" );
+    U( tex1, "uTex1" );
+#undef U
+    glUniform1i( r_uniforms.tex0, 0 );
+    glUniform1i( r_uniforms.tex1, 1 );
+
+    glGenVertexArrays( 1, &r_vao );
+    glBindVertexArray( r_vao );
+    glGenBuffers( 1, &r_vbo );
+    glBindBuffer( GL_ARRAY_BUFFER, r_vbo );
+    glEnableVertexAttribArray( 0 );
+    glEnableVertexAttribArray( 1 );
+    glEnableVertexAttribArray( 2 );
+    glVertexAttribPointer( 0, 4, GL_FLOAT, GL_FALSE, sizeof( rVertex_t ), (void *)offsetof( rVertex_t, pos ) );
+    glVertexAttribPointer( 1, 2, GL_FLOAT, GL_FALSE, sizeof( rVertex_t ), (void *)offsetof( rVertex_t, uv ) );
+    glVertexAttribPointer( 2, 4, GL_FLOAT, GL_FALSE, sizeof( rVertex_t ), (void *)offsetof( rVertex_t, shade ) );
+}
+
+int R_Init( int scale, int hidden, int vsync ) {
+    SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | ( hidden ? SDL_WINDOW_HIDDEN : 0 );
+    static const uint8_t white[4] = { 255, 255, 255, 255 };
+
+    if ( !SDL_Init( SDL_INIT_VIDEO ) ) {
+        R_Fatal( "SDL_Init", SDL_GetError() );
+    }
+    SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 3 );
+    SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 3 );
+    SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE );
+    SDL_GL_SetAttribute( SDL_GL_DOUBLEBUFFER, 1 );
+    r_scale = scale;
+    r_window = SDL_CreateWindow( "Super Bowling 64", R_SCREEN_WIDTH * scale, R_SCREEN_HEIGHT * scale, flags );
+    if ( r_window == NULL ) {
+        R_Fatal( "SDL_CreateWindow", SDL_GetError() );
+    }
+    r_context = SDL_GL_CreateContext( r_window );
+    if ( r_context == NULL ) {
+        R_Fatal( "SDL_GL_CreateContext", SDL_GetError() );
+    }
+    SDL_GL_SetSwapInterval( vsync ? 1 : 0 );
+#define X( type, name ) \
+    if ( ( p_##name = (type)SDL_GL_GetProcAddress( #name ) ) == NULL ) { \
+        R_Fatal( "missing GL function", #name ); \
+    }
+    R_GL_FUNCS
+#undef X
+    R_InitProgram();
+    r_whiteTexture = R_CreateTexture( 1, 1, white );
+    r_white = r_whiteTexture->name;
+    glDisable( GL_CULL_FACE );
+    return 1;
+}
+
+void R_Shutdown( void ) {
+    if ( r_whiteTexture != NULL ) {
+        R_DeleteTexture( r_whiteTexture );
+        r_whiteTexture = NULL;
+    }
+    if ( r_context != NULL ) {
+        SDL_GL_DestroyContext( r_context );
+    }
+    if ( r_window != NULL ) {
+        SDL_DestroyWindow( r_window );
+    }
+    SDL_Quit();
+}
+
+/* ===== Targets ===== */
+
+static rTarget_t *R_FindTarget( const void *id, int create ) {
+    rTarget_t *t;
+    int i;
+
+    for ( i = 0; i < r_numTargets; i++ ) {
+        if ( r_targets[i].id == id ) {
+            return &r_targets[i];
+        }
+    }
+    if ( !create ) {
+        return NULL;
+    }
+    if ( r_numTargets == R_MAX_TARGETS ) {
+        R_Fatal( "too many render targets", NULL );
+    }
+    t = &r_targets[r_numTargets++];
+    t->id = id;
+    glGenTextures( 1, &t->color );
+    glBindTexture( GL_TEXTURE_2D, t->color );
+    glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA8, R_SCREEN_WIDTH * r_scale, R_SCREEN_HEIGHT * r_scale, 0, GL_RGBA,
+                  GL_UNSIGNED_BYTE, NULL );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+    glGenRenderbuffers( 1, &t->depth );
+    glBindRenderbuffer( GL_RENDERBUFFER, t->depth );
+    glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, R_SCREEN_WIDTH * r_scale, R_SCREEN_HEIGHT * r_scale );
+    glGenFramebuffers( 1, &t->fbo );
+    glBindFramebuffer( GL_FRAMEBUFFER, t->fbo );
+    glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->color, 0 );
+    glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, t->depth );
+    if ( glCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE ) {
+        R_Fatal( "incomplete framebuffer", NULL );
+    }
+    glDisable( GL_SCISSOR_TEST );
+    glClearColor( 0, 0, 0, 1 );
+    glClearDepth( 1.0 );
+    glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+    return t;
+}
+
+void R_SetTarget( const void *id ) {
+    r_current = R_FindTarget( id, 1 );
+    glBindFramebuffer( GL_FRAMEBUFFER, r_current->fbo );
+    glViewport( 0, 0, R_SCREEN_WIDTH * r_scale, R_SCREEN_HEIGHT * r_scale );
+}
+
+void R_ClearDepth( void ) {
+    if ( r_current == NULL ) {
+        return;
+    }
+    glDisable( GL_SCISSOR_TEST );
+    glDepthMask( GL_TRUE );
+    glClearDepth( 1.0 );
+    glClear( GL_DEPTH_BUFFER_BIT );
+}
+
+/* ===== Drawing ===== */
+
+static void R_BindTexture( int unit, rTexture_t *texture, int linear, rWrap_t s, rWrap_t t ) {
+    static const GLint wraps[] = { GL_REPEAT, GL_MIRRORED_REPEAT, GL_CLAMP_TO_EDGE };
+
+    glActiveTexture( GL_TEXTURE0 + unit );
+    glBindTexture( GL_TEXTURE_2D, texture != NULL ? texture->name : r_white );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, linear ? GL_LINEAR : GL_NEAREST );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, linear ? GL_LINEAR : GL_NEAREST );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wraps[s] );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wraps[t] );
+}
+
+void R_DrawTriangles( const rState_t *state, const rVertex_t *verts, int count ) {
+    GLint sel[4];
+    int i, w, h;
+
+    if ( r_current == NULL || count <= 0 ) {
+        return;
+    }
+    w = state->scissor[2] - state->scissor[0];
+    h = state->scissor[3] - state->scissor[1];
+    if ( w <= 0 || h <= 0 ) {
+        return;
+    }
+    glEnable( GL_SCISSOR_TEST );
+    glScissor( state->scissor[0] * r_scale, ( R_SCREEN_HEIGHT - state->scissor[3] ) * r_scale, w * r_scale,
+               h * r_scale );
+
+    glUniform1i( r_uniforms.mode, state->mode );
+    glUniform1i( r_uniforms.cycles, state->cycles );
+#define SEL( loc, src ) \
+    for ( i = 0; i < 4; i++ ) { \
+        sel[i] = ( src )[i]; \
+    } \
+    glUniform4iv( loc, 1, sel )
+    SEL( r_uniforms.color0, state->color[0] );
+    SEL( r_uniforms.color1, state->color[1] );
+    SEL( r_uniforms.alpha0, state->alpha[0] );
+    SEL( r_uniforms.alpha1, state->alpha[1] );
+#undef SEL
+    glUniform4fv( r_uniforms.prim, 1, state->prim );
+    glUniform4fv( r_uniforms.env, 1, state->env );
+    glUniform4fv( r_uniforms.fill, 1, state->fill );
+    glUniform1f( r_uniforms.primLodFrac, state->primLodFrac );
+    glUniform1f( r_uniforms.k5, state->k5 );
+    glUniform1f( r_uniforms.alphaRef, state->alphaRef );
+    for ( i = 0; i < 2; i++ ) {
+        R_BindTexture( i, state->texture[i], state->linear[i], state->wrapS[i], state->wrapT[i] );
+    }
+
+    if ( state->blend == R_BLEND_ALPHA ) {
+        glEnable( GL_BLEND );
+        glBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
+    } else {
+        glDisable( GL_BLEND );
+    }
+    if ( state->depthTest || state->depthWrite ) {
+        glEnable( GL_DEPTH_TEST );
+        glDepthFunc( state->depthTest ? GL_LEQUAL : GL_ALWAYS );
+    } else {
+        glDisable( GL_DEPTH_TEST );
+    }
+    glDepthMask( state->depthWrite ? GL_TRUE : GL_FALSE );
+
+    glBufferData( GL_ARRAY_BUFFER, count * sizeof( rVertex_t ), verts, GL_STREAM_DRAW );
+    glDrawArrays( GL_TRIANGLES, 0, count );
+}
+
+/* ===== Textures ===== */
+
+rTexture_t *R_CreateTexture( int width, int height, const uint8_t *rgba ) {
+    rTexture_t *texture = malloc( sizeof( *texture ) );
+
+    texture->width = width;
+    texture->height = height;
+    glGenTextures( 1, &texture->name );
+    glActiveTexture( GL_TEXTURE0 );
+    glBindTexture( GL_TEXTURE_2D, texture->name );
+    glPixelStorei( GL_UNPACK_ALIGNMENT, 1 );
+    glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0 );
+    return texture;
+}
+
+void R_DeleteTexture( rTexture_t *texture ) {
+    glDeleteTextures( 1, &texture->name );
+    free( texture );
+}
+
+/* ===== The window ===== */
+
+void R_Present( const void *id ) {
+    rTarget_t *t = R_FindTarget( id, 0 );
+    int ww, wh, w, h, x, y;
+
+    if ( t == NULL ) {
+        return;
+    }
+    SDL_GetWindowSizeInPixels( r_window, &ww, &wh );
+    /* the largest 4:3 rectangle in the window, centred */
+    if ( ww * R_SCREEN_HEIGHT > wh * R_SCREEN_WIDTH ) {
+        h = wh;
+        w = wh * R_SCREEN_WIDTH / R_SCREEN_HEIGHT;
+    } else {
+        w = ww;
+        h = ww * R_SCREEN_HEIGHT / R_SCREEN_WIDTH;
+    }
+    x = ( ww - w ) / 2;
+    y = ( wh - h ) / 2;
+    glBindFramebuffer( GL_DRAW_FRAMEBUFFER, 0 );
+    glDisable( GL_SCISSOR_TEST );
+    glViewport( 0, 0, ww, wh );
+    glClearColor( 0, 0, 0, 1 );
+    glClear( GL_COLOR_BUFFER_BIT );
+    glBindFramebuffer( GL_READ_FRAMEBUFFER, t->fbo );
+    glBlitFramebuffer( 0, 0, R_SCREEN_WIDTH * r_scale, R_SCREEN_HEIGHT * r_scale, x, y, x + w, y + h,
+                       GL_COLOR_BUFFER_BIT, GL_LINEAR );
+    SDL_GL_SwapWindow( r_window );
+    /* back to the target being drawn */
+    glBindFramebuffer( GL_FRAMEBUFFER, r_current != NULL ? r_current->fbo : 0 );
+    if ( r_current != NULL ) {
+        glViewport( 0, 0, R_SCREEN_WIDTH * r_scale, R_SCREEN_HEIGHT * r_scale );
+    }
+}
+
+int R_ReadTarget( const void *id, uint8_t **rgba, int *width, int *height ) {
+    rTarget_t *t = R_FindTarget( id, 0 );
+    int w = R_SCREEN_WIDTH * r_scale, h = R_SCREEN_HEIGHT * r_scale, y;
+    uint8_t *pixels, *row;
+
+    if ( t == NULL ) {
+        return 0;
+    }
+    pixels = malloc( (size_t)w * h * 4 );
+    row = malloc( (size_t)w * 4 );
+    glBindFramebuffer( GL_READ_FRAMEBUFFER, t->fbo );
+    glPixelStorei( GL_PACK_ALIGNMENT, 1 );
+    glReadPixels( 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels );
+    /* GL's rows run from the bottom */
+    for ( y = 0; y < h / 2; y++ ) {
+        memcpy( row, pixels + (size_t)y * w * 4, (size_t)w * 4 );
+        memcpy( pixels + (size_t)y * w * 4, pixels + (size_t)( h - 1 - y ) * w * 4, (size_t)w * 4 );
+        memcpy( pixels + (size_t)( h - 1 - y ) * w * 4, row, (size_t)w * 4 );
+    }
+    free( row );
+    glBindFramebuffer( GL_FRAMEBUFFER, r_current != NULL ? r_current->fbo : 0 );
+    *rgba = pixels;
+    *width = w;
+    *height = h;
+    return 1;
+}
+
+int R_PollEvents( void ) {
+    SDL_Event event;
+    int open = 1;
+
+    while ( SDL_PollEvent( &event ) ) {
+        if ( event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ) {
+            open = 0;
+        }
+    }
+    return open;
+}

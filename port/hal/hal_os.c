@@ -364,7 +364,10 @@ static void Hal_Retrace( void ) {
         hal_raise_event( OS_EVENT_SP );
         hal_raise_event( OS_EVENT_DP );
     }
-    hal_viCurrentFb = hal_viNextFb;
+    if ( hal_viCurrentFb != hal_viNextFb ) {
+        hal_viCurrentFb = hal_viNextFb;
+        hal_gfx_present( hal_viCurrentFb );
+    }
     if ( hal_viEvent.queue != NULL && hal_retraces % hal_viRetraceCount == 0 ) {
         osSendMesg( hal_viEvent.queue, hal_viEvent.msg, OS_MESG_NOBLOCK );
     }
@@ -387,6 +390,7 @@ void osSpTaskStartGo( OSTask *task ) {
                  hal_retraces );
     }
     if ( task->t.type == M_GFXTASK ) {
+        hal_gfx_run( task );
         hal_gfxTaskPending = TRUE;
     } else {
         hal_raise_event( OS_EVENT_SP );
@@ -446,6 +450,10 @@ void hal_os_run( void ) {
             nextRetrace += HAL_RETRACE_NS;
             if ( limit != 0 && hal_retraces >= limit ) {
                 hal_log( "hal_os: %u retraces, stopping\n", hal_retraces );
+                return;
+            }
+            if ( !hal_gfx_poll() ) {
+                hal_log( "hal_os: window closed, stopping\n" );
                 return;
             }
             continue;

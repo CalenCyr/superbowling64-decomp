@@ -131,6 +131,11 @@ target_compile_definitions(sb64 PRIVATE ${GAME_DEFS})
 target_include_directories(sb64 PRIVATE ${GAME_INCLUDES})
 target_compile_options(sb64 PRIVATE ${COMMON_FLAGS})
 target_link_libraries(sb64 PRIVATE -Wl,--whole-archive ${OVERLAY_ARCHIVES} -Wl,--no-whole-archive m)
+# the renderer (hal_gfx.c, r_gl.c): SDL3 and OpenGL from the system (user ruling: nothing vendored)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3)
+pkg_check_modules(GL REQUIRED IMPORTED_TARGET gl)
+target_link_libraries(sb64 PRIVATE PkgConfig::SDL3 PkgConfig::GL)
 target_compile_definitions(sb64 PRIVATE SB64_ROOT="${ROOT}")
 
 # The ROM segments' bounds, which the game passes to PI DMA as ROM offsets: absolute symbols with those values

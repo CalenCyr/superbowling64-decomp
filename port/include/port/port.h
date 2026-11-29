@@ -72,6 +72,13 @@ void ( *Port_LoadOverlay( s32 scene ) )( void );
 
 /* ===== HAL internals ===== */
 
+/* hal_gfx.c: the renderer (SB64_SCALE, SB64_HIDDEN, SB64_VSYNC, SB64_SHOT, SB64_SHOT_DIR) */
+void hal_gfx_init( void );
+void hal_gfx_run( OSTask *task );           /* draws a graphics task's display list */
+void hal_gfx_present( void *fb );           /* shows framebuffer fb (the VI's current one) */
+s32 hal_gfx_poll( void );                   /* the window's events; FALSE once it was closed */
+void hal_gfx_shutdown( void );
+
 void hal_os_run( void );                    /* runs the threads that main started, for ever */
 void hal_rom_init( const char *path );      /* maps the ROM, verifying its SHA-1; exits on failure */
 const u8 *hal_rom_data( u32 offset, u32 size );  /* bounds-checked view of the ROM image; NULL if outside */

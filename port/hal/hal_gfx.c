@@ -1,0 +1,812 @@
+/*
+hal_gfx.c -- the graphics task: walks the game's display lists and draws them through the renderer interface
+(port/include/port/renderer.h)
+
+Path A of docs/porting.md ("Rendering"). The command encodings are those of ultralib's gbi.h (F3DEX_GBI_2), and the
+semantics are what the game's own code sends: hal_gfx.c keeps the state those commands set (other modes, combiner,
+colours, scissor, tile descriptors, images) and turns each drawing command into rState_t and clip-space triangles.
+
+Textures: a load command (LoadBlock, LoadTile, LoadTLUT) only records which host image (or palette) the game named
+for a texture-memory address. A rectangle's tile then names that address, and its format, size and palette select
+the host texels to decode: Hal_GetTexture decodes them into RGBA8 once and caches the GL texture by source pointer,
+format, size and a hash of the texels and palette (the game rewrites palettes in place between frames). Texture
+memory itself is not modelled.
+
+Commands outside the implemented set are reported once each (SB64_TRACE) and skipped; their counts are printed at
+exit.
+*/
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "port/prelude.h"
+#include "port/renderer.h"
+#include "boot.h"
+#include "ground.h"
+
+int Hal_WritePng( const char *path, const uint8_t *rgba, int width, int height );
+
+/* ===== State the commands set ===== */
+
+typedef struct {
+    u8 fmt, siz, palette, cms, cmt, masks, maskt;
+    u16 line, tmem;
+    u16 uls, ult, lrs, lrt;         /* 10.2 */
+} halTile_t;
+
+/* what the game loaded at a texture-memory address: a host image (and its row length in bytes, 0 for a block,
+   whose rows the render tile's line gives) or a palette */
+typedef struct {
+    const u8 *src;
+    u32 stride;
+    u16 tmem;
+    u16 count;                      /* palette entries, 0 for an image */
+} halLoad_t;
+
+#define HAL_MAX_LOADS   16
+#define HAL_DL_DEPTH    16
+
+static struct {
+    u32 modeH, modeL;
+    u32 combine0, combine1;
+    u8 prim[4], env[4], blend[4], fog[4];
+    u8 primLodFrac;
+    u32 fill;
+    u32 geometry;
+    u16 scissor[4];                 /* 10.2 */
+    const void *colorImage;
+    const void *depthImage;
+    struct {
+        const u8 *src;
+        u8 fmt, siz;
+        u16 width;
+    } timg;
+    halTile_t tiles[8];
+    halLoad_t loads[HAL_MAX_LOADS];
+    s32 numLoads;
+    uintptr_t rdpHalf1;
+} hal_gs;
+
+/* ===== Reporting ===== */
+
+static u32 hal_skipped[256];
+static u32 hal_dumpFrame;           /* SB64_GFXDUMP: the task whose commands are listed on stderr */
+static u32 hal_tasks;
+static u32 hal_presents;
+static s64 hal_startNs;
+static u32 *hal_shotFrames;
+static s32 hal_numShots;
+static const char *hal_shotDir;
+
+static void Hal_Skip( u8 op, const char *why ) {
+    if ( hal_skipped[op]++ == 0 ) {
+        hal_log( "hal_gfx: command 0x%02X %s, skipped\n", op, why );
+    }
+}
+
+/* ===== Textures ===== */
+
+typedef struct halTexture_s {
+    struct halTexture_s *next;
+    const u8 *src;
+    const u16 *palette;
+    u32 key;                        /* fmt, siz, tlut type */
+    s32 width, height;
+    u32 stride;
+    u64 hash;
+    u32 lastUsed;
+    rTexture_t *texture;
+} halTexture_t;
+
+#define HAL_TEX_BUCKETS     1024
+#define HAL_TEX_KEEP        120     /* tasks a texture stays cached unused */
+
+static halTexture_t *hal_textures[HAL_TEX_BUCKETS];
+static u8 *hal_texels;              /* decode buffer */
+static size_t hal_texelsSize;
+
+static u64 Hal_Hash( u64 h, const u8 *p, size_t n ) {
+    size_t i;
+
+    for ( i = 0; i < n; i++ ) {
+        h = ( h ^ p[i] ) * 0x100000001B3ULL;
+    }
+    return h;
+}
+
+static const halLoad_t *Hal_FindLoad( u16 tmem, s32 palette ) {
+    s32 i;
+
+    /* the newest load that covers the address */
+    for ( i = hal_gs.numLoads - 1; i >= 0; i-- ) {
+        const halLoad_t *l = &hal_gs.loads[i];
+
+        if ( palette ? l->count != 0 && tmem >= l->tmem && tmem < l->tmem + l->count
+                     : l->count == 0 && l->tmem == tmem ) {
+            return l;
+        }
+    }
+    return NULL;
+}
+
+static void Hal_AddLoad( const u8 *src, u32 stride, u16 tmem, u16 count ) {
+    s32 i;
+
+    for ( i = 0; i < hal_gs.numLoads; i++ ) {
+        if ( hal_gs.loads[i].tmem == tmem && ( hal_gs.loads[i].count != 0 ) == ( count != 0 ) ) {
+            __builtin_memmove( &hal_gs.loads[i], &hal_gs.loads[i + 1], ( hal_gs.numLoads - i - 1 ) * sizeof( halLoad_t ) );
+            hal_gs.numLoads--;
+            break;
+        }
+    }
+    if ( hal_gs.numLoads == HAL_MAX_LOADS ) {
+        __builtin_memmove( &hal_gs.loads[0], &hal_gs.loads[1], ( HAL_MAX_LOADS - 1 ) * sizeof( halLoad_t ) );
+        hal_gs.numLoads--;
+    }
+    hal_gs.loads[hal_gs.numLoads].src = src;
+    hal_gs.loads[hal_gs.numLoads].stride = stride;
+    hal_gs.loads[hal_gs.numLoads].tmem = tmem;
+    hal_gs.loads[hal_gs.numLoads].count = count;
+    hal_gs.numLoads++;
+}
+
+static void Hal_Rgba5551( u8 *out, u16 c ) {
+    u32 r = ( c >> 11 ) & 0x1F, g = ( c >> 6 ) & 0x1F, b = ( c >> 1 ) & 0x1F;
+
+    out[0] = ( r << 3 ) | ( r >> 2 );
+    out[1] = ( g << 3 ) | ( g >> 2 );
+    out[2] = ( b << 3 ) | ( b >> 2 );
+    out[3] = c & 1 ? 0xFF : 0;
+}
+
+static void Hal_Ia16( u8 *out, u16 c ) {
+    out[0] = out[1] = out[2] = c >> 8;
+    out[3] = c & 0xFF;
+}
+
+/* the palette colour of index i */
+static void Hal_PaletteColour( u8 *out, const u16 *palette, u32 i, s32 ia ) {
+    if ( ia ) {
+        Hal_Ia16( out, palette[i] );
+    } else {
+        Hal_Rgba5551( out, palette[i] );
+    }
+}
+
+/* the texture tile t names, decoded and cached; NULL when nothing is loaded for it */
+static rTexture_t *Hal_GetTexture( s32 t, s32 *outWidth, s32 *outHeight ) {
+    const halTile_t *tile = &hal_gs.tiles[t];
+    const halLoad_t *load = Hal_FindLoad( tile->tmem, FALSE );
+    const halLoad_t *tlut = NULL;
+    const u16 *palette = NULL;
+    s32 width = ( ( tile->lrs - tile->uls ) >> 2 ) + 1;
+    s32 height = ( ( tile->lrt - tile->ult ) >> 2 ) + 1;
+    s32 bits = 4 << tile->siz;
+    s32 ia = ( hal_gs.modeH >> G_MDSFT_TEXTLUT & 3 ) == 3;
+    s32 colours = 0;
+    u32 stride, key, bucket;
+    size_t bytes;
+    u64 hash;
+    halTexture_t *tex;
+    s32 x, y;
+
+    if ( load == NULL ) {
+        Hal_Skip( G_TEXRECT, "with no texture loaded for its tile" );
+        return NULL;
+    }
+    stride = load->stride != 0 ? load->stride : tile->line * 8u;
+    if ( width <= 0 || height <= 0 || width > 1024 || height > 1024 ) {
+        return NULL;
+    }
+    if ( tile->fmt == G_IM_FMT_CI ) {
+        colours = tile->siz == G_IM_SIZ_4b ? 16 : 256;
+        tlut = Hal_FindLoad( 256 + ( tile->siz == G_IM_SIZ_4b ? tile->palette * 16 : 0 ), TRUE );
+        if ( tlut == NULL ) {
+            Hal_Skip( G_LOADTLUT, "missing for a CI tile" );
+            return NULL;
+        }
+        /* one palette entry a texture-memory word: a 256-entry load covers the 16 of each CI4 palette */
+        palette = (const u16 *)tlut->src + ( 256 + ( tile->siz == G_IM_SIZ_4b ? tile->palette * 16 : 0 ) - tlut->tmem );
+    }
+    bytes = (size_t)stride * ( height - 1 ) + ( (size_t)width * bits + 7 ) / 8;
+    hash = Hal_Hash( 0xCBF29CE484222325ULL, load->src, bytes );
+    if ( palette != NULL ) {
+        hash = Hal_Hash( hash, (const u8 *)palette, colours * 2 );
+    }
+    key = tile->fmt << 8 | tile->siz << 4 | ia;
+    bucket = (u32)( ( (uintptr_t)load->src >> 3 ) ^ hash ) % HAL_TEX_BUCKETS;
+    for ( tex = hal_textures[bucket]; tex != NULL; tex = tex->next ) {
+        if ( tex->src == load->src && tex->palette == palette && tex->key == key && tex->width == width &&
+             tex->height == height && tex->stride == stride && tex->hash == hash ) {
+            tex->lastUsed = hal_tasks;
+            *outWidth = width;
+            *outHeight = height;
+            return tex->texture;
+        }
+    }
+
+    if ( hal_texelsSize < (size_t)width * height * 4 ) {
+        hal_texelsSize = (size_t)width * height * 4;
+        hal_texels = realloc( hal_texels, hal_texelsSize );
+    }
+    for ( y = 0; y < height; y++ ) {
+        const u8 *row = load->src + (size_t)stride * y;
+        u8 *out = hal_texels + (size_t)y * width * 4;
+
+        for ( x = 0; x < width; x++, out += 4 ) {
+            u32 v;
+
+            switch ( tile->fmt << 4 | tile->siz ) {
+            case G_IM_FMT_CI << 4 | G_IM_SIZ_4b:
+                v = x & 1 ? row[x >> 1] & 0xF : row[x >> 1] >> 4;
+                Hal_PaletteColour( out, palette, v, ia );
+                break;
+            case G_IM_FMT_CI << 4 | G_IM_SIZ_8b:
+                Hal_PaletteColour( out, palette, row[x], ia );
+                break;
+            case G_IM_FMT_I << 4 | G_IM_SIZ_4b:
+                v = x & 1 ? row[x >> 1] & 0xF : row[x >> 1] >> 4;
+                out[0] = out[1] = out[2] = out[3] = v << 4 | v;
+                break;
+            case G_IM_FMT_I << 4 | G_IM_SIZ_8b:
+                out[0] = out[1] = out[2] = out[3] = row[x];
+                break;
+            case G_IM_FMT_RGBA << 4 | G_IM_SIZ_16b:
+                /* 16-bit texels are in host order: the converters swapped them at load */
+                Hal_Rgba5551( out, ( (const u16 *)row )[x] );
+                break;
+            case G_IM_FMT_IA << 4 | G_IM_SIZ_16b:
+                Hal_Ia16( out, ( (const u16 *)row )[x] );
+                break;
+            default:
+                Hal_Skip( G_SETTILE, "with a texture format not implemented" );
+                return NULL;
+            }
+        }
+    }
+    tex = malloc( sizeof( *tex ) );
+    tex->src = load->src;
+    tex->palette = palette;
+    tex->key = key;
+    tex->width = width;
+    tex->height = height;
+    tex->stride = stride;
+    tex->hash = hash;
+    tex->lastUsed = hal_tasks;
+    tex->texture = R_CreateTexture( width, height, hal_texels );
+    tex->next = hal_textures[bucket];
+    hal_textures[bucket] = tex;
+    *outWidth = width;
+    *outHeight = height;
+    return tex->texture;
+}
+
+/* drops the textures no task used for a while */
+static void Hal_EvictTextures( void ) {
+    s32 i;
+
+    for ( i = 0; i < HAL_TEX_BUCKETS; i++ ) {
+        halTexture_t **p = &hal_textures[i];
+
+        while ( *p != NULL ) {
+            halTexture_t *tex = *p;
+
+            if ( hal_tasks - tex->lastUsed > HAL_TEX_KEEP ) {
+                *p = tex->next;
+                R_DeleteTexture( tex->texture );
+                free( tex );
+            } else {
+                p = &tex->next;
+            }
+        }
+    }
+}
+
+/* ===== Render state ===== */
+
+static void Hal_Colour( float *out, const u8 *c ) {
+    s32 i;
+
+    for ( i = 0; i < 4; i++ ) {
+        out[i] = c[i] / 255.0f;
+    }
+}
+
+/* the combiner's inputs, by slot, as gbi.h's G_CCMUX_ and G_ACMUX_ number them */
+static u8 Hal_ColorA( u32 v ) {
+    return v <= G_CCMUX_ENVIRONMENT ? v : v == G_CCMUX_1 ? R_CC_ONE : v == G_CCMUX_NOISE ? R_CC_NOISE : R_CC_ZERO;
+}
+
+static u8 Hal_ColorB( u32 v ) {
+    return v <= G_CCMUX_ENVIRONMENT ? v : R_CC_ZERO;
+}
+
+static u8 Hal_ColorC( u32 v ) {
+    static const u8 inputs[16] = {
+        R_CC_COMBINED, R_CC_TEXEL0, R_CC_TEXEL1, R_CC_PRIM, R_CC_SHADE, R_CC_ENV, R_CC_ZERO,
+        R_CC_COMBINED_ALPHA, R_CC_TEXEL0_ALPHA, R_CC_TEXEL1_ALPHA, R_CC_PRIM_ALPHA, R_CC_SHADE_ALPHA,
+        R_CC_ENV_ALPHA, R_CC_ZERO, R_CC_PRIM_LOD_FRAC, R_CC_K5,
+    };
+    return v < 16 ? inputs[v] : R_CC_ZERO;
+}
+
+static u8 Hal_ColorD( u32 v ) {
+    return v <= G_CCMUX_ENVIRONMENT ? v : v == 6 ? R_CC_ONE : R_CC_ZERO;
+}
+
+static u8 Hal_AlphaABD( u32 v ) {
+    return v <= G_ACMUX_ENVIRONMENT ? v : v == G_ACMUX_1 ? R_CC_ONE : R_CC_ZERO;
+}
+
+static u8 Hal_AlphaC( u32 v ) {
+    return v == G_ACMUX_LOD_FRACTION ? R_CC_ZERO : v <= G_ACMUX_ENVIRONMENT ? v
+         : v == G_ACMUX_PRIM_LOD_FRAC ? R_CC_PRIM_LOD_FRAC : R_CC_ZERO;
+}
+
+static u32 Hal_CycleType( void ) {
+    return hal_gs.modeH & ( 3 << G_MDSFT_CYCLETYPE );
+}
+
+/* the render state for a rectangle (texture tile t, or -1) or a triangle */
+static void Hal_BuildState( rState_t *s ) {
+    u32 w0 = hal_gs.combine0, w1 = hal_gs.combine1;
+    u32 cycle = Hal_CycleType();
+    u32 blender, p, a, m, b;
+
+    __builtin_memset( s, 0, sizeof( *s ) );
+    s->mode = cycle == G_CYC_COPY ? R_MODE_COPY : cycle == G_CYC_FILL ? R_MODE_FILL : R_MODE_COMBINE;
+    s->cycles = cycle == G_CYC_2CYCLE ? 2 : 1;
+    s->color[0][0] = Hal_ColorA( w0 >> 20 & 0xF );
+    s->color[0][1] = Hal_ColorB( w1 >> 28 & 0xF );
+    s->color[0][2] = Hal_ColorC( w0 >> 15 & 0x1F );
+    s->color[0][3] = Hal_ColorD( w1 >> 15 & 7 );
+    s->alpha[0][0] = Hal_AlphaABD( w0 >> 12 & 7 );
+    s->alpha[0][1] = Hal_AlphaABD( w1 >> 12 & 7 );
+    s->alpha[0][2] = Hal_AlphaC( w0 >> 9 & 7 );
+    s->alpha[0][3] = Hal_AlphaABD( w1 >> 9 & 7 );
+    s->color[1][0] = Hal_ColorA( w0 >> 5 & 0xF );
+    s->color[1][1] = Hal_ColorB( w1 >> 24 & 0xF );
+    s->color[1][2] = Hal_ColorC( w0 & 0x1F );
+    s->color[1][3] = Hal_ColorD( w1 >> 6 & 7 );
+    s->alpha[1][0] = Hal_AlphaABD( w1 >> 21 & 7 );
+    s->alpha[1][1] = Hal_AlphaABD( w1 >> 3 & 7 );
+    s->alpha[1][2] = Hal_AlphaC( w1 >> 18 & 7 );
+    s->alpha[1][3] = Hal_AlphaABD( w1 & 7 );
+    Hal_Colour( s->prim, hal_gs.prim );
+    Hal_Colour( s->env, hal_gs.env );
+    {
+        u8 fill[4];
+
+        Hal_Rgba5551( fill, hal_gs.fill >> 16 );
+        fill[3] = 0xFF;
+        Hal_Colour( s->fill, fill );
+    }
+    s->primLodFrac = hal_gs.primLodFrac / 255.0f;
+
+    /* the blender: the second cycle's mux in two-cycle mode, else the first's; it blends with memory only with
+       FORCE_BL, as pixel * alpha + memory * (1 - alpha) */
+    blender = hal_gs.modeL;
+    if ( s->cycles == 2 ) {
+        p = blender >> 28 & 3, a = blender >> 24 & 3, m = blender >> 20 & 3, b = blender >> 16 & 3;
+    } else {
+        p = blender >> 30 & 3, a = blender >> 26 & 3, m = blender >> 22 & 3, b = blender >> 18 & 3;
+    }
+    s->blend = R_BLEND_NONE;
+    if ( s->mode == R_MODE_COMBINE && ( blender & FORCE_BL ) && p == G_BL_CLR_IN && a == G_BL_A_IN &&
+         m == G_BL_CLR_MEM && b == G_BL_1MA ) {
+        s->blend = R_BLEND_ALPHA;
+    }
+
+    /* the alpha compare: copy mode drops texels whose alpha is 0; the other modes drop alpha below the blend
+       colour's */
+    s->alphaRef = -1.0f;
+    if ( ( hal_gs.modeL & 3 ) == G_AC_THRESHOLD ) {
+        s->alphaRef = s->mode == R_MODE_COPY ? 0.5f : hal_gs.blend[3] / 255.0f;
+    }
+    if ( s->mode == R_MODE_FILL ) {
+        s->alphaRef = -1.0f;
+    }
+
+    s->scissor[0] = hal_gs.scissor[0] >> 2;
+    s->scissor[1] = hal_gs.scissor[1] >> 2;
+    s->scissor[2] = ( hal_gs.scissor[2] + 3 ) >> 2;
+    s->scissor[3] = ( hal_gs.scissor[3] + 3 ) >> 2;
+    if ( s->scissor[2] > R_SCREEN_WIDTH ) {
+        s->scissor[2] = R_SCREEN_WIDTH;
+    }
+    if ( s->scissor[3] > R_SCREEN_HEIGHT ) {
+        s->scissor[3] = R_SCREEN_HEIGHT;
+    }
+}
+
+static rWrap_t Hal_Wrap( u8 cm ) {
+    return cm & G_TX_CLAMP ? R_WRAP_CLAMP : cm & G_TX_MIRROR ? R_WRAP_MIRROR : R_WRAP_REPEAT;
+}
+
+/* ===== Rectangles ===== */
+
+static void Hal_Vertex( rVertex_t *v, float x, float y, float u, float t ) {
+    v->pos[0] = x / ( R_SCREEN_WIDTH / 2 ) - 1.0f;
+    v->pos[1] = 1.0f - y / ( R_SCREEN_HEIGHT / 2 );
+    v->pos[2] = 0.0f;
+    v->pos[3] = 1.0f;
+    v->uv[0] = u;
+    v->uv[1] = t;
+    v->shade[0] = v->shade[1] = v->shade[2] = v->shade[3] = 0.0f;
+}
+
+/* a screen-space quad from (x0, y0) to (x1, y1), its texture coordinates from (u0, v0) to (u1, v1) */
+static void Hal_Quad( const rState_t *s, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
+                      float v1 ) {
+    rVertex_t q[6];
+
+    Hal_Vertex( &q[0], x0, y0, u0, v0 );
+    Hal_Vertex( &q[1], x1, y0, u1, v0 );
+    Hal_Vertex( &q[2], x0, y1, u0, v1 );
+    q[3] = q[1];
+    Hal_Vertex( &q[4], x1, y1, u1, v1 );
+    q[5] = q[2];
+    R_DrawTriangles( s, q, 6 );
+}
+
+/* G_FILLRECT: in fill and copy modes the lower-right corner is inclusive */
+static void Hal_FillRect( u32 w0, u32 w1 ) {
+    float x0 = ( w1 >> 12 & 0xFFF ) / 4.0f, y0 = ( w1 & 0xFFF ) / 4.0f;
+    float x1 = ( w0 >> 12 & 0xFFF ) / 4.0f, y1 = ( w0 & 0xFFF ) / 4.0f;
+    u32 cycle = Hal_CycleType();
+    rState_t s;
+
+    if ( hal_gs.colorImage == hal_gs.depthImage || hal_gs.colorImage == scene_depthBuffer ) {
+        /* the depth buffer's clear */
+        R_ClearDepth();
+        return;
+    }
+    if ( cycle == G_CYC_FILL || cycle == G_CYC_COPY ) {
+        x0 = (s32)x0;
+        y0 = (s32)y0;
+        x1 = (s32)x1 + 1;
+        y1 = (s32)y1 + 1;
+    }
+    Hal_BuildState( &s );
+    Hal_Quad( &s, x0, y0, x1, y1, 0, 0, 0, 0 );
+}
+
+/* G_TEXRECT, with its two RDPHALF commands */
+static void Hal_TexRect( const Gfx *cmd ) {
+    u32 w0 = cmd[0].words.w0, w1 = cmd[0].words.w1;
+    u32 h1 = cmd[1].words.w1, h2 = cmd[2].words.w1;
+    float xh = ( w0 >> 12 & 0xFFF ) / 4.0f, yh = ( w0 & 0xFFF ) / 4.0f;
+    float xl = ( w1 >> 12 & 0xFFF ) / 4.0f, yl = ( w1 & 0xFFF ) / 4.0f;
+    s32 t = w1 >> 24 & 7;
+    float s0 = (s16)( h1 >> 16 ) / 32.0f, t0 = (s16)( h1 & 0xFFFF ) / 32.0f;
+    float dsdx = (s16)( h2 >> 16 ) / 1024.0f, dtdy = (s16)( h2 & 0xFFFF ) / 1024.0f;
+    const halTile_t *tile = &hal_gs.tiles[t];
+    u32 cycle = Hal_CycleType();
+    s32 width, height;
+    rState_t s;
+    float s1, t1, ox, oy;
+
+    if ( hal_gs.colorImage == scene_depthBuffer ) {
+        return;
+    }
+    Hal_BuildState( &s );
+    if ( cycle == G_CYC_COPY ) {
+        /* copy mode moves 4 texels a step: the rectangle's corner is inclusive, and dsdx is 4 per pixel */
+        xl = (s32)xl;
+        yl = (s32)yl;
+        xh = (s32)xh + 1;
+        yh = (s32)yh + 1;
+        dsdx /= 4.0f;
+    } else if ( cycle == G_CYC_FILL ) {
+        xh = (s32)xh + 1;
+        yh = (s32)yh + 1;
+    }
+    if ( s.cycles == 2 ) {
+        s.texture[1] = Hal_GetTexture( ( t + 1 ) & 7, &width, &height );
+    }
+    s.texture[0] = Hal_GetTexture( t, &width, &height );
+    if ( s.texture[0] == NULL ) {
+        return;
+    }
+    if ( s.texture[1] == NULL ) {
+        s.texture[1] = s.texture[0];
+    }
+    s.linear[0] = s.linear[1] = cycle != G_CYC_COPY && ( hal_gs.modeH >> G_MDSFT_TEXTFILT & 3 ) != 0;
+    s.wrapS[0] = s.wrapS[1] = Hal_Wrap( tile->cms );
+    s.wrapT[0] = s.wrapT[1] = Hal_Wrap( tile->cmt );
+    if ( tile->masks != 0 && s.wrapS[0] == R_WRAP_CLAMP && ( 1 << tile->masks ) < width ) {
+        s.wrapS[0] = s.wrapS[1] = R_WRAP_REPEAT;
+    }
+    s1 = s0 + ( xh - xl ) * dsdx;
+    t1 = t0 + ( yh - yl ) * dtdy;
+    ox = ( tile->uls >> 2 );
+    oy = ( tile->ult >> 2 );
+    Hal_Quad( &s, xl, yl, xh, yh, ( s0 - ox ) / width, ( t0 - oy ) / height, ( s1 - ox ) / width,
+              ( t1 - oy ) / height );
+}
+
+/* ===== The display list ===== */
+
+static void Hal_SetOtherMode( u32 *mode, u32 w0, u32 w1 ) {
+    u32 len = ( w0 & 0xFF ) + 1;
+    u32 sft = 32 - ( w0 >> 8 & 0xFF ) - len;
+    u32 mask = ( len >= 32 ? 0xFFFFFFFFu : ( 1u << len ) - 1 ) << sft;
+
+    *mode = ( *mode & ~mask ) | ( (u32)w1 & mask );
+}
+
+static void Hal_SetColour( u8 *c, u32 w1 ) {
+    c[0] = w1 >> 24;
+    c[1] = w1 >> 16;
+    c[2] = w1 >> 8;
+    c[3] = w1;
+}
+
+static void Hal_RunList( const Gfx *dl ) {
+    const Gfx *stack[HAL_DL_DEPTH];
+    s32 depth = 0;
+
+    for ( ;; ) {
+        const Gfx *cmd = dl++;
+        u32 w0 = cmd->words.w0;
+        uintptr_t w1 = cmd->words.w1;
+        u8 op = w0 >> 24;
+
+        if ( hal_dumpFrame == hal_tasks ) {
+            fprintf( stderr, "%*s%02X %08X %016llX\n", depth * 2, "", op, w0, (unsigned long long)w1 );
+        }
+        switch ( op ) {
+        case G_NOOP:
+        case G_SPNOOP:
+        case G_RDPPIPESYNC:
+        case G_RDPLOADSYNC:
+        case G_RDPTILESYNC:
+        case G_RDPFULLSYNC:
+            break;
+        case G_ENDDL:
+            if ( depth == 0 ) {
+                return;
+            }
+            dl = stack[--depth];
+            break;
+        case G_DL:
+            if ( ( w0 >> 16 & 0xFF ) == G_DL_PUSH ) {
+                if ( depth == HAL_DL_DEPTH ) {
+                    fprintf( stderr, "hal_gfx: display lists nested too deep\n" );
+                    abort();
+                }
+                stack[depth++] = dl;
+            }
+            dl = (const Gfx *)w1;
+            break;
+        case G_MOVEWORD:
+            /* gSPSegment( 0, 0 ): addresses are host pointers, segments are not used */
+            if ( ( w0 >> 16 & 0xFF ) == G_MW_SEGMENT && w1 == 0 ) {
+                break;
+            }
+            Hal_Skip( op, "(G_MOVEWORD) not implemented" );
+            break;
+        case G_SETOTHERMODE_H:
+            Hal_SetOtherMode( &hal_gs.modeH, w0, w1 );
+            break;
+        case G_SETOTHERMODE_L:
+            Hal_SetOtherMode( &hal_gs.modeL, w0, w1 );
+            break;
+        case G_RDPSETOTHERMODE:
+            hal_gs.modeH = w0 & 0xFFFFFF;
+            hal_gs.modeL = w1;
+            break;
+        case G_GEOMETRYMODE:
+            hal_gs.geometry = ( hal_gs.geometry & ( w0 & 0xFFFFFF ) ) | (u32)w1;
+            break;
+        case G_SETCOMBINE:
+            hal_gs.combine0 = w0 & 0xFFFFFF;
+            hal_gs.combine1 = w1;
+            break;
+        case G_SETPRIMCOLOR:
+            hal_gs.primLodFrac = w0 & 0xFF;
+            Hal_SetColour( hal_gs.prim, w1 );
+            break;
+        case G_SETENVCOLOR:
+            Hal_SetColour( hal_gs.env, w1 );
+            break;
+        case G_SETBLENDCOLOR:
+            Hal_SetColour( hal_gs.blend, w1 );
+            break;
+        case G_SETFOGCOLOR:
+            Hal_SetColour( hal_gs.fog, w1 );
+            break;
+        case G_SETFILLCOLOR:
+            hal_gs.fill = w1;
+            break;
+        case G_SETSCISSOR:
+            hal_gs.scissor[0] = w0 >> 12 & 0xFFF;
+            hal_gs.scissor[1] = w0 & 0xFFF;
+            hal_gs.scissor[2] = w1 >> 12 & 0xFFF;
+            hal_gs.scissor[3] = w1 & 0xFFF;
+            break;
+        case G_SETCIMG:
+            hal_gs.colorImage = (const void *)w1;
+            if ( hal_gs.colorImage != scene_depthBuffer ) {
+                R_SetTarget( hal_gs.colorImage );
+            }
+            break;
+        case G_SETZIMG:
+            hal_gs.depthImage = (const void *)w1;
+            break;
+        case G_SETTIMG:
+            hal_gs.timg.src = (const u8 *)w1;
+            hal_gs.timg.fmt = w0 >> 21 & 7;
+            hal_gs.timg.siz = w0 >> 19 & 3;
+            hal_gs.timg.width = ( w0 & 0xFFF ) + 1;
+            break;
+        case G_SETTILE: {
+            halTile_t *tile = &hal_gs.tiles[w1 >> 24 & 7];
+
+            tile->fmt = w0 >> 21 & 7;
+            tile->siz = w0 >> 19 & 3;
+            tile->line = w0 >> 9 & 0x1FF;
+            tile->tmem = w0 & 0x1FF;
+            tile->palette = w1 >> 20 & 0xF;
+            tile->cmt = w1 >> 18 & 3;
+            tile->maskt = w1 >> 14 & 0xF;
+            tile->cms = w1 >> 8 & 3;
+            tile->masks = w1 >> 4 & 0xF;
+            break;
+        }
+        case G_SETTILESIZE: {
+            halTile_t *tile = &hal_gs.tiles[w1 >> 24 & 7];
+
+            tile->uls = w0 >> 12 & 0xFFF;
+            tile->ult = w0 & 0xFFF;
+            tile->lrs = w1 >> 12 & 0xFFF;
+            tile->lrt = w1 & 0xFFF;
+            break;
+        }
+        case G_LOADBLOCK: {
+            const halTile_t *tile = &hal_gs.tiles[w1 >> 24 & 7];
+            u32 uls = w0 >> 12 & 0xFFF;
+
+            Hal_AddLoad( hal_gs.timg.src + ( uls << hal_gs.timg.siz >> 1 ), 0, tile->tmem, 0 );
+            break;
+        }
+        case G_LOADTILE: {
+            const halTile_t *tile = &hal_gs.tiles[w1 >> 24 & 7];
+            u32 uls = ( w0 >> 12 & 0xFFF ) >> 2, ult = ( w0 & 0xFFF ) >> 2;
+            u32 stride = ( hal_gs.timg.width << hal_gs.timg.siz ) >> 1;
+
+            Hal_AddLoad( hal_gs.timg.src + ult * stride + ( uls << hal_gs.timg.siz >> 1 ), stride, tile->tmem, 0 );
+            break;
+        }
+        case G_LOADTLUT: {
+            const halTile_t *tile = &hal_gs.tiles[w1 >> 24 & 7];
+
+            Hal_AddLoad( hal_gs.timg.src, 0, tile->tmem, ( w1 >> 14 & 0x3FF ) + 1 );
+            break;
+        }
+        case G_FILLRECT:
+            Hal_FillRect( w0, w1 );
+            break;
+        case G_TEXRECT:
+            Hal_TexRect( cmd );
+            dl += 2;
+            break;
+        case G_RDPHALF_1:
+            hal_gs.rdpHalf1 = w1;
+            break;
+        default:
+            Hal_Skip( op, "not implemented" );
+            break;
+        }
+    }
+}
+
+/* ===== The task ===== */
+
+static s64 Hal_GfxNow( void ) {
+    struct timespec ts;
+
+    clock_gettime( CLOCK_MONOTONIC, &ts );
+    return (s64)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+}
+
+static void Hal_Capture( u32 frame ) {
+    s32 i;
+
+    for ( i = 0; i < hal_numShots; i++ ) {
+        if ( hal_shotFrames[i] == frame ) {
+            uint8_t *rgba;
+            int w, h;
+            char path[1024];
+
+            if ( !R_ReadTarget( hal_gs.colorImage, &rgba, &w, &h ) ) {
+                return;
+            }
+            snprintf( path, sizeof( path ), "%s/frame%05u.png", hal_shotDir, frame );
+            if ( Hal_WritePng( path, rgba, w, h ) ) {
+                fprintf( stderr, "hal_gfx: frame %u written to %s\n", frame, path );
+            } else {
+                fprintf( stderr, "hal_gfx: cannot write %s\n", path );
+            }
+            free( rgba );
+            return;
+        }
+    }
+}
+
+void hal_gfx_init( void ) {
+    const char *scale = getenv( "SB64_SCALE" );
+    const char *shots = getenv( "SB64_SHOT" );
+    const char *vsync = getenv( "SB64_VSYNC" );
+    s32 hidden = getenv( "SB64_HIDDEN" ) != NULL;
+    s32 fast = getenv( "SB64_FAST" ) != NULL;
+    s32 n = scale != NULL ? (s32)strtol( scale, NULL, 10 ) : 2;
+
+    if ( n < 1 || n > 8 ) {
+        n = 2;
+    }
+    R_Init( n, hidden, vsync != NULL ? (s32)strtol( vsync, NULL, 10 ) : !fast && !hidden );
+    if ( getenv( "SB64_GFXDUMP" ) != NULL ) {
+        hal_dumpFrame = (u32)strtoul( getenv( "SB64_GFXDUMP" ), NULL, 10 );
+    }
+    hal_shotDir = getenv( "SB64_SHOT_DIR" ) != NULL ? getenv( "SB64_SHOT_DIR" ) : ".";
+    if ( shots != NULL ) {
+        const char *p = shots;
+
+        while ( *p != '\0' ) {
+            char *end;
+            unsigned long frame = strtoul( p, &end, 10 );
+
+            if ( end == p ) {
+                break;
+            }
+            hal_shotFrames = realloc( hal_shotFrames, ( hal_numShots + 1 ) * sizeof( u32 ) );
+            hal_shotFrames[hal_numShots++] = frame;
+            p = *end == ',' ? end + 1 : end;
+        }
+    }
+    hal_startNs = Hal_GfxNow();
+}
+
+/* draws a graphics task's display list (the task completes at the next retrace, hal_os.c) */
+void hal_gfx_run( OSTask *task ) {
+    hal_tasks++;
+    Hal_RunList( (const Gfx *)task->t.data_ptr );
+    Hal_Capture( hal_tasks );
+    if ( hal_tasks % 64 == 0 ) {
+        Hal_EvictTextures();
+    }
+}
+
+/* the VI shows framebuffer fb from this retrace on */
+void hal_gfx_present( void *fb ) {
+    if ( fb != NULL ) {
+        R_Present( fb );
+        hal_presents++;
+        if ( hal_presents % 300 == 0 ) {
+            hal_log( "hal_gfx: %u frames shown, %.2f a second\n", hal_presents,
+                     hal_presents / ( ( Hal_GfxNow() - hal_startNs ) / 1e9 ) );
+        }
+    }
+}
+
+/* polls the window; FALSE once it was closed */
+s32 hal_gfx_poll( void ) {
+    return R_PollEvents();
+}
+
+void hal_gfx_shutdown( void ) {
+    double seconds = ( Hal_GfxNow() - hal_startNs ) / 1e9;
+    s32 i;
+
+    fprintf( stderr, "hal_gfx: %u tasks drawn, %u frames shown in %.1f s (%.2f a second)\n", hal_tasks,
+             hal_presents, seconds, hal_presents / seconds );
+    for ( i = 0; i < 256; i++ ) {
+        if ( hal_skipped[i] != 0 ) {
+            fprintf( stderr, "hal_gfx: command 0x%02X skipped %u times\n", i, hal_skipped[i] );
+        }
+    }
+    R_Shutdown();
+}
