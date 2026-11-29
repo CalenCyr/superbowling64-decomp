@@ -2,8 +2,8 @@
 
 This is a design for building Super Bowling 64 as a native program for Windows, Linux and macOS from the
 reconstructed source in `src/`. It describes how the game touches the N64's hardware and SDK today, and how a
-port should replace each of those interfaces with native APIs at the source level. Stage 1 is implemented in `port/` (see the staged plan);
-the matching build is not affected by it.
+port should replace each of those interfaces with native APIs at the source level. Stages 1 and 2 are implemented in
+`port/` (see the staged plan); the matching build is not affected by them.
 
 Two kinds of statement appear below:
 
@@ -186,8 +186,9 @@ does today.
 port reads the extracted tree (`assets_ext/`, `manifest.json`) from `tools/assets.py`, so that edited assets load
 without a repacked ROM. Two sources change role:
 
-- The overlay files and `KNSTATICSYS` are no longer read: the overlays are linked code, and `KNSTATICSYS` (8 small
-  display lists and a viewport) becomes a C data unit built with `gsSP*`/`gsDP*` initialisers.
+- The overlay files are no longer read: the overlays are linked code. `KNSTATICSYS` (a viewport and two display
+  lists) is still read from the ROM and converted at load into native objects (`Port_ConvertStaticFile`); a C data
+  unit of `gsSP*`/`gsDP*` initialisers would put the file's content in the repository, which the ground rules forbid.
 - The development host link (`src/4890.c`, PI registers at `0x11000000`, `__osEPiRaw*`) becomes file access in a
   `host/` directory, behind `cache_hostMode`, or is left out.
 
@@ -205,8 +206,8 @@ This is the largest piece of work, and the reason for a 64-bit design.
   palettes, sequence word tables, ADPCM books. Streams that are read byte by byte (sequence byte code, LZSS, CI4/CI8
   pixels) stay as they are.
 - **`Gfx` on 64-bit:** the port's `Gfx` is `{ u32 w0; uintptr_t w1; }`, so that addresses fit. `Obj_ConvertModel`
-  can no longer convert 8-byte model commands in place, so its port version writes into a separately allocated
-  list. That is a measured, single-function change.
+  can no longer convert 8-byte model commands in place, so the mesh converter writes the list into the mesh's
+  block instead (`Hal_ConvertModelCmds`, the same four commands); the game's function is compiled but not called.
 - **The 32 pointer-to-integer casts** become `uintptr_t` (or go away once the converters produce pointers).
 - **Alternative, for an early bring-up only:** a 32-bit build (`-m32` on Linux, Win32 on Windows) avoids the
   pointer-width work and allows the in-place relocation. macOS has no 32-bit target, so this cannot be the end
@@ -345,12 +346,32 @@ leave the matching build's bytes unchanged (`make gate`).
    `NO_INCLUDE_ASM`, the address macros of `native.h`), `port/data/` (the globals the matching build still defines
    in assembly) and `port/hal/` (`hal_os.c` threads and events, `hal_rom.c` the ROM, PI DMA and the BW64FAT and
    IDX conversions, `hal_ovl.c` the overlays, `hal_mem.c` the fixed RAM, `hal_stubs.c` the rest). The game's own
-   hooks are the `TARGET_NATIVE` blocks in `include/boot.h` and `src/1060.c`. Not yet in the port: the sound
-   driver (`Sound_Init` is skipped: the wave banks and the SE table need their converters), and every file
-   conversion of stage 2 (the opening stops at the title's first image, whose header is big-endian).
-2. **ROM and data.** `hal_rom` with the SHA-1 check, then the disk-to-runtime converters for `IDX     SYS`, images
-   and the `FILE_TYPE1`-`FILE_TYPE3` files. Exit criterion: every str member that the opening and game select
-   request loads and converts.
+   hooks are the `TARGET_NATIVE` blocks in `include/boot.h` and `src/1060.c`.
+2. **ROM and data.** Every file the game loads is converted once, at its load point, into native byte order and
+   host pointers; the game code past those points reads the runtime types unchanged. Exit criterion: the opening,
+   the title's demo games and game select load and convert their files, and the sound driver runs, under ASan and
+   UBSan without faults.
+
+   The disk layouts are declared in `port/include/port/disk.h` (`*_disk_t`, fixed-width fields with the file's
+   offsets, and the `Disk_Be32`/`Disk_Swap16` readers); only the converters read them. A runtime type wider than
+   its disk layout (8-byte pointers) is built in a new block: its header, then the file's disk bytes, which its
+   pointers address. The converters and their hooks:
+
+   | data | converter | hook |
+   |---|---|---|
+   | images (CI4, CI8; RGBA16 lane textures): header words and palette or texels | `hal_files.c` `Hal_ConvertImage`, in place | `Cache_GetFile( id, FILE_RAW )`: every raw cache load of the game is an image; each is checked by header and size |
+   | models, meshes (`Vtx`, model commands to a `Gfx` list), materials (palettes, RGBA16 texels) | `Hal_ConvertModel`, `Hal_ConvertMesh`, `Hal_ConvertMaterial` | `Cache_GetFile( id, FILE_TYPE1 )` (`Port_ConvertFile` replaces the `FILE_RELOC` switch) |
+   | animations (masks, floats), camera paths (floats, light, background image) | `Hal_ConvertAnim`, `Hal_ConvertCameraPath` | `FILE_TYPE2`, `FILE_TYPE3` |
+   | floor grids | `Port_ConvertFloorGrid` | after `Str_ReadFile` in `Game_Thread` and `GA_Init` |
+   | `KNSTATICSYS` | `hal_mem.c` `Port_ConvertStaticFile` | after main's `FAT_ReadFile` |
+   | wave banks (`BGMPTR`, `SEPTR`: wave tables, loops, ADPCM books), the `BFX` SE table | `hal_sound.c` `Port_LoadWaveBank`, `Port_LoadSeTable` | `Sound_Init`; `Snd_RelocateWaveBank` and `Snd_LoadSeTable` skip their offset arithmetic and keep the tunings and the ROM base |
+   | BGM sequences (track tables, drum maps, programs) | `Port_ConvertSequence`, in the sequence's buffer | after `Str_ReadFile` in `Sound_PlayBgm`; the sequence comes out relocated |
+
+   `sound_heap` is twice the retail size in the port (`SOUND_HEAP_SIZE`), and `sound_seTable` holds as many entries
+   as the retail object. ultralib's `sinf.c` and `cosf.c` are compiled from generated copies whose double constants
+   follow the host's byte order, and libkmc's `sqrt` orders its double's words by it. For testing until stage 4,
+   `SB64_PRESS="start@700,a@1000"` holds the named buttons of controller 1 for 6 retraces from the given retraces
+   (`a b z l r start up down left right cu cd cl cr`).
 3. **First frame (the milestone).** `hal_gfx` with path A for the subset that the opening's logo and title
    screens use: 2D rectangles, CI4/CI8 images, fill and copy modes, the `KNSTATICSYS` lists. Exit criterion: the
    logos and the title screen draw correctly in a window at 30 frames a second. Then extend to the 3D path
