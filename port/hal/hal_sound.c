@@ -227,7 +227,7 @@ void Port_ConvertSequence( u8 *buffer, u32 size, u32 capacity ) {
     }
     data = buffer + headSize + tablesSize;
     __builtin_memmove( data, copy, size );
-    offs = malloc( ( 4 + 3 * numTracks ) * sizeof( u32 ) );
+    offs = malloc( ( 5 + 3 * numTracks ) * sizeof( u32 ) );
     offTables[0] = Disk_Be32( &disk->offTrackCmds );
     offTables[1] = Disk_Be32( &disk->offTrackVolStreams );
     offTables[2] = Disk_Be32( &disk->offTrackBendStreams );
@@ -236,6 +236,7 @@ void Port_ConvertSequence( u8 *buffer, u32 size, u32 capacity ) {
     offPrograms = Disk_Be32( &disk->offPrograms );
     offMasterCmds = Disk_Be32( &disk->offMasterCmds );
     offs[numOffs++] = offEnvelopes;
+    offs[numOffs++] = offDrumMaps;
     offs[numOffs++] = offPrograms;
     offs[numOffs++] = offMasterCmds;
     hdr->unk_00 = (s32)Disk_Be32( &disk->unk_00 );

@@ -302,6 +302,10 @@ static halEvent_t hal_events[OS_NUM_EVENTS];
 static halEvent_t hal_viEvent;
 static u32 hal_viRetraceCount = 1;
 static u32 hal_retraces;
+u32 hal_retrace_count( void ) {
+    return hal_retraces;
+}
+
 static u32 hal_pendingEvents;               /* bit per OS_EVENT_*: raised, delivered by the scheduler loop */
 static void *hal_viCurrentFb;
 static void *hal_viNextFb;

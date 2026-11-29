@@ -56,8 +56,11 @@ static inline void Disk_Swap16( void *p, u32 count ) {
 /* ===== File cache (unit BEF0) ===== */
 
 /* An image file (fileImage_t, sprite.h). The palette is RGBA5551 words; the pixels are bytes. */
+#define IMAGE_DISK_RGBA16   2       /* fileImage_disk_t.type: no palette, width * height RGBA5551 words: the
+                                       textures gacode puts in materials' texels (unkImage_t, GA_LoadLanePalettes) */
+
 typedef struct {
-    /* 0x00 */ u32 type;            /* IMAGE_CI4 or IMAGE_CI8 */
+    /* 0x00 */ u32 type;            /* IMAGE_CI4, IMAGE_CI8 or IMAGE_DISK_RGBA16 */
     /* 0x04 */ u32 width;
     /* 0x08 */ u32 height;
     /* 0x0C */ u32 unk_0C;          /* 0 in every image */

@@ -13,7 +13,7 @@
 /* ===== State ===== */
 
 static s32 save_promptFrame;        /* frame of the zoom, or of a PROMPT_TIMED prompt */
-static s32 save_contMsg;            /* message to and from the controller thread */
+static contMsg_t save_contMsg;        /* message to and from the controller thread */
 
 /* ===== Data ===== */
 

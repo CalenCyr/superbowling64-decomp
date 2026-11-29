@@ -10,9 +10,10 @@ cache_files, so Cache_Release frees both at once.
 
 Which loads are images: every Cache_GetFile( id, FILE_RAW ) of the game loads an image file (Draw_Image,
 Draw_ImageCopyPalette, Draw_ImageScaled, 7250's 0xB33, 12260, 13490, C650's puffs, 3D50's glyph sheet 0x9CE,
-gscode's 0x960, gacode's animation, flicker and lane images); the other raw files (floor grids, BGM sequences)
-are read with Str_ReadFile, not through the cache. So the load site identifies an image, and the converter
-checks the header and size of each one (Hal_ConvertImage aborts on a file that is not an image).
+gscode's 0x960, gacode's animation, flicker and lane images, which are RGBA16 textures that gacode points
+materials' texels at); the other raw files (floor grids, BGM sequences) are read with Str_ReadFile, not through
+the cache. So the load site identifies an image, and the converter checks the header and size of each one
+(Hal_ConvertImage aborts on a file that is not an image).
 */
 
 #include <stdio.h>
@@ -86,8 +87,11 @@ static void Hal_ConvertImage( s16 index, void *data, u32 size ) {
     } else if ( type == IMAGE_CI8 ) {
         colours = 256;
         pixels = width * height;
+    } else if ( type == IMAGE_DISK_RGBA16 ) {
+        colours = width * height;           /* the texels are words, swapped as a palette is */
+        pixels = 0;
     } else {
-        Hal_Fail( index, "not a CI4 or CI8 image", type );
+        Hal_Fail( index, "not an image", type );
     }
     if ( width == 0 || width >= 1024 || height == 0 || height >= 1024 || Disk_Be32( &disk->unk_0C ) != 0 ) {
         Hal_Fail( index, "image header out of range", width << 16 | height );
@@ -98,7 +102,8 @@ static void Hal_ConvertImage( s16 index, void *data, u32 size ) {
     image->height = height;
     image->unk_0C = 0;
     Disk_Swap16( image->data, colours );
-    hal_log( "hal_files: file 0x%X: image %s %ux%u\n", index, type == IMAGE_CI4 ? "CI4" : "CI8", width, height );
+    hal_log( "hal_files: file 0x%X: image %s %ux%u\n", index,
+             type == IMAGE_CI4 ? "CI4" : type == IMAGE_CI8 ? "CI8" : "RGBA16", width, height );
 }
 
 /* ===== FILE_TYPE1: models, meshes and materials ===== */

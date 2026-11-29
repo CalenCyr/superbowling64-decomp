@@ -9,6 +9,13 @@ Included by prelude.h (so every game unit sees it) and by the HAL's own files.
 
 #include "libultra.h"
 
+/* ===== Game types that hold an OSMesg ===== */
+
+/* input.h's contMsg_t: a request code that the reply OSMesg (a pointer here) is received over; Cont_Thread reads
+   the code as an s32 at its address, the low word on a little-endian host */
+typedef intptr_t contMsg_t;
+_Static_assert( __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "contMsg_t's code is its low word" );
+
 /* ===== hal_mem.c: host allocations in place of the N64's fixed RAM ===== */
 
 /* The RAM above the link on the N64, HEAP_START to RAM_END: the heap, then the three framebuffers. The port keeps
@@ -68,6 +75,7 @@ void ( *Port_LoadOverlay( s32 scene ) )( void );
 void hal_os_run( void );                    /* runs the threads that main started, for ever */
 void hal_rom_init( const char *path );      /* maps the ROM, verifying its SHA-1; exits on failure */
 const u8 *hal_rom_data( u32 offset, u32 size );  /* bounds-checked view of the ROM image; NULL if outside */
+u32 hal_retrace_count( void );             /* retraces so far */
 void hal_log( const char *fmt, ... );       /* stderr, when SB64_TRACE is set */
 extern s32 hal_trace;
 

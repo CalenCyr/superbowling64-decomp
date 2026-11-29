@@ -68,7 +68,7 @@ static u8 op_pakState = 0;                                 /* state of the scree
 The unit's uninitialised state. File-scope statics: the assembler allocates them in .bss in definition order
 with their own alignment, which the retail layout shows.
 */
-static s32 op_pakMsg;                   /* OP_PakScreen's message to and from the controller thread */
+static contMsg_t op_pakMsg;            /* OP_PakScreen's message to and from the controller thread */
 static u16 op_numNotes;                 /* notes listed */
 static u16 op_firstNote;                /* first note shown */
 static u16 op_noteIndex[PAK_MAX_NOTES]; /* per note listed: its index on the pak */

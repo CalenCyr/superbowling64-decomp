@@ -56,6 +56,12 @@ typedef enum {
     CONT_REQ_FILE_STATE         /* the state of note cont_noteIndex: cont_noteState */
 } contRequest_t;
 
+/* A request's code, sent by its address; the reply message (an OSMesg) is then received over it. Both are a word
+   on the N64; the native port defines it pointer-sized (port/include/port/port.h). */
+#ifndef TARGET_NATIVE
+typedef s32 contMsg_t;
+#endif
+
 extern OSMesgQueue cont_requestQueue;
 extern OSMesgQueue cont_replyQueue;
 extern s32 cont_result;             /* result of the last request */
