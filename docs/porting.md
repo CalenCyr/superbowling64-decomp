@@ -2,7 +2,7 @@
 
 This is a design for building Super Bowling 64 as a native program for Windows, Linux and macOS from the
 reconstructed source in `src/`. It describes how the game touches the N64's hardware and SDK today, and how a
-port should replace each of those interfaces with native APIs at the source level. Stages 1 to 3 are implemented in
+port should replace each of those interfaces with native APIs at the source level. Stages 1 to 4 are implemented in
 `port/` (see the staged plan); the matching build is not affected by them.
 
 Two kinds of statement appear below:
@@ -272,11 +272,12 @@ host device instead of the AI. Sample DMA from `bgmwbk`/`sewbk` reads the mapped
 
 ### Input and rumble
 
-**Recommended:** `hal_input` fills the game's `OSContPad` (buttons, `stick_x`, `stick_y`) for the two ports that
-the game reads (`NUM_PLAYERS`) from SDL gamepads or the keyboard. It maps N64 buttons to configurable bindings and
-scales the stick to the N64's range of about ±80, since `Cont_ReadPads` applies its own dead zone. `osContInit` and
-the query calls report the connected pads. The Rumble Pak (`osMotorInit`, start and stop) maps to SDL rumble; the
-pulse pattern that `cont_rumble` produces is kept as it is.
+**Recommended** (implemented in stage 4): `hal_input` fills the game's `OSContPad` (buttons, `stick_x`, `stick_y`)
+for the ports the game reads (`NUM_PLAYERS`, two) from SDL gamepads or the keyboard, and reports a port without
+a device as empty. It maps N64 buttons to configurable bindings and scales the stick to the N64's range of about ±80, since
+`Cont_ReadPads` applies its own dead zone. `osContInit` and the query calls report the connected pads. The Rumble
+Pak (`osMotorInit`, start and stop) maps to SDL rumble; the pulse pattern that `cont_rumble` produces is kept as
+it is. No PIF or SI protocol is modelled: the calls fill the game-facing structures directly.
 
 ### Saves
 
@@ -375,9 +376,8 @@ leave the matching build's bytes unchanged (`make gate`).
 
    `sound_heap` is twice the retail size in the port (`SOUND_HEAP_SIZE`), and `sound_seTable` holds as many entries
    as the retail object. ultralib's `sinf.c` and `cosf.c` are compiled from generated copies whose double constants
-   follow the host's byte order, and libkmc's `sqrt` orders its double's words by it. For testing until stage 4,
-   `SB64_PRESS="start@700,a@1000"` holds the named buttons of controller 1 for 6 retraces from the given retraces
-   (`a b z l r start up down left right cu cd cl cr`).
+   follow the host's byte order, and libkmc's `sqrt` orders its double's words by it. For testing, `SB64_PRESS`
+   scripts controller input (stage 4).
 3. **First frame (the milestone).** `hal_gfx` with path A for the subset that the opening's logo and title
    screens use: 2D rectangles, CI4/CI8 images, fill and copy modes, the `KNSTATICSYS` lists. Exit criterion: the
    logos and the title screen draw correctly in a window at 30 frames a second. Then extend to the 3D path
@@ -431,6 +431,91 @@ leave the matching build's bytes unchanged (`make gate`).
    first logo is task 60, the second 240 and the title 390 (`SB64_SHOT=60,240,390`). LeakSanitizer is told to skip
    the few allocations the system's SDL3 keeps past `SDL_Quit`.
 4. **Input.** `hal_input` and rumble. Exit criterion: a full game can be played from game select to results.
+
+   Implemented in `port/hal/`: `hal_input.c` is the libultra side (`osContInit`, the query and read calls,
+   `osMotorInit` and `__osMotorAccess`, which `osMotorStart`/`osMotorStop` expand to, and the `SB64_PRESS` script);
+   `in_sdl.c` implements the device interface `port/include/port/inputdev.h` on SDL3 (the window's event pump,
+   the keyboard, gamepads through the `SDL_Gamepad` API, rumble). The design:
+
+   - **Ports.** The keyboard plays on port 1 (`keyboard_port`). Each gamepad takes the lowest port without a
+     gamepad when it is plugged in (those plugged in at start first, in SDL's order) and frees it when it is
+     unplugged; a keyboard and a gamepad on one port are merged. A port with a device (or a scripted entry) is a
+     standard controller; the others report `CONT_NO_RESPONSE_ERROR`. The game reads ports 1 and 2
+     (`NUM_PLAYERS`); `osContInit` sets its controller mask at boot, and game select's player setup queries the
+     status again (`cont_pollStatus`, `Cont_FindStandard`), so a gamepad plugged in later joins there.
+   - **Reads.** `osContStartReadData` samples every port and completes at once with the SI event;
+     `osContGetReadData` hands that sample to `Cont_Thread`. The gamepad stick (left by default) is scaled to
+     ±80 (`stick_range`) after an optional dead zone (`deadzone`, 0 by default, since `Cont_ReadPads` applies
+     the game's own of 6); the keyboard's stick keys give ±80, or ±40 with the half-tilt key.
+   - **Rumble.** A port whose gamepad can rumble has a Rumble Pak: `osMotorInit` succeeds, the query status shows
+     `CONT_CARD_ON` (so game select's prompt finds a pak plugged in later), and each motor start or stop is an SDL
+     rumble at `rumble_strength` (both motors) or off. The pulses are the game's own (`Cont_Thread`). Each start
+     is bounded to 1 s should the game stop calling. `rumble = 0` hides every Rumble Pak.
+   - **Controller Pak:** none, on any port (stage 6).
+
+   **Controls** (defaults; the config file below changes them):
+
+   | N64 | keyboard (port 1) | gamepad (SDL positional names) |
+   |---|---|---|
+   | stick | arrow keys (Left Shift: half tilt) | left stick |
+   | A | X | south (Xbox A, PlayStation cross) |
+   | B | C | west (Xbox X, PlayStation square) |
+   | Z | Z | left trigger |
+   | L | Q | left shoulder |
+   | R | E | right shoulder, right trigger |
+   | Start | Return | start |
+   | D-pad | W A S D | D-pad |
+   | C-buttons | I J K L (up, left, down, right) | right stick; also east = C-down, north = C-left |
+
+   In the game: Start leaves the title; A confirms and B goes back in the menus; in a throw, the stick moves the
+   aim and then the stance, A confirms each, A at the swing releases the ball.
+
+   **Config file.** `SB64_INPUT=path`, or else `input.cfg` in SDL's preference directory for the app `sb64`
+   (Linux: `~/.local/share/sb64/input.cfg`; Windows: `%APPDATA%\sb64\input.cfg`; macOS:
+   `~/Library/Application Support/sb64/input.cfg`). It is the user's file and is not in the repository; without
+   it the defaults apply. One `name = value` per line, `#` starts a comment; a binding line replaces that input's
+   defaults with its comma-separated list (at most 4; `none` unbinds):
+
+   ```
+   keyboard.a = Space, X          # SDL key names: Return, Left Shift, Keypad 8, F1, ...
+   keyboard.stick_half = Right Shift
+   gamepad.a = south              # south east west north start back guide leftshoulder rightshoulder
+   gamepad.cu = -righty, north    #   leftstick rightstick dpup dpdown dpleft dpright misc1;
+   gamepad.z = lefttrigger        #   axes as +/-leftx, lefty, rightx, righty; lefttrigger, righttrigger
+   gamepad.stick = left           # or right
+   keyboard_port = 1              # 1-4; 0: no keyboard
+   deadzone = 0                   # percent of each gamepad stick axis
+   stick_range = 80               # a full deflection
+   rumble = 1
+   rumble_strength = 100          # percent
+   ```
+
+   The N64 inputs are `a b z l r start up down left right cu cd cl cr` (`up` to `right` are the D-pad), and for the
+   keyboard also `stick_up stick_down stick_left stick_right stick_half`. Unknown names are reported on stderr and
+   skipped.
+
+   **Scripted input** (`SB64_PRESS`, for automated runs): entries `[P:]NAME[VALUE]@[+]START[+FRAMES]`, separated by
+   commas or white space, or `SB64_PRESS=@file` with one or more per line and `#` comments. `START` is a retrace
+   (with `+`, retraces after the previous entry's start); an entry lasts `FRAMES` retraces (default 6). `NAME`:
+
+   | entry | effect |
+   |---|---|
+   | `a`, `2:start`, `cu`, ... | holds that button of port P (default 1), merged into the game's pad directly |
+   | `x-80`, `y+40` | sets that stick axis of port P |
+   | `key.X`, `key.Left_Shift` | an SDL key-down event at the start and a key-up at the end, through the window's event queue (SDL scancode names, `_` for a space), so they drive the keyboard bindings like real keys |
+   | `vpad.attach`, `vpad.detach` | plugs or unplugs a virtual SDL gamepad (it takes a port as a real one would, and can rumble) |
+   | `vpad.south`, `vpad.leftx-32768`, `vpad.lefttrigger+32767` | holds a button or axis of the virtual gamepad |
+
+   A port named by a direct entry counts as connected. With `SB64_TRACE`, every change of a port's pad is logged
+   (`hal_input: port 1 at retrace 1000: buttons 0x8000 stick 0,0`), as are gamepads plugged in or out and the
+   virtual gamepad's rumble. A hidden window (`SB64_HIDDEN`) takes gamepad input in the background.
+
+   Example, a whole one-player game (Player's Choice, Open, Single) driven by keyboard events, in a hidden window:
+   `SB64_HIDDEN=1 SB64_FAST=1 SB64_PRESS=@play.txt`, where `play.txt` holds `key.Return@800`, then `key.X` at
+   1000, 1200, 1420, 1900, 2100, 2500, 2700, 2900, 3100, 3300 and 3500 (title, menus, player entry, save slot,
+   character, lane, Rumble Pak prompt), then `key.X@T+3` every 10 retraces from 3800 (a tap reaches each
+   throw's swing early in its window, which knocks pins down). Game select's menu is task 700, the results
+   (`rscode`) start at retrace 18370 (task 9185); `SB64_SHOT=700,6200,9400` captures the three.
 5. **Audio.** `hal_audio_run` executing the command list, with the AI calls on an SDL audio stream. Exit
    criterion: BGM and effects play at the correct pitch, and the queue stays steady when the window's refresh rate changes.
 6. **Saves.** Controller Pak requests over a file. Exit criterion: settings and records survive a restart, and a
