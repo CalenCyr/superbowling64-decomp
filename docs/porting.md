@@ -326,6 +326,10 @@ leave the matching build's bytes unchanged (`make gate`).
   assembly and the game's needs, like n_audio; ultralib's audio sources are not compiled or used as a model.
 - **clang for the sanitizer build.** The Debug build (ASan, UBSan) is documented with clang; gcc builds Release.
 - **Retrace pacing until the renderer exists.** A graphics task completes at the next 60 Hz retrace.
+- **UBSan's function-type check is off** (`-fno-sanitize=function`): the object classes call handlers through
+  `void (*)( void * )`, as the original does; the source is not retyped.
+- **The Controller Pak prompt's overrun gets its own storage.** Under `TARGET_NATIVE` the four `save_choice*` arrays
+  have a third entry (`SAVE_CHOICE_SLOTS`), so the original's write past them (R36) can't reach host memory.
 
 ## Staged plan (recommended)
 
