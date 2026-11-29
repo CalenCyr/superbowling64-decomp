@@ -414,6 +414,9 @@ void Game_Thread( void *arg ) {
     osViSetSpecialFeatures( OS_VI_GAMMA_OFF | OS_VI_DITHER_FILTER_ON );
     Cont_ReadPads();
     i = Str_ReadFile( 0xB5C, (u8 *)&game_floorGrids[0] );
+#ifdef TARGET_NATIVE
+    Port_ConvertFloorGrid( &game_floorGrids[0], i );
+#endif
     memcpy( &game_floorGrids[1], &game_floorGrids[0], i );
 
     for ( ;; ) {

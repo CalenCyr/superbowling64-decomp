@@ -78,6 +78,10 @@ void *Cache_GetFile( s16 index, s16 type ) {
         return cache_files[index].data;
     }
     Cache_LoadFile( index );
+#ifdef TARGET_NATIVE
+    /* the disk layout to the runtime types, with native byte order and host pointers (port/hal/hal_files.c) */
+    Port_ConvertFile( index, type );
+#else
     switch ( type ) {
     case FILE_TYPE1:
         file1 = cache_files[index].data;
@@ -115,6 +119,7 @@ void *Cache_GetFile( s16 index, s16 type ) {
         file3->unk_50 = FILE_RELOC( file3, file3->unk_50 );
         break;
     }
+#endif
     return cache_files[index].data;
 }
 

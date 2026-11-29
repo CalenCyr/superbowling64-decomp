@@ -58,7 +58,11 @@ void GA_Init( void ) {
     ga_parFrame = 0;
     ga_pauseCursor = 0;
     ga_state = GA_PauseMenu;
+#ifndef TARGET_NATIVE
     Str_ReadFile( ga_stage->floorGridFile, (u8 *)&game_floorGrids[0] );
+#else
+    Port_ConvertFloorGrid( &game_floorGrids[0], Str_ReadFile( ga_stage->floorGridFile, (u8 *)&game_floorGrids[0] ) );
+#endif
     params = ga_stage->scene;
     for ( i = 0; i < game_numPlayers; i++, params++ ) {
         character = game_players[i] & 0xF;

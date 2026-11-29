@@ -29,6 +29,16 @@ void Port_LoadFatTable( void );
 /* the "IDX     SYS" file: its big-endian words to host order, in place */
 void Port_ConvertIdx( u32 *words, s32 size );
 
+/* ===== hal_files.c: the str files, converted once at load (port/include/port/disk.h) ===== */
+
+/* Cache_GetFile's load of file index (just read by Cache_LoadFile) as type: FILE_RAW is an image, FILE_TYPE1 a
+   model with its meshes and materials, FILE_TYPE2 an animation, FILE_TYPE3 a camera path. A file with pointers
+   moves to a block that holds its runtime header, then the disk bytes it points into. */
+void Port_ConvertFile( s16 index, s16 type );
+
+/* a floor grid (floorGrid_t, all 16-bit) of size bytes, just read by Str_ReadFile, to host order in place */
+void Port_ConvertFloorGrid( void *grid, u32 size );
+
 /* ===== hal_ovl.c: the overlays, linked in ===== */
 
 /* restores the .data of scene's overlay and clears its .bss, as loading its file does on the N64; returns its

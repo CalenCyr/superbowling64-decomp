@@ -6,8 +6,13 @@
 typedef union {
     double d;
     struct {
+#if defined( TARGET_NATIVE ) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+        u32 lo;     /* the native port on a little-endian host: the low word comes first */
+        u32 hi;
+#else
         u32 hi;
         u32 lo;
+#endif
     } w;
 } DoubleBits;
 
