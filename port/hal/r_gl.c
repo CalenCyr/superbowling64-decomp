@@ -4,8 +4,10 @@ r_gl.c -- the renderer interface (port/include/port/renderer.h) on OpenGL 3.3 co
 One window with a 3.3 core context. Each game framebuffer is a framebuffer object at the internal resolution
 (320x240 times the scale, or the window's largest 4:3 rectangle, resized with the window), with a colour texture
 and a depth renderbuffer, or with multisampled colour and depth renderbuffers that are resolved into the texture
-before the target is shown or read; R_Present scales the one the VI shows into the window, keeping its 4:3 shape,
-with black bars around it. At a resolution that is no whole multiple of 320x240, screen rectangles have their
+before the target is shown or read; R_Present scales the one the VI shows into the window, keeping its shape, with
+black bars around it. A wide screen (rConfig_t.aspect) widens each target by a margin of whole target pixels on each
+side of its 4:3 area, at the same scale: the vertex shader scales clip-space x by the 4:3 area's share of the
+target's width (uXScale, 1 at 4:3), and scissors are offset by the left margin. At a resolution that is no whole multiple of 320x240, screen rectangles have their
 corners rounded to whole pixels (uSnap), so that abutting rectangles meet without a seam and a pixel at a
 rectangle's edge never samples outside its texels. One shader program draws everything: its fragment stage evaluates the colour combiner's
 (A - B) * C + D for one or two cycles from uniform input selectors, or passes texel 0 (copy mode) or the fill colour
@@ -121,12 +123,15 @@ static const char *r_vertexShader =
     "out vec4 vShade;\n"
     "noperspective out float vFog;\n"
     "uniform vec2 uSnap;\n"
+    "uniform float uXScale;\n"
     "void main() {\n"
-    "    gl_Position = aPos;\n"
+    /* the 320x240 area's clip space to the target's, which a wide screen's margins widen */
+    "    vec4 pos = vec4( aPos.x * uXScale, aPos.yzw );\n"
+    "    gl_Position = pos;\n"
     /* a rectangle's corner to the nearest pixel corner of the target (uSnap: its size; 0: as it is) */
     "    if ( uSnap.x > 0.0 ) {\n"
-    "        vec2 p = floor( ( aPos.xy / aPos.w * 0.5 + 0.5 ) * uSnap + 0.5 );\n"
-    "        gl_Position.xy = ( p / uSnap * 2.0 - 1.0 ) * aPos.w;\n"
+    "        vec2 p = floor( ( pos.xy / pos.w * 0.5 + 0.5 ) * uSnap + 0.5 );\n"
+    "        gl_Position.xy = ( p / uSnap * 2.0 - 1.0 ) * pos.w;\n"
     "    }\n"
     "    vUv = aUv;\n"
     "    vShade = aShade;\n"
@@ -258,8 +263,11 @@ typedef struct {
 static SDL_Window *r_window;
 static SDL_GLContext r_context;
 static int r_scale;                      /* the configured scale; 0: the window's size */
+static float r_aspect;                  /* the screen's width / height; 0: the window's */
 static int r_width, r_height;           /* the targets' size */
-static int r_snap;                      /* the size is no whole multiple of 320x240: rectangles snap */
+static int r_w43;                       /* the width of their 4:3 area */
+static int r_margin;                    /* the pixels left and right of it (a wide screen; 0 at 4:3) */
+static int r_snap;                      /* the 4:3 area is no whole multiple of 320x240: rectangles snap */
 static int r_samples;                   /* multisampling (0: none) */
 static GLuint r_program, r_vao, r_vbo, r_white;
 static rTexture_t *r_whiteTexture;        /* bound where a draw has no texture */
@@ -269,7 +277,7 @@ static rTarget_t *r_current;
 
 static struct {
     GLint mode, cycles, color0, color1, alpha0, alpha1, prim, env, fill, primLodFrac, k5, alphaRef, tex0, tex1;
-    GLint fog, fogColor, fogShade, linear0, linear1, snap;
+    GLint fog, fogColor, fogShade, linear0, linear1, snap, xScale;
 } r_uniforms;
 
 static void R_Fatal( const char *what, const char *detail ) {
@@ -330,6 +338,7 @@ static void R_InitProgram( void ) {
     U( linear0, "uLinear0" );
     U( linear1, "uLinear1" );
     U( snap, "uSnap" );
+    U( xScale, "uXScale" );
 #undef U
     glUniform1i( r_uniforms.tex0, 0 );
     glUniform1i( r_uniforms.tex1, 1 );
@@ -346,22 +355,61 @@ static void R_InitProgram( void ) {
     glVertexAttribPointer( 2, 4, GL_FLOAT, GL_FALSE, sizeof( rVertex_t ), (void *)offsetof( rVertex_t, shade ) );
 }
 
-/* the largest 4:3 rectangle in a window of ww by wh pixels */
-static void R_Fit( int ww, int wh, int *w, int *h ) {
-    if ( ww * R_SCREEN_HEIGHT > wh * R_SCREEN_WIDTH ) {
+/* the largest rectangle of tw by th's shape in a window of ww by wh pixels */
+static void R_Fit( int ww, int wh, int tw, int th, int *w, int *h ) {
+    if ( (long long)ww * th > (long long)wh * tw ) {
         *h = wh;
-        *w = wh * R_SCREEN_WIDTH / R_SCREEN_HEIGHT;
+        *w = (int)( (long long)wh * tw / th );
     } else {
         *w = ww;
-        *h = ww * R_SCREEN_HEIGHT / R_SCREEN_WIDTH;
+        *h = (int)( (long long)ww * th / tw );
     }
 }
 
-static void R_SetSize( int w, int h ) {
-    r_width = w > 0 ? w : 1;
+/* whether aspect (0: the window's, of ww by wh pixels) is wider than 4:3, and how much */
+static float R_Aspect( int ww, int wh ) {
+    float aspect = r_aspect > 0.0f ? r_aspect : wh > 0 ? (float)ww / wh : 0.0f;
+
+    return aspect > (float)R_SCREEN_WIDTH / R_SCREEN_HEIGHT + 0.001f ? aspect : 0.0f;
+}
+
+/* the targets' 4:3 area (*w43 by *h) and side margins for a window of ww by wh pixels: 320x240 times the scale,
+   or the window's largest 4:3 rectangle; a wide screen adds margins of whole pixels at the same scale (in the
+   window's case, so that the whole is the window's largest rectangle of that shape) */
+static void R_TargetSize( int ww, int wh, int *w43, int *h, int *margin ) {
+    float aspect = R_Aspect( ww, wh );
+
+    *margin = 0;
+    if ( r_scale != 0 ) {
+        *w43 = R_SCREEN_WIDTH * r_scale;
+        *h = R_SCREEN_HEIGHT * r_scale;
+        if ( aspect > 0.0f ) {
+            *margin = (int)floorf( ( *h * aspect - *w43 ) / 2.0f + 0.5f );
+        }
+    } else if ( aspect == 0.0f ) {
+        R_Fit( ww, wh, R_SCREEN_WIDTH, R_SCREEN_HEIGHT, w43, h );
+    } else {
+        int w;
+
+        if ( ww > wh * aspect ) {
+            *h = wh;
+            w = (int)( wh * aspect + 0.5f );
+        } else {
+            w = ww;
+            *h = (int)( ww / aspect + 0.5f );
+        }
+        *w43 = *h * R_SCREEN_WIDTH / R_SCREEN_HEIGHT;
+        *margin = w > *w43 ? ( w - *w43 ) / 2 : 0;
+    }
+}
+
+static void R_SetSize( int w43, int h, int margin ) {
+    r_w43 = w43 > 0 ? w43 : 1;
     r_height = h > 0 ? h : 1;
-    r_snap = r_width % R_SCREEN_WIDTH != 0 || r_height % R_SCREEN_HEIGHT != 0 ||
-             r_width / R_SCREEN_WIDTH != r_height / R_SCREEN_HEIGHT;
+    r_margin = margin > 0 ? margin : 0;
+    r_width = r_w43 + 2 * r_margin;
+    r_snap = r_w43 % R_SCREEN_WIDTH != 0 || r_height % R_SCREEN_HEIGHT != 0 ||
+             r_w43 / R_SCREEN_WIDTH != r_height / R_SCREEN_HEIGHT;
 }
 
 int R_Init( const rConfig_t *config ) {
@@ -370,7 +418,7 @@ int R_Init( const rConfig_t *config ) {
                             ( config->scale == 0 ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0 ) |
                             ( config->hidden ? SDL_WINDOW_HIDDEN : 0 );
     static const uint8_t white[4] = { 255, 255, 255, 255 };
-    int ww = config->windowWidth, wh = config->windowHeight;
+    int ww = config->windowWidth, wh = config->windowHeight, w43, h, margin;
 
     if ( !SDL_Init( SDL_INIT_VIDEO ) ) {
         R_Fatal( "SDL_Init", SDL_GetError() );
@@ -380,6 +428,7 @@ int R_Init( const rConfig_t *config ) {
     SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE );
     SDL_GL_SetAttribute( SDL_GL_DOUBLEBUFFER, 1 );
     r_scale = config->scale;
+    r_aspect = config->aspect;
     if ( ww <= 0 || wh <= 0 ) {
         ww = R_SCREEN_WIDTH * ( r_scale ? r_scale : 2 );
         wh = R_SCREEN_HEIGHT * ( r_scale ? r_scale : 2 );
@@ -411,13 +460,9 @@ int R_Init( const rConfig_t *config ) {
     if ( config->fullscreen ) {
         R_ToggleFullscreen();
     }
-    if ( r_scale != 0 ) {
-        R_SetSize( R_SCREEN_WIDTH * r_scale, R_SCREEN_HEIGHT * r_scale );
-    } else {
-        SDL_GetWindowSizeInPixels( r_window, &ww, &wh );
-        R_Fit( ww, wh, &ww, &wh );
-        R_SetSize( ww, wh );
-    }
+    SDL_GetWindowSizeInPixels( r_window, &ww, &wh );
+    R_TargetSize( ww, wh, &w43, &h, &margin );
+    R_SetSize( w43, h, margin );
     fprintf( stderr, "r_gl: %s, targets %dx%d%s, %d samples\n", (const char *)glGetString( GL_RENDERER ), r_width,
              r_height, r_scale ? "" : " (the window's)", r_samples );
     R_InitProgram();
@@ -541,11 +586,11 @@ static void R_Resolve( rTarget_t *t ) {
     t->dirty = 0;
 }
 
-/* every target to a new size (the window's, resolution = window), keeping its picture scaled */
-static void R_ResizeTargets( int w, int h ) {
+/* every target to a new size (the window's, resolution = window or aspect = window), keeping its picture scaled */
+static void R_ResizeTargets( int w43, int h, int margin ) {
     int oldW = r_width, oldH = r_height, i;
 
-    R_SetSize( w, h );
+    R_SetSize( w43, h, margin );
     for ( i = 0; i < r_numTargets; i++ ) {
         rTarget_t old = r_targets[i];
         rTarget_t *t = &r_targets[i];
@@ -588,6 +633,23 @@ void R_SetTarget( const void *id ) {
     glViewport( 0, 0, r_width, r_height );
 }
 
+float R_ScreenMargin( void ) {
+    return r_margin == 0 ? 0.0f : r_margin * (float)R_SCREEN_WIDTH / r_w43;
+}
+
+void R_ClearMargins( void ) {
+    if ( r_current == NULL || r_margin == 0 ) {
+        return;
+    }
+    glEnable( GL_SCISSOR_TEST );
+    glClearColor( 0, 0, 0, 1 );
+    glScissor( 0, 0, r_margin, r_height );
+    glClear( GL_COLOR_BUFFER_BIT );
+    glScissor( r_margin + r_w43, 0, r_width - r_margin - r_w43, r_height );
+    glClear( GL_COLOR_BUFFER_BIT );
+    r_current->dirty = 1;
+}
+
 void R_ClearDepth( void ) {
     if ( r_current == NULL ) {
         return;
@@ -615,7 +677,7 @@ static void R_BindTexture( int unit, rTexture_t *texture, int linear, rWrap_t s,
 
 void R_DrawTriangles( const rState_t *state, const rVertex_t *verts, int count ) {
     GLint sel[4];
-    int i, w, h;
+    int i, w, h, x0, y0, x1, y1;
 
     if ( r_current == NULL || count <= 0 ) {
         return;
@@ -625,21 +687,34 @@ void R_DrawTriangles( const rState_t *state, const rVertex_t *verts, int count )
     if ( w <= 0 || h <= 0 ) {
         return;
     }
-    glEnable( GL_SCISSOR_TEST );
     if ( !r_snap ) {
-        int k = r_width / R_SCREEN_WIDTH;
+        int k = r_w43 / R_SCREEN_WIDTH;
 
-        glScissor( state->scissor[0] * k, ( R_SCREEN_HEIGHT - state->scissor[3] ) * k, w * k, h * k );
+        x0 = state->scissor[0] * k + r_margin;
+        x1 = state->scissor[2] * k + r_margin;
+        y0 = ( R_SCREEN_HEIGHT - state->scissor[3] ) * k;
+        y1 = ( R_SCREEN_HEIGHT - state->scissor[1] ) * k;
     } else {
         /* rounded as the rectangles' corners are */
-        float kx = (float)r_width / R_SCREEN_WIDTH, ky = (float)r_height / R_SCREEN_HEIGHT;
-        int x0 = (int)floorf( state->scissor[0] * kx + 0.5f ), x1 = (int)floorf( state->scissor[2] * kx + 0.5f );
-        int y0 = (int)floorf( ( R_SCREEN_HEIGHT - state->scissor[3] ) * ky + 0.5f );
-        int y1 = (int)floorf( ( R_SCREEN_HEIGHT - state->scissor[1] ) * ky + 0.5f );
+        float kx = (float)r_w43 / R_SCREEN_WIDTH, ky = (float)r_height / R_SCREEN_HEIGHT;
 
-        glScissor( x0, y0, x1 - x0, y1 - y0 );
+        x0 = (int)floorf( state->scissor[0] * kx + 0.5f ) + r_margin;
+        x1 = (int)floorf( state->scissor[2] * kx + 0.5f ) + r_margin;
+        y0 = (int)floorf( ( R_SCREEN_HEIGHT - state->scissor[3] ) * ky + 0.5f );
+        y1 = (int)floorf( ( R_SCREEN_HEIGHT - state->scissor[1] ) * ky + 0.5f );
     }
+    /* a wide screen's edges, as the HAL extends them, to the target's */
+    x0 = x0 < 0 ? 0 : x0;
+    x1 = x1 > r_width ? r_width : x1;
+    y0 = y0 < 0 ? 0 : y0;
+    y1 = y1 > r_height ? r_height : y1;
+    if ( x1 <= x0 || y1 <= y0 ) {
+        return;
+    }
+    glEnable( GL_SCISSOR_TEST );
+    glScissor( x0, y0, x1 - x0, y1 - y0 );
     r_current->dirty = 1;
+    glUniform1f( r_uniforms.xScale, (float)r_w43 / r_width );
     if ( r_snap && state->rect ) {
         glUniform2f( r_uniforms.snap, (float)r_width, (float)r_height );
     } else {
@@ -726,16 +801,18 @@ void R_DeleteTexture( rTexture_t *texture ) {
 
 /* ===== The window ===== */
 
-/* t in the window's back buffer: its largest 4:3 rectangle, centred, black around it; the window's size into
-*ww, *wh */
+/* t in the window's back buffer: its largest rectangle of the targets' shape, centred, black around it; the
+window's size into *ww, *wh. The targets first follow the window's size (resolution = window) or shape
+(aspect = window) */
 static void R_DrawWindow( rTarget_t *t, int *ww, int *wh ) {
-    int w, h, x, y;
+    int w, h, x, y, w43, margin;
 
     SDL_GetWindowSizeInPixels( r_window, ww, wh );
-    R_Fit( *ww, *wh, &w, &h );
-    if ( r_scale == 0 && w > 0 && h > 0 && ( w != r_width || h != r_height ) ) {
-        R_ResizeTargets( w, h );
+    R_TargetSize( *ww, *wh, &w43, &h, &margin );
+    if ( w43 > 0 && h > 0 && ( w43 != r_w43 || h != r_height || margin != r_margin ) ) {
+        R_ResizeTargets( w43, h, margin );
     }
+    R_Fit( *ww, *wh, r_width, r_height, &w, &h );
     x = ( *ww - w ) / 2;
     y = ( *wh - h ) / 2;
     R_Resolve( t );

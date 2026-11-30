@@ -9,9 +9,15 @@ rCombinerInput_t, positions in clip space).
 Targets: the game draws into framebuffers it names by address (its colour image). The backend keeps one target of
 the logical size (320x240, rendered at the configured internal resolution: 320x240 times a scale, or the window's
 largest 4:3 rectangle, which follows the window's size) for each such address, and shows one in the window when
-the VI swaps to it, in the window's largest 4:3 rectangle with bars around it. Everything the HAL hands over is in
-the logical size's coordinates (clip space, scissor in 320x240 pixels), so the resolution is the backend's alone;
-a different logical size (a wider screen) would be the one more parameter of the targets and the present.
+the VI swaps to it, in the window's largest rectangle of the target's shape with bars around it. Everything the HAL
+hands over is in the logical size's coordinates (clip space, scissor in 320x240 pixels), so the resolution is the
+backend's alone.
+
+A wider screen (rConfig_t.aspect) adds a margin to each side of the 320x240 area, R_ScreenMargin() logical pixels
+wide (0 at 4:3): the target is the 4:3 area at the same scale with whole target pixels added left and right. The
+HAL's coordinates stay those of the 320x240 area, which sits centred: clip-space x of -1..1 still spans its 320
+pixels (the backend scales x by the 4:3 area's share of the target), so a vertex with |x| > w lands in a margin,
+and scissor x runs from -R_ScreenMargin() to 320 + R_ScreenMargin() (clamped to the target).
 */
 
 #ifndef PORT_RENDERER_H
@@ -96,7 +102,8 @@ typedef struct {
     rCull_t cull;
     int fogShade;                   /* the vertices' shade alpha is the fog factor: interpolated linearly on the
                                        screen, without perspective */
-    int scissor[4];                 /* x0, y0, x1, y1 in screen pixels, x1 and y1 exclusive */
+    int scissor[4];                 /* x0, y0, x1, y1 in screen pixels, x1 and y1 exclusive; x may reach into the
+                                       margins of a wide screen, and is clamped to the target */
     int rect;                       /* a screen-space rectangle (fill, texture rectangle, 2D image): at an internal
                                        resolution that is no whole multiple of 320x240 its corners go to whole
                                        pixels of the target, so that rectangles that meet leave no seam and none
@@ -116,6 +123,8 @@ typedef struct {
     int msaa;                       /* samples per pixel of the targets (0: none) */
     int hidden;                     /* no window shown */
     int vsync;
+    float aspect;                   /* the screen's width / height: 4/3 the original's, wider adds side margins;
+                                       0: the window's */
 } rConfig_t;
 
 /* opens the window and the context; 0 on failure */
@@ -126,6 +135,11 @@ void R_Shutdown( void );
 void R_SetTarget( const void *id );
 /* clears the current target's depth */
 void R_ClearDepth( void );
+/* the width of each side margin of a wide screen, in logical pixels (0 at 4:3); it follows the window when the
+   aspect is the window's */
+float R_ScreenMargin( void );
+/* clears the current target's side margins to black */
+void R_ClearMargins( void );
 /* triangles (count vertices, a multiple of 3) in state */
 void R_DrawTriangles( const rState_t *state, const rVertex_t *verts, int count );
 

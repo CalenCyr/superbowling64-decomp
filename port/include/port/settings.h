@@ -13,6 +13,9 @@ backends both read it.
 /* resolution: the internal resolution of the game's render targets */
 #define SET_RES_WINDOW      0           /* the window's own pixels (its largest 4:3 rectangle) */
 
+/* aspect: the shape of the screen; wider than 4:3, the 3D views see more at the sides (docs/porting.md, "Settings") */
+#define SET_ASPECT_WINDOW   0.0f        /* the window's own shape */
+
 typedef struct {
     int resolution;                     /* 1-4: 320x240 times that; SET_RES_WINDOW (default 2, or SB64_SCALE) */
     int windowWidth, windowHeight;      /* the window's first size (default 320x240 times the resolution, or
@@ -22,6 +25,8 @@ typedef struct {
     int skipIntro;                      /* the opening starts at the title, past the two logos (default 0) */
     int pauseOnFocusLoss;               /* game, audio and retrace clock stop while the window has no focus */
     float fastForwardSpeed;             /* retraces a 60th of a second while fast_forward is held (default 3) */
+    float aspect;                       /* the screen's width / height: 4/3 (default, the original's), 16/9, 16/10,
+                                           21/9; SET_ASPECT_WINDOW: the window's */
 } portSettings_t;
 
 extern portSettings_t port_settings;

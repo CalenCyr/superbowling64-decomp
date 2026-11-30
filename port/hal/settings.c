@@ -25,6 +25,7 @@ portSettings_t port_settings = {
     0,                  /* the opening's logos play */
     0,                  /* the game runs on without focus */
     3.0f,               /* fast forward: three times the speed */
+    4.0f / 3.0f,        /* the original's 4:3 screen */
 };
 
 /* ===== The reader ===== */
@@ -154,6 +155,23 @@ static void Settings_Line( const char *name, const char *value, const char *wher
             s->fastForwardSpeed = f;
         } else {
             fprintf( stderr, "sb64: %s: fast_forward_speed: \"%s\" is not 1 to 16\n", where, value );
+        }
+    } else if ( strcmp( name, "aspect" ) == 0 ) {
+        static const struct {
+            const char *name;
+            float aspect;
+        } aspects[] = { { "4:3", 4.0f / 3.0f }, { "16:9", 16.0f / 9.0f }, { "16:10", 16.0f / 10.0f },
+                        { "21:9", 21.0f / 9.0f }, { "window", SET_ASPECT_WINDOW } };
+        size_t i;
+
+        for ( i = 0; i < sizeof( aspects ) / sizeof( aspects[0] ); i++ ) {
+            if ( SDL_strcasecmp( value, aspects[i].name ) == 0 ) {
+                s->aspect = aspects[i].aspect;
+                break;
+            }
+        }
+        if ( i == sizeof( aspects ) / sizeof( aspects[0] ) ) {
+            fprintf( stderr, "sb64: %s: aspect: \"%s\" is not 4:3, 16:9, 16:10, 21:9 or window\n", where, value );
         }
     } else {
         fprintf( stderr, "sb64: %s: unknown setting \"%s\"\n", where, name );

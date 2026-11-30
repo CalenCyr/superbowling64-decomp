@@ -14,6 +14,9 @@ memory itself is not modelled.
 
 Commands outside the implemented set are reported once each (SB64_TRACE) and skipped; their counts are printed at
 exit.
+
+A wide screen (the aspect setting) gives the renderer's targets side margins (R_ScreenMargin); see "Wide screens"
+below for what draws into them.
 */
 
 #include <stdio.h>
@@ -61,6 +64,7 @@ static struct {
     const void *colorImage;         /* the framebuffer drawn into (its base, the render target's id) */
     s32 originX, originY;           /* the colour image's first pixel in it (a camera's view) */
     s32 toDepth;                    /* the colour image is the depth buffer (its clear) */
+    s32 fb;                         /* the framebuffer's index in sched_framebuffers (-1: none) */
     const void *depthImage;
     struct {
         const u8 *src;
@@ -500,6 +504,110 @@ static s32 Hal_ReadsTexel( const rState_t *s, s32 n ) {
     return FALSE;
 }
 
+/* ===== Wide screens ===== */
+
+/*
+With an aspect wider than 4:3 the targets have a margin left and right of the 320x240 screen, hal_margin pixels
+wide (R_ScreenMargin, fetched for each task). The game's coordinates stay the 4:3 screen's, so everything it draws
+lands in the centred 4:3 area as it did; only these draw into the margins:
+
+- 3D views, hor+: a view whose scissor meets an edge of the screen reaches the wide screen's edge on that side, with
+  the projection as it is, so the vertical field of view stays and the horizontal one widens. Its viewport's centre
+  moves by half its growth, so that a view at both edges stays centred and the two views of the split screen
+  (each at one edge) stay split down the middle, each centred in its wider half (Hal_ViewShift).
+- Untextured rectangles across the whole width (the fades and the dimming behind the pop-up messages): they are
+  widened to the edges, so that a fade leaves no bars.
+- A fill-mode rectangle across the whole screen is a clear: it is drawn in the 4:3 area and kept, and its colour
+  fills the margins only once a 3D view draws into them, so that a screen of 2D alone (the menus clear to grey
+  behind their images) shows black bars, and a 3D scene shows its clear colour at the sides.
+
+The margins of each framebuffer are cleared to black when a task first draws into it. Textured 2D (images, text,
+the HUD) stays where the game puts it, in the 4:3 area.
+*/
+
+static float hal_margin;            /* R_ScreenMargin() for this task (0 at 4:3) */
+static u32 hal_marginTask[3];       /* per framebuffer: the task that last cleared its margins */
+static struct {
+    s32 valid;
+    const void *target;
+    rState_t state;
+    float y0, y1;                   /* in the framebuffer's rows */
+} hal_clear;                        /* the clear that has not filled the margins yet */
+
+/* the edge beyond the margins, for a scissor or a rectangle widened to the wide screen's edge */
+static s32 Hal_WideEdge( void ) {
+    return (s32)ceilf( hal_margin ) + 1;
+}
+
+/* whether the span x0..x1 of the colour image's columns covers the screen's 320 */
+static s32 Hal_SpansScreen( float x0, float x1 ) {
+    return x0 + hal_gs.originX <= 0.0f && x1 + hal_gs.originX >= R_SCREEN_WIDTH;
+}
+
+/* s's scissor out to the wide screen's edge where it meets the screen's (left, right: which edges it meets);
+   whether any did */
+static s32 Hal_WidenScissor( rState_t *s ) {
+    s32 left = s->scissor[0] <= 0, right = s->scissor[2] >= R_SCREEN_WIDTH;
+
+    if ( left ) {
+        s->scissor[0] = -Hal_WideEdge();
+    }
+    if ( right ) {
+        s->scissor[2] = R_SCREEN_WIDTH + Hal_WideEdge();
+    }
+    return left || right;
+}
+
+/* the pixels by which the current view's centre moves: half the margin away from an edge of the screen its
+   scissor meets, towards the one it does not (0 for a view across the whole width) */
+static float Hal_ViewShift( void ) {
+    s32 x0 = ( hal_gs.scissor[0] >> 2 ) + hal_gs.originX, x1 = ( ( hal_gs.scissor[2] + 3 ) >> 2 ) + hal_gs.originX;
+
+    return ( ( x1 >= R_SCREEN_WIDTH ) - ( x0 <= 0 ) ) * hal_margin / 2.0f;
+}
+
+static void Hal_QuadFlip( const rState_t *s, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
+                          float v1, s32 flip );
+
+/* the kept clear's colour into the margins of its target (a 3D view is about to draw into them) */
+static void Hal_FlushClear( void ) {
+    float ox = (float)hal_gs.originX, oy = (float)hal_gs.originY;
+    float edge = (float)Hal_WideEdge();
+
+    if ( !hal_clear.valid || hal_clear.target != hal_gs.colorImage ) {
+        return;
+    }
+    hal_clear.valid = FALSE;
+    Hal_QuadFlip( &hal_clear.state, -edge - ox, hal_clear.y0 - oy, -ox, hal_clear.y1 - oy, 0, 0, 0, 0, FALSE );
+    Hal_QuadFlip( &hal_clear.state, R_SCREEN_WIDTH - ox, hal_clear.y0 - oy, R_SCREEN_WIDTH + edge - ox,
+                  hal_clear.y1 - oy, 0, 0, 0, 0, FALSE );
+}
+
+/* an untextured rectangle from x0 to x1 (the colour image's columns) in state s: widened to the wide screen's
+   edges when it spans the screen; a fill across the whole screen is kept as the clear (Hal_FlushClear) instead.
+   Whether it was widened */
+static s32 Hal_WidenRect( rState_t *s, float *x0, float y0, float *x1, float y1 ) {
+    if ( hal_margin == 0.0f || !Hal_SpansScreen( *x0, *x1 ) || s->scissor[0] > 0 ||
+         s->scissor[2] < R_SCREEN_WIDTH ) {
+        return FALSE;
+    }
+    if ( s->mode == R_MODE_FILL ) {
+        if ( y0 + hal_gs.originY <= 0.0f && y1 + hal_gs.originY >= R_SCREEN_HEIGHT ) {
+            hal_clear.valid = TRUE;
+            hal_clear.target = hal_gs.colorImage;
+            hal_clear.state = *s;
+            Hal_WidenScissor( &hal_clear.state );
+            hal_clear.y0 = y0 + hal_gs.originY;
+            hal_clear.y1 = y1 + hal_gs.originY;
+        }
+        return FALSE;
+    }
+    Hal_WidenScissor( s );
+    *x0 = -Hal_WideEdge() - hal_gs.originX;
+    *x1 = R_SCREEN_WIDTH + Hal_WideEdge() - hal_gs.originX;
+    return TRUE;
+}
+
 /* ===== Rectangles ===== */
 
 static void Hal_Vertex( rVertex_t *v, float x, float y, float u, float t ) {
@@ -553,6 +661,7 @@ static void Hal_FillRect( u32 w0, u32 w1 ) {
         y1 = (s32)y1 + 1;
     }
     Hal_BuildState( &s );
+    Hal_WidenRect( &s, &x0, y0, &x1, y1 );
     Hal_Quad( &s, x0, y0, x1, y1, 0, 0, 0, 0 );
 }
 
@@ -589,6 +698,7 @@ static void Hal_TexRect( const Gfx *cmd, s32 flip ) {
     }
     if ( s.mode == R_MODE_COMBINE && !Hal_ReadsTexel( &s, 0 ) && !Hal_ReadsTexel( &s, 1 ) ) {
         /* a rectangle of the combiner's colour (the opening's fades over its logos): no texture read */
+        Hal_WidenRect( &s, &xl, yl, &xh, yh );
         Hal_Quad( &s, xl, yl, xh, yh, 0.0f, 0.0f, 0.0f, 0.0f );
         return;
     }
@@ -916,6 +1026,7 @@ static void Hal_LightDir( float *out, s32 i ) {
 /* G_VTX: n vertices from v into the buffer from v0 */
 static void Hal_Vertices( const Vtx *v, s32 n, s32 v0 ) {
     const float( *mv )[4];
+    float shift = hal_margin != 0.0f ? Hal_ViewShift() : 0.0f;
     s32 i, k;
 
     if ( v0 < 0 || n < 0 || v0 + n > HAL_VERTICES ) {
@@ -939,6 +1050,10 @@ static void Hal_Vertices( const Vtx *v, s32 n, s32 v0 ) {
         /* the viewport, then back to the whole screen's clip space (w kept, for perspective) */
         out->pos[0] = c[0] * hal_geo.vscale[0] / ( R_SCREEN_WIDTH / 2 ) +
                       c[3] * ( ( hal_geo.vtrans[0] + hal_gs.originX ) / ( R_SCREEN_WIDTH / 2 ) - 1.0f );
+        if ( shift != 0.0f ) {
+            /* a wide screen: the view's centre in its widened scissor */
+            out->pos[0] += c[3] * shift / ( R_SCREEN_WIDTH / 2 );
+        }
         out->pos[1] = c[1] * hal_geo.vscale[1] / ( R_SCREEN_HEIGHT / 2 ) +
                       c[3] * ( 1.0f - ( hal_geo.vtrans[1] + hal_gs.originY ) / ( R_SCREEN_HEIGHT / 2 ) );
         out->pos[2] = c[2];
@@ -1060,6 +1175,10 @@ static void Hal_BeginBatch( void ) {
     s->fogShade = ( geometry & G_FOG ) != 0;
     s->cull = ( geometry & G_CULL_BOTH ) == G_CULL_BOTH ? R_CULL_BOTH : geometry & G_CULL_BACK ? R_CULL_BACK
             : geometry & G_CULL_FRONT ? R_CULL_FRONT : R_CULL_NONE;
+    if ( hal_margin != 0.0f && Hal_WidenScissor( s ) ) {
+        /* a 3D view reaches into the margins: the clear's colour first */
+        Hal_FlushClear();
+    }
 }
 
 /* a batch vertex at clip-space pos from vertex v, coloured as flat (smooth shading: v itself) */
@@ -1261,10 +1380,12 @@ static void Hal_SetColorImage( const u16 *image ) {
 
     hal_gs.colorImage = image;
     hal_gs.originX = hal_gs.originY = 0;
+    hal_gs.fb = -1;
     hal_gs.toDepth = image >= scene_depthBuffer && image < scene_depthBuffer + R_SCREEN_WIDTH * R_SCREEN_HEIGHT;
     for ( i = 0; i < 3; i++ ) {
         if ( image >= sched_framebuffers[i] && image < sched_framebuffers[i] + R_SCREEN_WIDTH * R_SCREEN_HEIGHT ) {
             hal_gs.colorImage = sched_framebuffers[i];
+            hal_gs.fb = i;
             hal_gs.originX = ( image - sched_framebuffers[i] ) % R_SCREEN_WIDTH;
             hal_gs.originY = ( image - sched_framebuffers[i] ) / R_SCREEN_WIDTH;
         }
@@ -1425,6 +1546,12 @@ static void Hal_RunList( const Gfx *dl ) {
             Hal_SetColorImage( (const u16 *)w1 );
             if ( !hal_gs.toDepth ) {
                 R_SetTarget( hal_gs.colorImage );
+                if ( hal_margin != 0.0f && hal_gs.fb >= 0 && hal_marginTask[hal_gs.fb] != hal_tasks ) {
+                    /* a wide screen's margins start black in each frame */
+                    hal_marginTask[hal_gs.fb] = hal_tasks;
+                    R_ClearMargins();
+                    hal_clear.valid = FALSE;
+                }
             }
             break;
         case G_SETZIMG:
@@ -1556,6 +1683,7 @@ void hal_gfx_init( void ) {
     config.msaa = port_settings.msaa;
     config.hidden = hidden;
     config.vsync = vsync != NULL ? (s32)strtol( vsync, NULL, 10 ) : !fast && !hidden;
+    config.aspect = port_settings.aspect;
     R_Init( &config );
     if ( getenv( "SB64_GFXDUMP" ) != NULL ) {
         hal_dumpFrame = (u32)strtoul( getenv( "SB64_GFXDUMP" ), NULL, 10 );
@@ -1589,6 +1717,7 @@ void hal_gfx_init( void ) {
 /* draws a graphics task's display list (the task completes at the next retrace, hal_os.c) */
 void hal_gfx_run( OSTask *task ) {
     hal_tasks++;
+    hal_margin = R_ScreenMargin();
     Hal_RunList( (const Gfx *)task->t.data_ptr );
     Hal_Capture( hal_tasks );
     if ( hal_tasks % 64 == 0 ) {
