@@ -744,9 +744,9 @@ leave the matching build's bytes unchanged (`make gate`).
 
 ## Platforms (implemented)
 
-The port builds with clang on Linux (x86_64), Windows (x86_64, mingw-w64) and macOS (arm64; x86_64 builds the same
-way on an Intel Mac). `.github/workflows/build.yml` builds a Release executable on each (jobs `port-linux`,
-`port-windows`, `port-macos`), runs the attract mode headless for 60 seconds of retraces with the baserom, and
+The port builds with clang on Linux (x86_64), Windows (x86_64, mingw-w64) and macOS (arm64 and x86_64).
+`.github/workflows/build.yml` builds a Release executable on each (jobs `port-linux`, `port-windows`, and
+`port-macos` on `macos-15` and `macos-15-intel`), runs the attract mode headless for 60 seconds of retraces with the baserom, and
 uploads the executable (with `SDL3.dll` on Windows) as an artifact; no ROM data is ever uploaded. A Release build
 is `-DCMAKE_BUILD_TYPE=Release`; a Debug build has ASan and UBSan only on Linux (`SB64_SANITIZE`).
 
