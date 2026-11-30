@@ -178,6 +178,12 @@ result.
 // No sibling: GA_PlaceBody has this one caller and no other code walks a lane's spots/bodies with two pointers.
 // The game's own loop style, `for ( i = 0, spot = ..., body = ...; ...; i++, spot++, body++ )`, in every init
 // and increment order: 9-57. -g/-ggdb/-gstabs: the load stays in v0 (and -g adds nops retail lacks).
+// Declarations (trace-scored, the lane load stays local-alloc's v0 in all): GA_PlaceBody s32, static, array
+// parameters (3; undeclared 52); GA_PhysicsStep s32, s8 port, K&R, static, undeclared (3); GA_CpuInput s8/s16
+// (10), u8 (4); K&R turnFunc/inputFunc/cameraFunc, s32 stick parameters, s32 turnFunc (3); game_leaveState s8/s32
+// (4), cont_pressed s16 (17), cont_stick u8 (26), unsized arrays (3); the lane's bodies or spots in a nested
+// struct or union, a struct tag (3); GA_RunPlayer K&R, unprototyped, static (3); an inline GA_Lane( pl )
+// accessor (3), lane access through ga_players[player] (10-107).
 s32 GA_RunPlayer( s32 player ) {
     gaPlayer_t *pl = &ga_players[player];
     s32 port;
