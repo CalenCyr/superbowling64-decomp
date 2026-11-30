@@ -464,6 +464,22 @@ static rWrap_t Hal_TileWrap( u8 cm, u8 mask, s32 span ) {
     return wrap;
 }
 
+/* whether the combiner reads texel n (0 or 1) */
+static s32 Hal_ReadsTexel( const rState_t *s, s32 n ) {
+    u8 texel = n == 0 ? R_CC_TEXEL0 : R_CC_TEXEL1;
+    u8 texelAlpha = n == 0 ? R_CC_TEXEL0_ALPHA : R_CC_TEXEL1_ALPHA;
+    s32 c, i;
+
+    for ( c = 0; c < s->cycles; c++ ) {
+        for ( i = 0; i < 4; i++ ) {
+            if ( s->color[c][i] == texel || s->color[c][i] == texelAlpha || s->alpha[c][i] == texel ) {
+                return TRUE;
+            }
+        }
+    }
+    return FALSE;
+}
+
 /* ===== Rectangles ===== */
 
 static void Hal_Vertex( rVertex_t *v, float x, float y, float u, float t ) {
@@ -541,6 +557,11 @@ static void Hal_TexRect( const Gfx *cmd ) {
     } else if ( cycle == G_CYC_FILL ) {
         xh = (s32)xh + 1;
         yh = (s32)yh + 1;
+    }
+    if ( s.mode == R_MODE_COMBINE && !Hal_ReadsTexel( &s, 0 ) && !Hal_ReadsTexel( &s, 1 ) ) {
+        /* a rectangle of the combiner's colour (the opening's fades over its logos): no texture read */
+        Hal_Quad( &s, xl, yl, xh, yh, 0.0f, 0.0f, 0.0f, 0.0f );
+        return;
     }
     if ( s.cycles == 2 ) {
         s.texture[1] = Hal_GetTexture( ( t + 1 ) & 7, &width, &height );
@@ -801,20 +822,6 @@ static void Hal_FlushTriangles( void ) {
     }
 }
 
-/* whether the combiner reads texel 1 */
-static s32 Hal_UsesTexel1( const rState_t *s ) {
-    s32 c, i;
-
-    for ( c = 0; c < s->cycles; c++ ) {
-        for ( i = 0; i < 4; i++ ) {
-            if ( s->color[c][i] == R_CC_TEXEL1 || s->color[c][i] == R_CC_TEXEL1_ALPHA || s->alpha[c][i] == R_CC_TEXEL1 ) {
-                return TRUE;
-            }
-        }
-    }
-    return FALSE;
-}
-
 /* the state of the triangles that follow */
 static void Hal_BeginBatch( void ) {
     rState_t *s = &hal_batchState;
@@ -823,7 +830,7 @@ static void Hal_BeginBatch( void ) {
     Hal_BuildState( s );
     if ( hal_geo.texOn ) {
         s->texture[0] = Hal_BatchTexture( 0, hal_geo.texTile );
-        if ( s->cycles == 2 && Hal_UsesTexel1( s ) ) {
+        if ( s->cycles == 2 && Hal_ReadsTexel( s, 1 ) ) {
             s->texture[1] = Hal_BatchTexture( 1, ( hal_geo.texTile + 1 ) & 7 );
         }
         if ( s->texture[1] == NULL ) {
