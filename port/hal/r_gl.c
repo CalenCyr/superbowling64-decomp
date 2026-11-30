@@ -426,6 +426,10 @@ int R_Init( const rConfig_t *config ) {
     SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 3 );
     SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 3 );
     SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE );
+#ifdef __APPLE__
+    /* macOS gives a 3.2+ core context only to a forward-compatible request */
+    SDL_GL_SetAttribute( SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG );
+#endif
     SDL_GL_SetAttribute( SDL_GL_DOUBLEBUFFER, 1 );
     r_scale = config->scale;
     r_aspect = config->aspect;

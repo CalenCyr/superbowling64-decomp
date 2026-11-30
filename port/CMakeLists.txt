@@ -200,8 +200,13 @@ endif()
 if(WIN32)
     # a console program, so that the HAL's messages (stderr) reach the terminal; SDL3.dll beside the executable
     target_link_options(sb64 PRIVATE -mconsole)
+endif()
+if(WIN32 AND TARGET SDL3::SDL3-shared)
     add_custom_command(TARGET sb64 POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:sb64> $<TARGET_FILE_DIR:sb64>
         COMMAND_EXPAND_LISTS)
+endif()
+if(APPLE)
+    target_compile_definitions(sb64 PRIVATE GL_SILENCE_DEPRECATION)
 endif()
 target_compile_definitions(sb64 PRIVATE SB64_ROOT="${ROOT}")

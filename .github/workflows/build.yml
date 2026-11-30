@@ -3,7 +3,7 @@ name: Build
 # Push-only: the baserom deploy key must never be exposed to pull-request code.
 on:
   push:
-    branches: [main]
+    branches: [main, port-crossplat]
   workflow_dispatch:
 
 permissions:
@@ -64,3 +64,134 @@ jobs:
         with:
           name: ${{ env.VERSION }}_report
           path: build/${{ env.VERSION }}/report.json
+
+  # ---- native port (docs/porting.md): a Release build per host, uploaded without any ROM data. The smoke test runs
+  # the attract mode headless for 60 s of retraces with the baserom, which is deleted afterwards and never uploaded.
+  port-linux:
+    runs-on: ubuntu-24.04
+    container: fedora:43
+    steps:
+      - name: Install tools
+        run: dnf install -y git clang cmake ninja-build SDL3-devel mesa-libGL-devel mesa-dri-drivers xorg-x11-server-Xvfb xorg-x11-xauth findutils
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build
+        run: |
+          cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-port -j4
+
+      - name: Fetch baserom
+        uses: actions/checkout@v4
+        with:
+          repository: CalenCyr/superbowling64-baserom
+          ssh-key: ${{ secrets.BASEROM_DEPLOY_KEY }}
+          path: baserom
+          persist-credentials: false
+
+      - name: Smoke test
+        run: |
+          mkdir -p smoke && mv baserom/rom.z64 smoke/rom.z64 && rm -rf baserom
+          SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 SB64_SAVES=smoke/saves SB64_FRAMEHASH=smoke/hashes.txt \
+            xvfb-run -a build-port/sb64 smoke/rom.z64
+          echo "frames $(wc -l < smoke/hashes.txt), hashes $(sha1sum < smoke/hashes.txt | cut -c1-12)"
+          rm -rf smoke
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sb64-linux-x86_64
+          path: build-port/sb64
+
+  port-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-lld
+            mingw-w64-ucrt-x86_64-binutils
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-mesa
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build
+        run: |
+          cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-port -j4
+          ls build-port/*.exe build-port/*.dll
+
+      - name: Fetch baserom
+        uses: actions/checkout@v4
+        with:
+          repository: CalenCyr/superbowling64-baserom
+          ssh-key: ${{ secrets.BASEROM_DEPLOY_KEY }}
+          path: baserom
+          persist-credentials: false
+
+      # the runner has no OpenGL 3.3 driver: Mesa's software opengl32.dll from MSYS2, in a copy of the build only
+      - name: Smoke test
+        run: |
+          mkdir -p smoke && mv baserom/rom.z64 smoke/rom.z64 && rm -rf baserom
+          cp build-port/sb64.exe build-port/SDL3.dll smoke/
+          cp /ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll smoke/ 2>/dev/null || cp /ucrt64/bin/opengl32.dll smoke/
+          for d in $(ldd smoke/libgallium_wgl.dll 2>/dev/null | grep -i ucrt64 | awk '{print $3}'); do cp "$d" smoke/; done
+          SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 SB64_SAVES=smoke/saves SB64_FRAMEHASH=smoke/hashes.txt \
+            GALLIUM_DRIVER=llvmpipe smoke/sb64.exe smoke/rom.z64
+          echo "frames $(wc -l < smoke/hashes.txt), hashes $(sha1sum < smoke/hashes.txt | cut -c1-12)"
+          rm -rf smoke
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sb64-windows-x86_64
+          path: |
+            build-port/sb64.exe
+            build-port/SDL3.dll
+
+  port-macos:
+    runs-on: macos-14
+    steps:
+      - name: Install tools
+        run: brew install sdl3 ninja
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build
+        run: |
+          cmake -S port -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-port -j4
+
+      - name: Fetch baserom
+        uses: actions/checkout@v4
+        with:
+          repository: CalenCyr/superbowling64-baserom
+          ssh-key: ${{ secrets.BASEROM_DEPLOY_KEY }}
+          path: baserom
+          persist-credentials: false
+
+      - name: Smoke test
+        run: |
+          mkdir -p smoke && mv baserom/rom.z64 smoke/rom.z64 && rm -rf baserom
+          SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 SB64_SAVES=smoke/saves SB64_FRAMEHASH=smoke/hashes.txt \
+            build-port/sb64 smoke/rom.z64
+          echo "frames $(wc -l < smoke/hashes.txt), hashes $(shasum < smoke/hashes.txt | cut -c1-12)"
+          rm -rf smoke
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sb64-macos-arm64
+          path: build-port/sb64
