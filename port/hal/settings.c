@@ -2,16 +2,22 @@
 settings.c -- the port's options (settings.cfg, port/include/port/settings.h) and the config file reader
 
 The reader is the one input.cfg uses too (in_sdl.c): one name = value a line, # starts a comment, white space
-around names and values is dropped. A setting's environment variable, where it has one, overrides the file (for
+around names and values is dropped. A missing file is written with every option at its default, each with a comment
+listing its values, so the user has one to edit; an existing file is never written. A setting's environment variable, where it has one, overrides the file (for
 testing): SB64_SCALE the resolution.
 */
 
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include <SDL3/SDL.h>
+
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 #include "port/settings.h"
 
@@ -120,8 +126,52 @@ int Cfg_DataDir( const char *sub, char *out, int size ) {
     return 1;
 }
 
+/* makes path holding what write prints, unless a file is there: written whole to a temporary file, then moved into
+   place without replacing one (a hard link on POSIX, whose rename would replace it; rename on Windows, whose CRT
+   refuses an existing name), so neither a half-written file nor a replaced one is ever seen */
+static void Cfg_WriteNew( const char *path, void ( *write )( FILE *f ) ) {
+    char tmp[1100];
+    FILE *f;
+    int ok;
+
+    SDL_snprintf( tmp, sizeof( tmp ), "%s.tmp", path );
+    if ( ( f = fopen( tmp, "w" ) ) == NULL ) {
+        fprintf( stderr, "sb64: can't write %s: %s\n", tmp, strerror( errno ) );
+        return;
+    }
+    write( f );
+    ok = !ferror( f );
+    if ( fclose( f ) != 0 || !ok ) {
+        fprintf( stderr, "sb64: can't write %s\n", tmp );
+        remove( tmp );
+        return;
+    }
+#ifdef _WIN32
+    ok = rename( tmp, path ) == 0;
+#else
+    if ( link( tmp, path ) == 0 ) {
+        ok = 1;
+    } else if ( errno == EEXIST ) {
+        ok = 0;
+    } else if ( ( f = fopen( path, "r" ) ) != NULL ) {
+        fclose( f );
+        errno = EEXIST;
+        ok = 0;
+    } else {
+        ok = rename( tmp, path ) == 0;  /* a file system without hard links (FAT), and the file still missing */
+    }
+#endif
+    remove( tmp );
+    if ( ok ) {
+        fprintf( stderr, "sb64: wrote %s with the defaults\n", path );
+    } else {
+        fprintf( stderr, "sb64: can't write %s: %s\n", path, strerror( errno ) );
+    }
+}
+
 int Cfg_Read( const char *path, const char *file,
-              void ( *line )( const char *name, const char *value, const char *where ) ) {
+              void ( *line )( const char *name, const char *value, const char *where ),
+              void ( *write )( FILE *f ) ) {
     char full[1024], buf[512], where[1100];
     FILE *f;
     int n = 0;
@@ -135,6 +185,9 @@ int Cfg_Read( const char *path, const char *file,
     }
     if ( ( f = fopen( path, "r" ) ) == NULL ) {
         hal_log( "settings: no %s\n", path );
+        if ( errno == ENOENT && write != NULL ) {
+            Cfg_WriteNew( path, write );
+        }
         return 0;
     }
     while ( fgets( buf, sizeof( buf ), f ) != NULL ) {
@@ -195,11 +248,14 @@ static void Settings_Line( const char *name, const char *value, const char *wher
     } else if ( strcmp( name, "window_size" ) == 0 ) {
         int w, h;
 
-        if ( sscanf( value, "%dx%d", &w, &h ) == 2 && w >= 160 && h >= 120 && w <= 16384 && h <= 16384 ) {
+        if ( SDL_strcasecmp( value, "auto" ) == 0 ) {
+            s->windowWidth = 0;
+            s->windowHeight = 0;
+        } else if ( sscanf( value, "%dx%d", &w, &h ) == 2 && w >= 160 && h >= 120 && w <= 16384 && h <= 16384 ) {
             s->windowWidth = w;
             s->windowHeight = h;
         } else {
-            fprintf( stderr, "sb64: %s: window_size: \"%s\" is not WIDTHxHEIGHT\n", where, value );
+            fprintf( stderr, "sb64: %s: window_size: \"%s\" is not WIDTHxHEIGHT or auto\n", where, value );
         }
     } else if ( strcmp( name, "fullscreen" ) == 0 ) {
         Settings_Bool( name, value, where, &s->fullscreen );
@@ -259,10 +315,28 @@ static void Settings_Line( const char *name, const char *value, const char *wher
     }
 }
 
+/* a new settings.cfg: every option at its default, with its values */
+static void Settings_Write( FILE *f ) {
+    fputs( "# Super Bowling 64 (native port) settings: one name = value a line, # starts a comment.\n"
+           "# Written with the defaults (the original's look and behaviour) when it was missing; edit freely.\n"
+           "\n"
+           "resolution = 2x                # 1x, 2x, 3x, 4x: 320x240 times that; window: the window's own pixels\n"
+           "window_size = auto             # WIDTHxHEIGHT: the window's first size; auto: the resolution's\n"
+           "fullscreen = 0                 # 0 or 1: start in borderless fullscreen\n"
+           "msaa = 0                       # 0, 2, 4 or 8 samples per pixel\n"
+           "skip_intro = 0                 # 0 or 1: start at the title, past the logos\n"
+           "pause_on_focus_loss = 0        # 0 or 1: everything stops while the window has no focus\n"
+           "fast_forward_speed = 3         # 1 to 16: the speed while the fast forward key is held\n"
+           "aspect = 4:3                   # 4:3, 16:9, 16:10, 21:9, or window: the window's shape\n"
+           "hud_anchor = center            # center or view: a split-screen view's HUD on a wide screen\n"
+           "frame_interpolation = 0        # 0: 30 frames a second; 1: 60; display: the display's refresh\n",
+           f );
+}
+
 void Settings_Load( void ) {
     const char *scale = getenv( "SB64_SCALE" );
 
-    Cfg_Read( getenv( "SB64_SETTINGS" ), "settings.cfg", Settings_Line );
+    Cfg_Read( getenv( "SB64_SETTINGS" ), "settings.cfg", Settings_Line, Settings_Write );
     if ( scale != NULL ) {
         long n = strtol( scale, NULL, 10 );
 

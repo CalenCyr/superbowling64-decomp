@@ -10,6 +10,8 @@ backends both read it.
 #ifndef PORT_SETTINGS_H
 #define PORT_SETTINGS_H
 
+#include <stdio.h>
+
 /* resolution: the internal resolution of the game's render targets */
 #define SET_RES_WINDOW      0           /* the window's own pixels (its largest rectangle of the aspect) */
 
@@ -46,9 +48,11 @@ extern portSettings_t port_settings;
 void Settings_Load( void );
 
 /* a config file of name = value lines: path, or else file in the data folder; line gets each line's trimmed name
-   and value and where (path:line, for messages); returns 0 when the file is missing */
-int Cfg_Read( const char *path, const char *file, void ( *line )( const char *name, const char *value,
-                                                                    const char *where ) );
+   and value and where (path:line, for messages); returns 0 when the file is missing, and then, with write, makes
+   it holding what write prints (the defaults; atomically, never replacing a file) */
+int Cfg_Read( const char *path, const char *file,
+              void ( *line )( const char *name, const char *value, const char *where ),
+              void ( *write )( FILE *f ) );
 /* the data folder, with sub (a directory, created) appended, into out; 0 on failure. The data folder is the game's
    folder (the executable's; on macOS the one holding the .app) when files can be made there, else SDL's preference
    directory for the app sb64 (~/.local/share/sb64/ on Linux); it is chosen and printed on stderr at the first

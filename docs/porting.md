@@ -552,8 +552,11 @@ leave the matching build's bytes unchanged (`make gate`).
    aim and then the stance, A confirms each, A at the swing releases the ball.
 
    **Config file.** `SB64_INPUT=path`, or else `input.cfg` in the data folder (the game's folder, or the per-user
-   one when that is not writable: "Decisions"). It is the user's file and is not in the repository; without
-   it the defaults apply. One `name = value` per line, `#` starts a comment; a binding line replaces that input's
+   one when that is not writable: "Decisions"). It is the user's file and is not in the repository. When it is
+   missing, the port writes it with every binding and option at its default, under comments that list the values
+   (`sb64: wrote <path> with the defaults` on stderr); `SB64_INPUT` naming a missing file gets the same, if its
+   folder exists. The file is written to `<path>.tmp` and moved into place without replacing a file, and an
+   existing file is never written. One `name = value` per line, `#` starts a comment; a binding line replaces that input's
    defaults with its comma-separated list (at most 4; `none` unbinds):
 
    ```
@@ -785,12 +788,16 @@ and on Windows (under Wine).
 The port's options beyond the original are opt-in: without a settings file the port looks and behaves as the
 stages above describe, and the scripted replays give the same frame hashes and WAV as without this section's code.
 They live in `settings.cfg`, next to `input.cfg` in the data folder ("Decisions"), or in `SB64_SETTINGS=path` (for testing; a test run's files belong under the
-ignored `build-port/`). It is the user's file and is not in the repository. The format is `input.cfg`'s: one
-`name = value` a line, `#` starts a comment; an unknown name or a bad value is reported on stderr and skipped.
+ignored `build-port/`). It is the user's file and is not in the repository. When it is missing (the data
+folder's, or the one `SB64_SETTINGS` names, if its folder exists) the port writes it as below, every option at its
+default with a comment listing its values, and prints `sb64: wrote <path> with the defaults`; like `input.cfg`, it
+is written atomically and never replaces a file, so the defaults it holds are the ones the port used without it.
+The format is `input.cfg`'s: one `name = value` a line, `#` starts a comment; an unknown name or a bad value is
+reported on stderr and skipped.
 
 ```
 resolution = 2x            # 1x, 2x, 3x, 4x: targets of 320x240 times that; window: the window's own pixels
-window_size = 640x480      # the window's first size (default: the resolution's, 640x480 with window)
+window_size = auto         # WIDTHxHEIGHT: the window's first size; auto (default): the resolution's, 640x480 with window
 fullscreen = 0             # 1: start in borderless fullscreen at the desktop's resolution
 msaa = 0                   # 0, 2, 4 or 8 samples per pixel
 skip_intro = 0             # 1: the opening starts at the title

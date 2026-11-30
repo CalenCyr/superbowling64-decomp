@@ -7,9 +7,8 @@ frees it when it is unplugged; a port's keyboard and gamepad are merged (buttons
 device that deflects it further). A port is connected while a device is bound to it.
 
 Bindings come from the input config file (SB64_INPUT, or input.cfg in the data folder, settings.c's Cfg_DataDir;
-read through its Cfg_Read), whose lines override the defaults below; its format is in
-docs/porting.md (stage 4). The keyboard's
-state is kept from its key events rather than SDL's keyboard state, so that the events SB64_PRESS injects drive it
+read through its Cfg_Read, which writes the file with the defaults below when it is missing), whose lines override
+the defaults below; its format is in docs/porting.md (stage 4). The keyboard's state is kept from its key events rather than SDL's keyboard state, so that the events SB64_PRESS injects drive it
 the same way. Besides the N64 inputs, each port may own a Controller Pak (controller_pak), and has a pak swap input
 (hal_input.c swaps the pak in its controller, with pak_mode = swap). The port's own hotkeys (screenshot, fast
 forward, fullscreen) come from any device; a keyboard hotkey may be a chord with modifiers (Alt+Return), whose
@@ -367,6 +366,44 @@ static void IN_ConfigLine( const char *s, const char *value, const char *where )
     }
 }
 
+/* a new input.cfg: every binding and option at its default, with its values */
+static void IN_WriteConfig( FILE *f ) {
+    int i;
+
+    fputs( "# Super Bowling 64 (native port) controls: one name = value a line, # starts a comment.\n"
+           "# Written with the defaults when it was missing; edit freely. A binding is a comma-separated list of\n"
+           "# at most 4 inputs, or none. Keyboard: SDL key names (Return, Left Shift, Keypad 8, F1, ...); the\n"
+           "# port's keys may need Alt+, Ctrl+ or Shift+. Gamepad: south east west north start back guide\n"
+           "# leftshoulder rightshoulder leftstick rightstick dpup dpdown dpleft dpright misc1, or an axis's\n"
+           "# half: +/-leftx, lefty, rightx, righty; lefttrigger, righttrigger.\n"
+           "\n"
+           "keyboard_port = 1              # 1-4: the port the keyboard plays on; 0: none\n"
+           "gamepad.stick = left           # left or right: the stick that is the N64 stick\n",
+           f );
+    fputs( "deadzone = 0                   # 0-90: percent of each gamepad stick axis\n"
+           "stick_range = 80               # 1-127: a full deflection\n"
+           "rumble = 1                     # 0 or 1\n"
+           "rumble_strength = 100          # 0-100 percent\n"
+           "controller_pak = 1             # the ports whose controller holds a Controller Pak: 1,2 ... or none\n"
+           "pak_mode = both                # both: every pak in at once; swap: one at a time, by pak_swap\n"
+           "\n"
+           "# N64 inputs (up, down, left, right: the D-pad; cu, cd, cl, cr: the C buttons)\n",
+           f );
+    for ( i = 0; i < IN_NUM_INPUTS; i++ ) {
+        fprintf( f, "keyboard.%s = %s\n", in_inputs[i].name, in_defaultKeys[i] );
+    }
+    for ( i = 0; i < IN_NUM_PAD_INPUTS; i++ ) {
+        fprintf( f, "gamepad.%s = %s\n", in_inputs[i].name, in_defaultPad[i] );
+    }
+    fputs( "\n# the port's keys: any device, any port\n", f );
+    for ( i = 0; i < IN_NUM_HOTKEYS; i++ ) {
+        fprintf( f, "keyboard.%s = %s\n", in_hotkeyNames[i], in_defaultHotKeys[i] );
+    }
+    for ( i = 0; i < IN_NUM_HOTKEYS; i++ ) {
+        fprintf( f, "gamepad.%s = none\n", in_hotkeyNames[i] );
+    }
+}
+
 static void IN_ReadConfig( void ) {
     int i;
 
@@ -380,7 +417,7 @@ static void IN_ReadConfig( void ) {
         IN_BindHotkey( 0, i, in_defaultHotKeys[i], "defaults" );
         IN_BindHotkey( 1, i, "none", "defaults" );
     }
-    Cfg_Read( getenv( "SB64_INPUT" ), "input.cfg", IN_ConfigLine );
+    Cfg_Read( getenv( "SB64_INPUT" ), "input.cfg", IN_ConfigLine, IN_WriteConfig );
 }
 
 /* ===== Gamepads ===== */
