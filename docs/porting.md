@@ -249,7 +249,8 @@ use and from the public command formats that `gbi.h` encodes, not from any micro
 glyphs.
 
 Resolution: the game draws to 320x240. The renderer scales the native target (the `resolution` setting). 2D
-coordinates are in screen pixels (10.2 fixed point in rectangles), so widescreen output needs per-scene decisions.
+coordinates are in screen pixels (10.2 fixed point in rectangles); a wider screen (the `aspect` setting) keeps them
+in a centred 4:3 area and widens only the 3D views, the fades and the clears (below "Settings").
 
 ### Audio
 
@@ -340,8 +341,9 @@ leave the matching build's bytes unchanged (`make gate`).
 - **N64-style texture filtering is kept:** three-texel bilinear, as the RDP filters, not GL's four-texel bilinear.
 - **`SB64_SCENE` is kept:** a port-only way to start the development scenes the retail game never reaches.
 - **Enhancements are opt-in settings.** Each one (resolution, fullscreen, multisampling, skipping the logos, pause
-  on focus loss, fast forward) is a `settings.cfg` option or a key; without the file the port keeps the original
-  look and behaviour.
+  on focus loss, fast forward, a wide screen) is a `settings.cfg` option or a key; without the file the port keeps
+  the original look and behaviour.
+- **Widescreen is opt-in** (`aspect`); the original 4:3 stays the default.
 
 ## Staged plan (recommended)
 
@@ -398,11 +400,12 @@ leave the matching build's bytes unchanged (`make gate`).
    backend replaces `r_gl.c` alone. The pieces:
 
    - **Targets.** Each game framebuffer is a render target at the internal resolution (`resolution`, below "Settings":
-     320x240 times 1 to 4, or the window's largest 4:3 rectangle), named by its address. A
+     320x240 times 1 to 4, or the window's largest 4:3 rectangle, plus side margins with a wide `aspect`), named
+     by its address. A
      colour image inside a framebuffer draws to that framebuffer from the pixel it addresses (`Scene_BeginView`'s
      split-screen views); one inside `scene_depthBuffer` is the depth clear. `osViSwapBuffer`'s framebuffer is shown
-     in the window at the retrace that makes it current, scaled to the largest 4:3 rectangle with black bars around
-     it. With `msaa` the targets are multisampled and resolved before they are shown or read. At a resolution that
+     in the window at the retrace that makes it current, scaled to the largest rectangle of its shape with black
+     bars around it. With `msaa` the targets are multisampled and resolved before they are shown or read. At a resolution that
      is no whole multiple of 320x240 (`resolution = window`), the corners of screen rectangles (fill and texture
      rectangles, the native 2D commands) and the scissor go to whole target pixels, rounded alike, so that
      rectangles that meet leave no seam and a pixel at a rectangle's edge never samples past its texels.
@@ -735,14 +738,41 @@ msaa = 0                   # 0, 2, 4 or 8 samples per pixel
 skip_intro = 0             # 1: the opening starts at the title
 pause_on_focus_loss = 0    # 1: everything stops while the window has no focus
 fast_forward_speed = 3     # 1 to 16: the game's speed while the fast forward key is held
+aspect = 4:3               # 4:3, 16:9, 16:10, 21:9, or window: the window's shape
 ```
 
-- **Resolution and the window** (`port/hal/r_gl.c`). The window can be resized freely; the picture keeps its 4:3
-  shape in the largest rectangle that fits, with black bars (it is never stretched). With `resolution = window` the
+- **Resolution and the window** (`port/hal/r_gl.c`). The window can be resized freely; the picture keeps its
+  shape (4:3, or the `aspect`) in the largest rectangle that fits, with black bars (it is never stretched). With `resolution = window` the
   targets are that rectangle's size in the window's real pixels (on a display that scales windows too) and follow
   every resize, keeping their picture scaled until the next frame is drawn; the other resolutions are scaled into
   the window. Alt+Return (the `fullscreen` key) switches between the window and borderless desktop fullscreen.
   `SB64_SCALE` overrides `resolution`.
+- **Wide screens** (`port/hal/r_gl.c`, `hal_gfx.c`, "Wide screens"). With an `aspect` wider than 4:3 each target is
+  the 4:3 area of the resolution's scale plus a margin of whole target pixels left and right (with
+  `resolution = window`, the whole is the window's largest rectangle of that shape; with `aspect = window`, the
+  targets follow the window's shape). The game is unchanged and keeps drawing a 320x240 screen, which sits centred:
+  the vertex shader scales clip-space x by the 4:3 area's share of the target's width, so that the HAL's clip space
+  and scissors stay in the game's pixels, and scissors may reach into the margins (`R_ScreenMargin`). What draws
+  into the margins:
+  - **3D views, hor+.** A view whose scissor meets an edge of the screen extends to the wide screen's edge on that
+    side. Its projection is the game's (`guPerspective` with the view's own aspect), so the vertical field of view
+    stays and the horizontal one widens; the viewport's centre moves by half the view's growth (`Hal_ViewShift`),
+    so a full-screen view stays centred and the two views of the split screen (each meeting one edge) stay split
+    down the middle, each centred in its widened half. The game's own culling does not depend on the screen's
+    width: `Obj_AddToDrawList` drops an object only for a camera whose eye plane it is behind
+    (`dir . ( pos - eye ) < 0`), with no horizontal bound, so nothing pops in or out at the new edges. Measured:
+    with that test switched off, the scripted replay and the forest lane at 21:9 give identical frame hashes, so
+    the objects it drops (tens of thousands in each) are never visible.
+  - **Fades and overlays.** An untextured rectangle across the screen's whole width (the scene fades, the dimming
+    behind pop-up messages and the pause menu) is widened to the edges, so a fade leaves no bars.
+  - **Clears.** A fill-mode rectangle over the whole screen is a clear; its colour fills the margins only when a 3D
+    view first draws into them in that frame.
+  - Everything else (images, text, the HUD, 2D backgrounds) stays where the game puts it, in the centred 4:3 area.
+    The margins of each framebuffer start black in each frame, so screens of 2D alone (the title, the menus, the
+    results' picture) are pillarboxed in black, and a fade over them darkens or tints the bars with the picture.
+  The 2D of a split-screen view stays at its 4:3 place, so in a widened view it sits off its new centre by half
+  the margin (the "LIVE" sign, the throw gauge). At 4:3 the margins are 0 and every path above is the original
+  one: the replays give identical frame hashes and WAV.
 - **Skipping the logos** (`port/hal/hal_ovl.c`). The opening's mode machine (`OP_Frame`) starts at the title (mode
   1) in place of its two logo screens (modes 0xA and 0). `OP_Init` still runs first, so holding Start at power-on
   still opens the Controller Pak menu and a missing controller still shows its screen. The logos initialise
