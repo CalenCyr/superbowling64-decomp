@@ -220,8 +220,16 @@ u8 cont_siEvent[0x28];                                                     /* 0x
 
 /* sound_seTable holds the BFX file's entries after its header, as many as the retail object's 0x1390 bytes hold on
    the N64 (8 bytes each); a host seEntry_t is wider, so the storage is a header and that many entries */
+#ifdef __APPLE__
+/* Mach-O has no aliases: the storage takes sound_seTable's symbol name itself */
+struct {
+    seTable_t table;
+    seEntry_t more[PORT_SETABLE_ENTRIES - 1];
+} port_seTable __asm__( "_sound_seTable" );
+#else
 static struct {
     seTable_t table;
     seEntry_t more[PORT_SETABLE_ENTRIES - 1];
 } port_seTable;
 extern seTable_t sound_seTable __attribute__(( alias( "port_seTable" ) ));
+#endif

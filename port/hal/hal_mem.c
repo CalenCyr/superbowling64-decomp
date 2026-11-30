@@ -27,11 +27,19 @@ u8 port_ram[PORT_RAM_SIZE] __attribute__(( aligned( 16 ) ));
 
 /* the BW64FAT table in its runtime layout (Port_LoadFatTable): the retail file holds 28 entries */
 #define HAL_FAT_ENTRIES 64
+#ifdef __APPLE__
+/* Mach-O has no aliases: the storage takes fat_table's symbol name itself */
+struct {
+    u8 magic[8];
+    FatEntry entries[HAL_FAT_ENTRIES];
+} hal_fatTable __asm__( "_fat_table" );
+#else
 static struct {
     u8 magic[8];
     FatEntry entries[HAL_FAT_ENTRIES];
 } hal_fatTable;
 extern FatTable fat_table __attribute__(( alias( "hal_fatTable" ) ));
+#endif
 
 /* microcode placeholders */
 long long int rspbootTextStart[1], rspbootTextEnd[1];
