@@ -2,8 +2,8 @@
 
 This is a design for building Super Bowling 64 as a native program for Windows, Linux and macOS from the
 reconstructed source in `src/`. It describes how the game touches the N64's hardware and SDK today, and how a
-port should replace each of those interfaces with native APIs at the source level. Stages 1 to 6 are implemented in
-`port/` (see the staged plan); the matching build is not affected by them.
+port should replace each of those interfaces with native APIs at the source level. Stages 1 to 6 and the 2D part
+of stage 7 are implemented in `port/` (see the staged plan); the matching build is not affected by them.
 
 Two kinds of statement appear below:
 
@@ -244,7 +244,8 @@ The renderer models no TMEM byte image, no DMEM, no RDP FIFO, no cycle timing an
 behaviour beyond what the measured render modes visibly need. Its command semantics are written from the game's
 use and from the public command formats that `gbi.h` encodes, not from any microcode. After that, the 2D paths
 (`Draw_*`, `Txt_*`), which build their lists in code and split images into texture-memory strips
-(`Draw_CiImage`), are good candidates for B: each becomes one textured quad.
+(`Draw_CiImage`), are good candidates for B: each becomes one textured quad. Stage 7 does this for images and
+glyphs.
 
 Resolution: the game draws to 320x240. The renderer can scale the native target. 2D coordinates are in
 screen pixels (10.2 fixed point in rectangles), so widescreen output needs per-scene decisions and is out of
@@ -407,7 +408,8 @@ leave the matching build's bytes unchanged (`make gate`).
      masks wrap onto the glyph's first texel.
    - **Rectangles.** `G_FILLRECT` and `G_TEXRECT` (with its two `G_RDPHALF` words) become screen quads; in fill and
      copy modes the lower-right corner is inclusive and copy mode steps 4 texels a pixel. Copy mode draws texel 0
-     as it is and drops alpha 0 under `G_AC_THRESHOLD`; fill mode draws the fill colour's first RGBA5551 pixel.
+     as it is and drops alpha 0 under `G_AC_THRESHOLD`; fill mode draws the fill colour's first RGBA5551 pixel. A
+     texture rectangle whose combiner reads no texel (the opening's fades) draws without a texture.
    - **Combiner and blender.** One shader evaluates `(A - B) * C + D` for each cycle from the `G_SETCOMBINE` muxes
      (the inputs as gbi.h's `G_CCMUX_`/`G_ACMUX_` number them; key and LOD fraction inputs read 0). The blender
      blends `pixel * alpha + memory * (1 - alpha)` when `FORCE_BL` selects exactly that, mixes the fog colour in
@@ -650,6 +652,26 @@ leave the matching build's bytes unchanged (`make gate`).
    swap and the paks in each controller as they change.
 7. **Cleanup toward B.** Native 2D drawing paths and the coroutine layer replaced with a host frame loop, as
    each one proves equivalent (the audio macros are direct calls since stage 5).
+
+   Implemented for 2D: a draw can't go to the renderer when the game builds its list, since the list runs later,
+   in a graphics task, in order with the 3D scene, the target switches and the depth clear. So under
+   `TARGET_NATIVE` the game puts one port command in its list in place of the GBI that loads and draws an image in
+   texture-memory pieces, and `hal_gfx.c` hands it to the renderer as one quad of one texture (its format: the
+   comment above `G_PORT_CIIMAGE` in `hal_gfx.c`):
+
+   | game function | port command | in place of |
+   |---|---|---|
+   | `Draw_CiImage` (so `Draw_Image`, `Draw_ImageCopyPalette`, `Menu_DrawImage` and the camera backgrounds) | `G_PORT_CIIMAGE`, the whole CI4 or CI8 image (`hal_gfx_ci_image`) | a `gDPLoadTextureBlock` and a `gSPScisTextureRectangle` per strip |
+   | `Txt_DrawGlyphs` | `G_PORT_CI4TILE`, each glyph's 8 x 16 tile of the sheet (`hal_gfx_ci4_tile`) | a `gDPLoadTextureTile_4b` and a `gSPTextureRectangle` per glyph |
+
+   The palette load stays GBI, and the commands draw in the list's state (copy mode, its alpha test and scissor).
+   Where the GBI's result depends on more than the image, the game keeps its GBI (the functions return FALSE):
+   a negative corner, which the rectangle macros clamp while offsetting each strip's texture coordinates on its
+   own (by a quarter texel a pixel in T), and strips narrower than a texture-memory word, which are read a word a
+   row. The other 2D functions already draw one rectangle per load (`Draw_FillRect`, `Draw_RectOutline`,
+   `Draw_RoundedBox`, `Txt_DrawString`'s characters of the loaded font) or truncate each strip's scaled corners on
+   its own (`Draw_ImageScaled`), so they keep their GBI. Each step was checked with `SB64_FRAMEHASH`: the
+   scripted replay's frame hashes and WAV are identical before and after it.
 
 ## Risks
 
