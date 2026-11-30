@@ -191,14 +191,15 @@ info_plist() {
 EOF
 }
 
-# fails when a Mach-O file in the app refers to a library outside the system and the app
+# fails when a Mach-O file in the app refers to a library outside the system and the app (otool -L: the libraries
+# indented, under a line per file or per architecture)
 check_macho_refs() {
     local f bad
     for f in "$1/Contents/MacOS/sb64" "$1"/Contents/Frameworks/*.dylib; do
-        bad=$(otool -L "$f" | tail -n +2 | awk '{ print $1 }' |
+        bad=$(otool -L "$f" | awk '/^\t/ { print $1 }' | sort -u |
             grep -v -E '^(/System/Library/|/usr/lib/|@rpath/|@executable_path/|@loader_path/)' || true)
         [ -z "$bad" ] || die "$(basename "$f") refers to $bad"
-        echo "package.sh: $(basename "$f"): $(otool -L "$f" | tail -n +2 | awk '{ print $1 }' | paste -sd' ' -)"
+        echo "package.sh: $(basename "$f"): $(otool -L "$f" | awk '/^\t/ { print $1 }' | sort -u | paste -sd' ' -)"
     done
 }
 
