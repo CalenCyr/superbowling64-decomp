@@ -3,7 +3,7 @@ name: Build
 # Push-only: the baserom deploy key must never be exposed to pull-request code.
 on:
   push:
-    branches: [main, port-fixes-b]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
