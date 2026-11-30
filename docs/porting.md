@@ -421,13 +421,15 @@ leave the matching build's bytes unchanged (`make gate`).
      with `G_LIGHTING`, generates texture coordinates from the LookAt directions with `G_TEXTURE_GEN`, and scales
      them by `G_TEXTURE`; `G_MODIFYVTX` sets a vertex's ST; `G_TRI1`/`G_TRI2` go to the renderer in batches of
      equal state, with depth from `G_ZBUFFER` and `Z_CMP`/`Z_UPD`, a depth offset for `ZMODE_DEC`, culling from
-     `G_CULL_BACK`/`G_CULL_FRONT` and flat shading from the first vertex. With `G_FOG` the shade alpha is the fog
+     `G_CULL_BACK`/`G_CULL_FRONT` and flat shading from the first vertex. `G_LINE3D` (the L3DEX2 lines of the
+     floor grid editor, `Draw_Line3D` and cacode's axes) is a quad around the projected segment, `1.5 + wd / 2`
+     pixels wide as gbi.h's `gSPLineW3D` gives the width, at its ends' depth, clipped to the near plane, never culled. With `G_FOG` the shade alpha is the fog
      factor `z / w * fm + fo` of `gSPFogPosition`, carried as `z * fm + w * fo` (linear in clip space, so clipped
      polygons keep it) and divided by w per pixel.
    - **Ignored on purpose:** syncs, `gSPSegment( 0, 0 )` (addresses are host pointers), `G_LOAD_UCODE` (the
      microcodes differ in what the game draws, not in the commands here), clip ratio, perspective normalization.
    - **Not implemented** (reported once each under `SB64_TRACE`, counted at exit, and skipped): every other
-     command, among them `G_LINE3D` (the grid editor's lines), `G_TEXRECTFLIP`, `G_SETCONVERT`, other
+     command, among them `G_TEXRECTFLIP`, `G_SETCONVERT`, other
      `G_MOVEWORD`/`G_MOVEMEM` targets, and the texture formats not listed above. The opening, the title and the
      title's demo games hit none of them.
 
@@ -436,7 +438,10 @@ leave the matching build's bytes unchanged (`make gate`).
    `SB64_SHOT=frame[,frame...]` with `SB64_SHOT_DIR=dir` (default `.`; captures go under the ignored `build-port/`,
    never into the repository) writes the framebuffer each listed graphics task (1-based) drew as
    `dir/frameNNNNN.png` (RGB, stored deflate, no compression library), and `SB64_GFXDUMP=frame` lists that task's
-   commands on stderr. `SB64_FRAMEHASH=file` writes one line per frame shown (its number, the retrace and a
+   commands on stderr. `SB64_SCENE=n` (`SCENE_*`, `include/overlay.h`) starts scene n in place of the opening
+   (`hal_ovl.c`): the retail game never selects the development scenes cacode (1), pvcode (2) and mgcode (5). In
+   pvcode, R starts the floor grid editor (`GridEd_Frame`), which draws the lane's floor grid in lines:
+   `SB64_SCENE=2 SB64_PRESS=r@300`. `SB64_FRAMEHASH=file` writes one line per frame shown (its number, the retrace and a
    64-bit hash of its pixels); with `SB64_FAST`, a fixed `SB64_PRESS` script and `SB64_WAV`, two runs give identical
    files, so a change meant to keep the output can be checked frame by frame. At exit the port prints the tasks drawn, the frames shown and their rate. The opening's
    first logo is task 60, the second 240 and the title 390 (`SB64_SHOT=60,240,390`). LeakSanitizer is told to skip

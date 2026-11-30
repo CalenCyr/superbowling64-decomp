@@ -800,6 +800,7 @@ static struct {
 
 static rVertex_t hal_batch[HAL_BATCH];
 static s32 hal_batchCount;
+static s32 hal_batchLines;          /* the batch holds lines (G_LINE3D), not triangles */
 static rState_t hal_batchState;
 static float hal_batchTex[2][4];    /* per texture: width, height, uls, ult in texels */
 static float hal_batchShift[2][2];  /* per texture: s and t factors of the tile's shifts */
@@ -1026,6 +1027,38 @@ static void Hal_BeginBatch( void ) {
             : geometry & G_CULL_FRONT ? R_CULL_FRONT : R_CULL_NONE;
 }
 
+/* a batch vertex at clip-space pos from vertex v, coloured as flat (smooth shading: v itself) */
+static void Hal_BatchVertex( const float *pos, const halVertex_t *v, const halVertex_t *flat ) {
+    rVertex_t *out = &hal_batch[hal_batchCount++];
+    /* bilinear filtering takes texel n at coordinate n, GL at n + 0.5 */
+    float half = hal_batchState.linear[0] ? 0.5f : 0.0f;
+
+    __builtin_memcpy( out->pos, pos, sizeof( out->pos ) );
+    __builtin_memcpy( out->shade, ( hal_gs.geometry & G_SHADING_SMOOTH ) ? v->shade : flat->shade,
+                      sizeof( out->shade ) );
+    if ( hal_batchState.texture[0] != NULL ) {
+        out->uv[0] = ( v->s * hal_batchShift[0][0] - hal_batchTex[0][2] + half ) / hal_batchTex[0][0];
+        out->uv[1] = ( v->t * hal_batchShift[0][1] - hal_batchTex[0][3] + half ) / hal_batchTex[0][1];
+    } else {
+        out->uv[0] = out->uv[1] = 0.0f;
+    }
+}
+
+/* starts a batch of triangles (lines FALSE) or of lines, ending a batch of the other kind */
+static void Hal_Batch( s32 vertices, s32 lines ) {
+    if ( hal_batchCount != 0 && ( hal_batchLines != lines || hal_batchCount + vertices > HAL_BATCH ) ) {
+        Hal_FlushTriangles();
+    }
+    if ( hal_batchCount == 0 ) {
+        Hal_BeginBatch();
+        hal_batchLines = lines;
+        if ( lines ) {
+            /* a line has no facing */
+            hal_batchState.cull = R_CULL_NONE;
+        }
+    }
+}
+
 static void Hal_Triangle( s32 a, s32 b, s32 c ) {
     const s32 idx[3] = { a, b, c };
     s32 i;
@@ -1037,29 +1070,106 @@ static void Hal_Triangle( s32 a, s32 b, s32 c ) {
     if ( hal_gs.toDepth ) {
         return;
     }
-    if ( hal_batchCount + 3 > HAL_BATCH ) {
-        Hal_FlushTriangles();
-    }
-    if ( hal_batchCount == 0 ) {
-        Hal_BeginBatch();
-    }
+    Hal_Batch( 3, FALSE );
     for ( i = 0; i < 3; i++ ) {
-        const halVertex_t *v = &hal_geo.vtx[idx[i]];
-        rVertex_t *out = &hal_batch[hal_batchCount++];
-        /* bilinear filtering takes texel n at coordinate n, GL at n + 0.5 */
-        float half = hal_batchState.linear[0] ? 0.5f : 0.0f;
-
-        __builtin_memcpy( out->pos, v->pos, sizeof( out->pos ) );
         /* flat shading: the first vertex's colour */
-        __builtin_memcpy( out->shade, ( hal_gs.geometry & G_SHADING_SMOOTH ) ? v->shade : hal_geo.vtx[a].shade,
-                          sizeof( out->shade ) );
-        if ( hal_batchState.texture[0] != NULL ) {
-            out->uv[0] = ( v->s * hal_batchShift[0][0] - hal_batchTex[0][2] + half ) / hal_batchTex[0][0];
-            out->uv[1] = ( v->t * hal_batchShift[0][1] - hal_batchTex[0][3] + half ) / hal_batchTex[0][1];
-        } else {
-            out->uv[0] = out->uv[1] = 0.0f;
-        }
+        Hal_BatchVertex( hal_geo.vtx[idx[i]].pos, &hal_geo.vtx[idx[i]], &hal_geo.vtx[a] );
     }
+}
+
+/* clips the clip-space segment p0-p1 (and its parameter t0-t1 along the line) to the side d0, d1 >= 0 of a plane;
+   FALSE when nothing is left */
+static s32 Hal_ClipSegment( float *p0, float *p1, float *t0, float *t1, float d0, float d1 ) {
+    float f;
+    s32 k;
+
+    if ( d0 < 0.0f && d1 < 0.0f ) {
+        return FALSE;
+    }
+    if ( d0 < 0.0f ) {
+        f = d0 / ( d0 - d1 );
+        for ( k = 0; k < 4; k++ ) {
+            p0[k] += ( p1[k] - p0[k] ) * f;
+        }
+        *t0 += ( *t1 - *t0 ) * f;
+    } else if ( d1 < 0.0f ) {
+        f = d1 / ( d1 - d0 );
+        for ( k = 0; k < 4; k++ ) {
+            p1[k] += ( p0[k] - p1[k] ) * f;
+        }
+        *t1 += ( *t0 - *t1 ) * f;
+    }
+    return TRUE;
+}
+
+/*
+G_LINE3D (the L3DEX2 microcode's line): w0 = G_LINE3D << 24 | v0 * 2 << 16 | v1 * 2 << 8 | wd, gbi.h's
+gSPLine3D and gSPLineW3D. The line is 1.5 + wd / 2 screen pixels wide (gbi.h's comment on gSPLineW3D). It goes to
+the renderer as a quad around the projected segment, its corners moved across the segment on the screen and kept at
+their ends' clip-space depth, so that it is depth tested as the segment is; the segment is first clipped to the
+near plane. Its colour and texture coordinates follow the vertices as a triangle's do (flat: v0's).
+*/
+static void Hal_Line( s32 a, s32 b, s32 wd ) {
+    const halVertex_t *va = &hal_geo.vtx[a], *vb = &hal_geo.vtx[b];
+    float p0[4], p1[4], t0 = 0.0f, t1 = 1.0f;
+    float half = ( 1.5f + wd * 0.5f ) * 0.5f;
+    float dx, dy, len, ox, oy;
+    float q[4][4];
+    halVertex_t e0, e1;
+    s32 k;
+
+    if ( a >= HAL_VERTICES || b >= HAL_VERTICES ) {
+        Hal_Skip( G_LINE3D, "with a vertex outside the buffer" );
+        return;
+    }
+    if ( hal_gs.toDepth ) {
+        return;
+    }
+    __builtin_memcpy( p0, va->pos, sizeof( p0 ) );
+    __builtin_memcpy( p1, vb->pos, sizeof( p1 ) );
+    if ( !Hal_ClipSegment( p0, p1, &t0, &t1, p0[2] + p0[3], p1[2] + p1[3] ) ||
+         !Hal_ClipSegment( p0, p1, &t0, &t1, p0[3] - 1e-5f, p1[3] - 1e-5f ) ) {
+        return;
+    }
+    /* the ends' attributes at the clipped ends */
+    e0 = *va;
+    e1 = *va;
+    for ( k = 0; k < 4; k++ ) {
+        e0.shade[k] = va->shade[k] + ( vb->shade[k] - va->shade[k] ) * t0;
+        e1.shade[k] = va->shade[k] + ( vb->shade[k] - va->shade[k] ) * t1;
+    }
+    e0.s = va->s + ( vb->s - va->s ) * t0;
+    e0.t = va->t + ( vb->t - va->t ) * t0;
+    e1.s = va->s + ( vb->s - va->s ) * t1;
+    e1.t = va->t + ( vb->t - va->t ) * t1;
+
+    /* the direction on the screen, in pixels, and the offset across it, in normalized device coordinates */
+    dx = ( p1[0] / p1[3] - p0[0] / p0[3] ) * ( R_SCREEN_WIDTH / 2 );
+    dy = ( p1[1] / p1[3] - p0[1] / p0[3] ) * ( R_SCREEN_HEIGHT / 2 );
+    len = sqrtf( dx * dx + dy * dy );
+    if ( len < 1e-6f ) {
+        dx = 1.0f;
+        dy = 0.0f;
+        len = 1.0f;
+    }
+    ox = -dy / len * half / ( R_SCREEN_WIDTH / 2 );
+    oy = dx / len * half / ( R_SCREEN_HEIGHT / 2 );
+    for ( k = 0; k < 4; k++ ) {
+        const float *p = k < 2 ? p0 : p1;
+        float side = k == 0 || k == 3 ? 1.0f : -1.0f;
+
+        q[k][0] = p[0] + ox * side * p[3];
+        q[k][1] = p[1] + oy * side * p[3];
+        q[k][2] = p[2];
+        q[k][3] = p[3];
+    }
+    Hal_Batch( 6, TRUE );
+    Hal_BatchVertex( q[0], &e0, &e0 );
+    Hal_BatchVertex( q[1], &e0, &e0 );
+    Hal_BatchVertex( q[2], &e1, &e0 );
+    Hal_BatchVertex( q[0], &e0, &e0 );
+    Hal_BatchVertex( q[2], &e1, &e0 );
+    Hal_BatchVertex( q[3], &e1, &e0 );
 }
 
 /* G_MOVEMEM: the viewport, the lights and the LookAt directions */
@@ -1154,7 +1264,7 @@ static void Hal_RunList( const Gfx *dl ) {
         u8 op = w0 >> 24;
 
         /* a command that changes the drawing state ends the batch of triangles */
-        if ( hal_batchCount != 0 && op != G_VTX && op != G_TRI1 && op != G_TRI2 && op != G_MODIFYVTX &&
+        if ( hal_batchCount != 0 && op != G_VTX && op != G_TRI1 && op != G_TRI2 && op != G_LINE3D && op != G_MODIFYVTX &&
              op != G_MTX && op != G_POPMTX && op != G_MOVEMEM && op != G_MOVEWORD && op != G_DL &&
              op != G_ENDDL && op != G_RDPPIPESYNC && op != G_RDPLOADSYNC && op != G_RDPTILESYNC && op != G_NOOP &&
              op != G_SPNOOP ) {
@@ -1229,6 +1339,9 @@ static void Hal_RunList( const Gfx *dl ) {
         case G_TRI2:
             Hal_Triangle( ( w0 >> 16 & 0xFF ) / 2, ( w0 >> 8 & 0xFF ) / 2, ( w0 & 0xFF ) / 2 );
             Hal_Triangle( ( w1 >> 16 & 0xFF ) / 2, ( w1 >> 8 & 0xFF ) / 2, ( w1 & 0xFF ) / 2 );
+            break;
+        case G_LINE3D:
+            Hal_Line( ( w0 >> 16 & 0xFF ) / 2, ( w0 >> 8 & 0xFF ) / 2, w0 & 0xFF );
             break;
         case G_LOAD_UCODE:
             /* gSPLoadUcodeL: the microcodes differ in what the game draws with them (lines with L3DEX2), not

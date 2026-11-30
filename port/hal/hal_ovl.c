@@ -7,12 +7,17 @@ the overlay's bss end, so each scene start sees the overlay's initial .data and 
 startup and copied back, and their .bss cleared, on each scene start.
 
 The copies are byte loops without sanitizer instrumentation: the sections hold ASan's redzones between globals.
+
+SB64_SCENE=n (SCENE_*, overlay.h) starts scene n in place of the opening, the first scene Game_Thread loads. This is
+a port-only way into the development scenes that the retail game never selects (cacode 1, pvcode 2, whose R starts
+the floor grid editor, mgcode 5).
 */
 
 #include <stdlib.h>
 
 #include "port/prelude.h"
 #include "overlay.h"
+#include "game.h"
 
 #define HAL_OVERLAY( name ) \
     extern u8 __start_ovl_##name##_data[], __stop_ovl_##name##_data[]; \
@@ -77,8 +82,17 @@ __attribute__(( constructor )) static void Hal_SaveOverlays( void ) {
 }
 
 void ( *Port_LoadOverlay( s32 scene ) )( void ) {
+    static s32 firstDone;
+    const char *start = getenv( "SB64_SCENE" );
     halOverlay_t *o;
 
+    if ( !firstDone ) {
+        firstDone = TRUE;
+        if ( start != NULL && *start != '\0' ) {
+            scene = (s32)strtol( start, NULL, 10 );
+            game_scene = scene;
+        }
+    }
     if ( scene < 0 || scene >= (s32)( sizeof( hal_overlays ) / sizeof( hal_overlays[0] ) ) ) {
         return NULL;
     }
