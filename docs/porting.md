@@ -639,7 +639,7 @@ leave the matching build's bytes unchanged (`make gate`).
    | `n_aLoadBuffer`, `n_aSaveBuffer`, `aClearBuffer`, `aDMEMMove` | copies between RDRAM and DMEM, clears, moves |
    | `aLoadADPCM` | loads the codebook (or the low-pass's coefficients, `Synth_RunLowPass`) |
    | `aSetLoop`, `n_aADPCMdec` | VADPCM: writes the 16 samples of the frame decoded before (the state's, zeroes with `N_ADPCM_INIT`, the loop state with `N_ADPCM_LOOP`), then decodes the 9-byte frames loaded at DMEM 0 (from the alignment offset) with the order-2 predictors of the book; the state keeps the last frame. Saturates where a sample overflows |
-   | `n_aResample`, `n_aResampleOut` | one frame of 184 samples at `pitch / 0x8000` input samples each, cubic (Catmull-Rom) interpolation two samples behind the input; the state keeps four samples and the fraction, so the input consumed equals the count the synthesizer decoded; output page `n` is DMEM `n * 0x170` (a voice's is 0) |
+   | `n_aResample`, `n_aResampleOut` | one frame of 184 samples at `pitch / 0x8000` input samples each, cubic (Catmull-Rom) interpolation two samples behind the input; the state keeps four samples and the fraction, so the input consumed equals the count the synthesizer decoded; a frame's last outputs take their fourth tap from the DMEM sample after the input, as the RSP reads past its input; output page `n` is DMEM `n * 0x170` (a voice's is 0) |
    | `aSetVolume`, `n_aEnvMixer` | the three settings `Synth_MixFrame` sends (left target and step, left volume with the dry and wet gains, right target and step), then the frame at DMEM 0 into the main and effect buses; the volumes step every 8 samples (as `Synth_RampVolume` models them) toward their targets, interpolated across the 8 |
    | `aMix` | adds one frame times a signed 1.15 gain, saturating |
    | `n_aPoleFilter` | one-pole low-pass in place, `y = ( gain * x + c * y[-1] ) / 0x8000` |
@@ -757,9 +757,10 @@ leave the matching build's bytes unchanged (`make gate`).
 
 The port builds with clang on Linux (x86_64), Windows (x86_64, mingw-w64) and macOS (arm64 and x86_64).
 `.github/workflows/build.yml` builds a Release executable on each (jobs `port-linux`, `port-windows`, and
-`port-macos` on `macos-15` and `macos-15-intel`), runs the attract mode headless for 60 seconds of retraces with the baserom, and
-uploads the executable (with `SDL3.dll` on Windows) as an artifact; no ROM data is ever uploaded. A Release build
-is `-DCMAKE_BUILD_TYPE=Release`; a Debug build has ASan and UBSan only on Linux (`SB64_SANITIZE`).
+`port-macos` on `macos-15` and `macos-15-intel`), packages it (below), runs the attract mode headless for 60 seconds
+of retraces from an unpacked copy of the package with the baserom beside the game, deletes the ROM, and uploads the
+package as an artifact; no ROM data is ever uploaded. A Release build is `-DCMAKE_BUILD_TYPE=Release`; a Debug
+build has ASan and UBSan only on Linux (`SB64_SANITIZE`).
 
 - **Linux:** stage 1 above (Fedora: `clang cmake ninja-build SDL3-devel mesa-libGL-devel`).
 - **Windows, cross-compiled from Fedora:** clang, lld and the mingw64 packages `mingw64-headers`, `mingw64-crt`,
@@ -772,18 +773,45 @@ is `-DCMAKE_BUILD_TYPE=Release`; a Debug build has ASan and UBSan only on Linux 
 - **Windows, native (MSYS2):** in the UCRT64 shell, `pacman -S git mingw-w64-ucrt-x86_64-{clang,lld,binutils,cmake,
   ninja,sdl3}`, then `cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang
   -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -DCMAKE_BUILD_TYPE=Release && cmake --build build-port -j4`. The Windows
-  build needs clang (the overlays' bss markers use `#pragma clang section`). To give the game to someone, copy
-  `sb64.exe` and `SDL3.dll` into a folder of their own; it needs nothing else from MSYS2.
+  build needs clang (the overlays' bss markers use `#pragma clang section`). To give the game to someone, make
+  its package ("Packages" below): `sb64.exe` and `SDL3.dll` need nothing else from MSYS2.
 - **macOS:** `brew install cmake ninja sdl3`, then `cmake -S port -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Release &&
-  cmake --build build-port -j4` (Apple clang). The executable uses Homebrew's `libSDL3.dylib`.
+  cmake --build build-port -j4` (Apple clang). The executable uses Homebrew's `libSDL3.dylib`; its package carries its own copy.
 
-Running is the same everywhere: `sb64 [path/to/rom.z64]`, or `SB64_ROM`, or a `rom.z64` beside the executable or in
-the current directory; the environment variables above work on every platform (on Windows, `set SB64_HIDDEN=1` in
+Running is the same everywhere: `sb64 [path/to/rom.z64]`, or `SB64_ROM`, or the first `rom.z64` of the source tree
+the port was built from (not in a packaged build), the game's folder (beside the executable; on macOS beside the
+`.app`), the data folder, and the current directory; a ROM that can't be opened or has the wrong SHA-1 is reported on
+stderr and, unless `SB64_HIDDEN` is set, in a message box; the environment variables above work on every platform (on Windows, `set SB64_HIDDEN=1` in
 `cmd`, or `$env:SB64_HIDDEN=1` in PowerShell). Settings, bindings, saves and screenshots go in the data folder
 ("Decisions"): the executable's folder when it is writable (a portable install), else `~/.local/share/sb64/`
 (Linux), `%APPDATA%\sb64\` (Windows) or `~/Library/Application Support/sb64/` (macOS). Text written by the port
 (frame hashes) is the same bytes on every host: the scripted replays give identical `SB64_FRAMEHASH` files on Linux
 and on Windows (under Wine).
+
+### Packages
+
+`port/package/package.sh` makes a ready-to-run package of a Release build configured with `-DSB64_PACKAGE=ON` (which
+drops the source tree's ROM lookup): a folder holding the game, the libraries it needs that the system lacks and a
+`README.txt` (`port/package/README-*.txt` with the controls of `keys.txt`: where the ROM goes, where settings and
+saves go, the keys), archived. It copies only those files, and fails if the folder holds anything ROM-like (by
+extension or by the N64 header), so a package never carries ROM data; the player supplies `rom.z64`.
+
+| platform | command | package |
+|---|---|---|
+| Linux | `package.sh linux build-port dist` | `sb64-linux-x86_64.tar.gz`: `sb64` (stripped), `README.txt`. SDL3 and OpenGL come from the system; the README names the glibc the build needs (CI's Fedora 43: 2.42) |
+| Windows | `package.sh windows build-port dist [dll-dir]` | `sb64-windows-x86_64.zip`: `sb64.exe`, `SDL3.dll`, `README.txt` (CRLF). Every DLL an executable or DLL of the package imports that isn't Windows' own is copied from the build folder or `dll-dir` (default: the folder of the `clang` in `PATH`, MSYS2's `/ucrt64/bin`); an import found nowhere fails. With MSYS2's UCRT64 clang, only `SDL3.dll` is needed |
+| macOS | `package.sh macos build-port dist` | `sb64-macos-<arch>.zip`: `SB64.app` (`Info.plist` with `io.github.sb64port.sb64`, `LSMinimumSystemVersion` the later of the executable's and SDL3's, `NSHighResolutionCapable`), Homebrew's `libSDL3.0.dylib` in `Contents/Frameworks` with its install name and the executable's reference rewritten to `@rpath` and the one rpath `@executable_path/../Frameworks`, signed ad hoc (`codesign -s -`), and `README.txt` (the ROM beside `SB64.app` or in `~/Library/Application Support/sb64/`; Control-click > Open the first time) |
+| macOS, both architectures | `package.sh macos-universal sb64-macos-arm64.zip sb64-macos-x86_64.zip dist` | `sb64-macos-universal.zip`: the two apps' executable and SDL3 joined by `lipo`, signed again |
+
+CI uploads each archive as the artifact of its name (`sb64-linux-x86_64`, `sb64-windows-x86_64`,
+`sb64-macos-arm64`, `sb64-macos-x86_64`, and `sb64-macos-universal` from the job `port-macos-universal`); GitHub
+wraps each in a zip of its own, so a download is unzipped once to reach the package. The Linux, Windows and
+per-architecture macOS jobs run the smoke test from the unpacked package with the ROM beside the game and no
+argument (Windows with MSYS2's folders out of `PATH`, macOS with Homebrew's SDL3 uninstalled), which tests the
+package's self-containment and its ROM lookup; the universal app is started without a ROM and must report it
+missing. On macOS a downloaded app is quarantined: Gatekeeper's first-run Open (or `xattr -dr
+com.apple.quarantine SB64.app`) also stops App Translocation, which would otherwise run the app from a temporary
+copy where the ROM beside it isn't found (the data folder's `rom.z64` is found either way).
 
 ## Settings (implemented)
 

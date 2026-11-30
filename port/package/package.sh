@@ -26,9 +26,14 @@ die() {
 readme() {
     local platform=$1 dir=$2 fullscreen=$3
     shift 3
-    local keys
-    keys=$(sed "s/@FULLSCREEN@/$fullscreen/" "$here/keys.txt")
-    awk -v keys="$keys" '{ if ( $0 == "@KEYS@" ) print keys; else print }' "$here/README-$platform.txt" > "$dir/README.txt"
+    local line
+    while IFS= read -r line; do
+        if [ "$line" = "@KEYS@" ]; then
+            sed "s/@FULLSCREEN@/$fullscreen/" "$here/keys.txt"
+        else
+            printf '%s\n' "$line"
+        fi
+    done < "$here/README-$platform.txt" > "$dir/README.txt"
     while [ $# -gt 0 ]; do
         sed -i.bak "s|@${1%%=*}@|${1#*=}|g" "$dir/README.txt"
         rm -f "$dir/README.txt.bak"
