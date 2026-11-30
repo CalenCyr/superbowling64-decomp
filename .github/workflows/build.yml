@@ -135,6 +135,7 @@ jobs:
         with:
           submodules: recursive
 
+      # no rpath in sdl3.pc (SDL_RPATH): the game's one run path is the AppImage's usr/lib
       - name: Build SDL3
         run: |
           mkdir -p /tmp/sdl3 && cd /tmp/sdl3
@@ -143,7 +144,7 @@ jobs:
           tar -xzf SDL3.tar.gz
           cmake -S SDL3-$SDL3_VERSION -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/sdl3 \
             -DCMAKE_INSTALL_LIBDIR=lib -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF \
-            -DSDL_EXAMPLES=OFF
+            -DSDL_EXAMPLES=OFF -DSDL_RPATH=OFF
           cmake --build build -j4
           cmake --install build
 

@@ -9,7 +9,8 @@ events to stderr), SB64_SECONDS (stop after that many seconds of retraces), SB64
 retrace: a retrace whenever no thread is ready), and the renderer's (hal_gfx.c): SB64_SCALE, SB64_HIDDEN, SB64_VSYNC,
 SB64_SHOT, SB64_SHOT_DIR, SB64_GFXDUMP (docs/porting.md, stage 3); and the input's (hal_input.c, in_sdl.c):
 SB64_PRESS, SB64_INPUT (stage 4); and the audio's (hal_ai.c): SB64_AUDIO, SB64_WAV (stage 5); SB64_SETTINGS, the
-settings file (settings.c; docs/porting.md, "Settings").
+settings file (settings.c; docs/porting.md, "Settings"). A packaged build (SB64_PACKAGE) also writes its messages to
+sb64.log in the data folder (hal_log.c).
 */
 
 #include <stdio.h>
