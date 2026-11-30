@@ -37,7 +37,6 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ULTRALIB}/inclu
 # overflow, as on the original; no FMA; plain char stays signed. gcc: no loop bounds inferred from undefined
 # behaviour, since the game indexes declared objects past a trailing [1] array (fat_table.entries).
 set(COMMON_FLAGS -std=gnu89 -fno-strict-aliasing -fwrapv -ffp-contract=off -fsigned-char
-    $<$<PLATFORM_ID:Linux>:-fno-pie>
     $<$<C_COMPILER_ID:GNU>:-fno-aggressive-loop-optimizations>
     -Wall -Wno-unused -Wno-pointer-sign -Wno-missing-braces -Wno-main -Wpointer-to-int-cast -Wint-to-pointer-cast
     $<$<C_COMPILER_ID:GNU>:-Wno-builtin-declaration-mismatch>
@@ -70,8 +69,12 @@ endif()
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_compile_options(-O0 -g)
 endif()
+# position-independent on Linux too, as Windows and macOS images are: globals and heap above 4 GB everywhere (user
+# ruling), so a pointer cut to 32 bits shows here as well
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    add_link_options(-no-pie)
+    include(CheckPIESupported)
+    check_pie_supported()
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
 
 # ---- sources -----------------------------------------------------------------------------------------------------

@@ -365,6 +365,12 @@ leave the matching build's bytes unchanged (`make gate`).
   platform, Linux included; `SB64_SETTINGS`, `SB64_INPUT` and `SB64_SAVES` still win. The port prints the folder it
   chose at startup (`sb64: data folder <path> (portable)`, or `(per-user, game folder not writable)`) and never
   copies files between the two.
+- **Platform defaults kept as built:** the libultra threads stay `ucontext` coroutines on macOS (deprecated there,
+  working on arm64 and x86_64; an assembly switch only if a macOS release breaks it); sanitizers stay on by default in
+  Debug only on Linux; Windows builds need clang (the overlay bss markers use `#pragma clang section`).
+- **Linux builds position-independent,** like Windows and macOS (no `-no-pie`/`-fno-pie`): the game's globals and
+  heap sit above 4 GB on every platform, so a pointer cut to 32 bits shows on Linux too. Frame hashes matched the
+  non-PIE build.
 
 ## Staged plan (recommended)
 
