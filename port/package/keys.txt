@@ -1,0 +1,13 @@
+Controls (keyboard; a gamepad works too, SDL's standard layout)
+  Stick           arrow keys (Left Shift: half deflection)
+  A / B / Z       X / C / Z
+  L / R           Q / E
+  Start           Return
+  D-pad           W A S D
+  C buttons       I J K L
+  Screenshot      F12
+  Fast forward    Tab (hold)
+  Fullscreen      @FULLSCREEN@
+All of these can be changed in input.cfg, which the game writes into its data folder on the first run. The other
+options (resolution, fullscreen, widescreen, 60 fps frame interpolation, skipping the intro, ...) are in
+settings.cfg beside it.

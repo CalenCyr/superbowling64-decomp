@@ -1,0 +1,304 @@
+#!/bin/bash
+# package.sh -- a ready-to-run package of a Release build of the port, for people who supply their own ROM
+#
+#   port/package/package.sh linux   <build-dir> <out-dir>               -> sb64-linux-x86_64.tar.gz
+#   port/package/package.sh windows <build-dir> <out-dir> [dll-dir]     -> sb64-windows-x86_64.zip
+#   port/package/package.sh macos   <build-dir> <out-dir>               -> sb64-macos-<arch>.zip (SB64.app)
+#   port/package/package.sh macos-universal <arm64.zip> <x86_64.zip> <out-dir> -> sb64-macos-universal.zip
+#
+# The build is a Release one configured with -DSB64_PACKAGE=ON (no ROM lookup in the source tree). Each package is
+# a folder holding the game, the libraries it needs that the system lacks, and README.txt (port/package/README-*.txt
+# with the controls), archived. windows: the DLLs the executable and its DLLs import, other than Windows' own, are
+# copied from the build directory or else dll-dir (default: the folder of the clang in PATH, MSYS2's bin); an import
+# found in neither fails. macos: SB64.app with SDL3 in Contents/Frameworks, every reference to it through @rpath,
+# ad-hoc signed. Nothing but the files named here is copied, and a package holding a ROM-like file (by extension or
+# by the N64 header) fails: no ROM data ever ships.
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+
+die() {
+    echo "package.sh: $*" >&2
+    exit 1
+}
+
+# README.txt for platform into dir: the template, with the controls and the values given as KEY=value
+readme() {
+    local platform=$1 dir=$2 fullscreen=$3
+    shift 3
+    local keys
+    keys=$(sed "s/@FULLSCREEN@/$fullscreen/" "$here/keys.txt")
+    awk -v keys="$keys" '{ if ( $0 == "@KEYS@" ) print keys; else print }' "$here/README-$platform.txt" > "$dir/README.txt"
+    while [ $# -gt 0 ]; do
+        sed -i.bak "s|@${1%%=*}@|${1#*=}|g" "$dir/README.txt"
+        rm -f "$dir/README.txt.bak"
+        shift
+    done
+    if grep -q '@[A-Z]*@' "$dir/README.txt"; then
+        die "README.txt: unfilled $(grep -o '@[A-Z]*@' "$dir/README.txt" | head -1)"
+    fi
+}
+
+# fails when the staged tree holds anything that looks like a ROM
+no_rom() {
+    local f
+    if [ -n "$(find "$1" -type f \( -iname '*.z64' -o -iname '*.n64' -o -iname '*.v64' -o -iname '*.rom' \) | head -1)" ]; then
+        die "a ROM-like file is in $1"
+    fi
+    while IFS= read -r f; do
+        # the N64 header's first word, in each byte order (.z64, .v64, .n64)
+        case $(head -c 4 "$f" | od -An -tx1 | tr -d ' \n') in
+        80371240 | 37804012 | 40123780) die "$f looks like an N64 ROM" ;;
+        esac
+    done < <(find "$1" -type f)
+}
+
+stage() {
+    rm -rf "$1"
+    mkdir -p "$1"
+}
+
+# ===== Linux =====
+
+package_linux() {
+    local build=$1 out=$2 name=sb64-linux-x86_64 glibc
+    [ -x "$build/sb64" ] || die "no $build/sb64"
+    stage "$out/$name"
+    cp "$build/sb64" "$out/$name/"
+    strip "$out/$name/sb64" 2>/dev/null || true
+    glibc=$(objdump -T "$out/$name/sb64" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -t. -k1,1n -k2,2n | tail -1)
+    readme linux "$out/$name" "Alt+Return" "GLIBC=$glibc"
+    no_rom "$out/$name"
+    tar -C "$out" -czf "$out/$name.tar.gz" "$name"
+    echo "package.sh: $out/$name.tar.gz"
+}
+
+# ===== Windows =====
+
+# Windows' own DLLs (and the API sets of the Universal CRT), which a package never carries
+is_system_dll() {
+    case $(echo "$1" | tr 'A-Z' 'a-z') in
+    api-ms-win-* | ext-ms-win-*) return 0 ;;
+    advapi32.dll | bcrypt.dll | cfgmgr32.dll | combase.dll | comdlg32.dll | crypt32.dll | d3d11.dll | d3d12.dll | \
+        dinput8.dll | dwmapi.dll | dxgi.dll | gdi32.dll | hid.dll | imm32.dll | kernel32.dll | kernelbase.dll | \
+        msvcrt.dll | ntdll.dll | ole32.dll | oleaut32.dll | opengl32.dll | setupapi.dll | shcore.dll | shell32.dll | \
+        shlwapi.dll | ucrtbase.dll | user32.dll | userenv.dll | uxtheme.dll | version.dll | winmm.dll | ws2_32.dll | \
+        xinput1_4.dll)
+        return 0
+        ;;
+    esac
+    return 1
+}
+
+pe_imports() {
+    objdump -p "$1" | sed -n 's/^[[:space:]]*DLL Name: //p' | tr -d '\r'
+}
+
+package_windows() {
+    local build=$1 out=$2 dlldir=${3:-} name=sb64-windows-x86_64 dir pe dll found changed
+    [ -f "$build/sb64.exe" ] || die "no $build/sb64.exe"
+    if [ -z "$dlldir" ] && command -v clang > /dev/null; then
+        dlldir=$(dirname "$(command -v clang)")
+    fi
+    dir=$out/$name
+    stage "$dir"
+    cp "$build/sb64.exe" "$dir/"
+    # the DLLs every PE in the package imports, until none is missing
+    changed=1
+    while [ $changed = 1 ]; do
+        changed=0
+        for pe in "$dir"/*.exe "$dir"/*.dll; do
+            [ -f "$pe" ] || continue
+            for dll in $(pe_imports "$pe"); do
+                if is_system_dll "$dll" || [ -n "$(find "$dir" -maxdepth 1 -iname "$dll" | head -1)" ]; then
+                    continue
+                fi
+                found=$(find "$build" -maxdepth 1 -iname "$dll" | head -1)
+                if [ -z "$found" ] && [ -n "$dlldir" ]; then
+                    found=$(find "$dlldir" -maxdepth 1 -iname "$dll" | head -1)
+                fi
+                [ -n "$found" ] || die "$(basename "$pe") imports $dll, which is neither Windows' nor found"
+                cp "$found" "$dir/"
+                echo "package.sh: bundled $(basename "$found") (imported by $(basename "$pe"))"
+                changed=1
+            done
+        done
+    done
+    readme windows "$dir" "Alt+Enter"
+    sed -i.bak 's/$/\r/' "$dir/README.txt" && rm -f "$dir/README.txt.bak"   # Notepad's line ends
+    no_rom "$dir"
+    for pe in "$dir"/*.exe "$dir"/*.dll; do
+        echo "package.sh: $(basename "$pe") imports $(pe_imports "$pe" | sort -u | paste -sd' ' -)"
+    done
+    rm -f "$out/$name.zip"
+    (cd "$out" && cmake -E tar cf "$name.zip" --format=zip "$name")
+    echo "package.sh: $out/$name.zip"
+}
+
+# ===== macOS =====
+
+# the lowest macOS version a Mach-O file runs on (LC_BUILD_VERSION's minos, or LC_VERSION_MIN_MACOSX's version)
+macho_minos() {
+    otool -l "$1" | awk '/LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX/ { want = 1 } want && ($1 == "minos" || $1 == "version") { print $2; exit }'
+}
+
+# the later of two versions
+version_max() {
+    printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1
+}
+
+info_plist() {
+    local minos=$1 build
+    build=$(git -C "$here" rev-list --count HEAD 2>/dev/null || echo 1)
+    cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>Super Bowling 64</string>
+    <key>CFBundleExecutable</key>
+    <string>sb64</string>
+    <key>CFBundleIdentifier</key>
+    <string>io.github.sb64port.sb64</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>SB64</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0</string>
+    <key>CFBundleVersion</key>
+    <string>$build</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.sports-games</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>$minos</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+</dict>
+</plist>
+EOF
+}
+
+# fails when a Mach-O file in the app refers to a library outside the system and the app
+check_macho_refs() {
+    local f bad
+    for f in "$1/Contents/MacOS/sb64" "$1"/Contents/Frameworks/*.dylib; do
+        bad=$(otool -L "$f" | tail -n +2 | awk '{ print $1 }' |
+            grep -v -E '^(/System/Library/|/usr/lib/|@rpath/|@executable_path/|@loader_path/)' || true)
+        [ -z "$bad" ] || die "$(basename "$f") refers to $bad"
+        echo "package.sh: $(basename "$f"): $(otool -L "$f" | tail -n +2 | awk '{ print $1 }' | paste -sd' ' -)"
+    done
+}
+
+sign_app() {
+    local dylib
+    for dylib in "$1"/Contents/Frameworks/*.dylib; do
+        codesign --force --sign - "$dylib"
+    done
+    codesign --force --sign - "$1"
+    codesign --verify --strict --verbose=2 "$1"
+}
+
+package_macos() {
+    local build=$1 out=$2 arch name dir app sdl sdlname rp minos
+    [ -x "$build/sb64" ] || die "no $build/sb64"
+    arch=$(lipo -archs "$build/sb64")
+    name=sb64-macos-$arch
+    dir=$out/$name
+    app=$dir/SB64.app
+    stage "$dir"
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
+    cp "$build/sb64" "$app/Contents/MacOS/sb64"
+    chmod u+w "$app/Contents/MacOS/sb64"
+    # SDL3 into Frameworks, under its install name's file name, found through @rpath
+    sdl=$(otool -L "$app/Contents/MacOS/sb64" | awk '/libSDL3/ { print $1; exit }')
+    [ -n "$sdl" ] || die "sb64 does not link SDL3"
+    sdlname=$(basename "$sdl")
+    case $sdl in
+    @rpath/*)
+        local found=""
+        for rp in $(otool -l "$build/sb64" | awk '$1 == "path" { print $2 }'); do
+            [ -f "$rp/$sdlname" ] && found=$rp/$sdlname && break
+        done
+        [ -n "$found" ] || die "$sdl is in none of sb64's rpaths"
+        cp -L "$found" "$app/Contents/Frameworks/$sdlname"
+        ;;
+    *) cp -L "$sdl" "$app/Contents/Frameworks/$sdlname" ;;
+    esac
+    chmod u+w "$app/Contents/Frameworks/$sdlname"
+    install_name_tool -id "@rpath/$sdlname" "$app/Contents/Frameworks/$sdlname"
+    install_name_tool -change "$sdl" "@rpath/$sdlname" "$app/Contents/MacOS/sb64"
+    for rp in $(otool -l "$app/Contents/MacOS/sb64" | awk '$1 == "path" { print $2 }'); do
+        install_name_tool -delete_rpath "$rp" "$app/Contents/MacOS/sb64"
+    done
+    install_name_tool -add_rpath "@executable_path/../Frameworks" "$app/Contents/MacOS/sb64"
+    strip -x "$app/Contents/MacOS/sb64" 2>/dev/null || true
+    check_macho_refs "$app"
+    minos=$(version_max "$(macho_minos "$app/Contents/MacOS/sb64")" "$(macho_minos "$app/Contents/Frameworks/$sdlname")")
+    info_plist "$minos" > "$app/Contents/Info.plist"
+    plutil -lint "$app/Contents/Info.plist"
+    sign_app "$app"
+    readme macos "$dir" "Option+Return" "ARCH=$arch" "MINOS=$minos"
+    no_rom "$dir"
+    rm -f "$out/$name.zip"
+    ditto -c -k --keepParent "$dir" "$out/$name.zip"
+    echo "package.sh: $out/$name.zip (macOS $minos or later)"
+}
+
+# one app holding both architectures, from the two per-architecture packages
+package_macos_universal() {
+    local arm=$1 intel=$2 out=$3 name=sb64-macos-universal tmp dir app a b f minos sdlname
+    tmp=$(mktemp -d)
+    ditto -x -k "$arm" "$tmp/arm64"
+    ditto -x -k "$intel" "$tmp/x86_64"
+    a=$tmp/arm64/sb64-macos-arm64/SB64.app
+    b=$tmp/x86_64/sb64-macos-x86_64/SB64.app
+    [ -d "$a" ] && [ -d "$b" ] || die "the packages hold no SB64.app"
+    dir=$out/$name
+    app=$dir/SB64.app
+    stage "$dir"
+    ditto "$a" "$app"
+    for f in Contents/MacOS/sb64 $(cd "$a" && ls Contents/Frameworks/*.dylib); do
+        [ -f "$b/$f" ] || die "$f is only in the arm64 app"
+        lipo -create "$a/$f" "$b/$f" -output "$app/$f"
+    done
+    sdlname=$(cd "$app/Contents/Frameworks" && ls *.dylib | head -1)
+    minos=$(version_max "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$a/Contents/Info.plist")" \
+        "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$b/Contents/Info.plist")")
+    /usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion $minos" "$app/Contents/Info.plist"
+    check_macho_refs "$app"
+    sign_app "$app"
+    readme macos "$dir" "Option+Return" "ARCH=Apple silicon and Intel" "MINOS=$minos"
+    no_rom "$dir"
+    rm -rf "$tmp"
+    rm -f "$out/$name.zip"
+    ditto -c -k --keepParent "$dir" "$out/$name.zip"
+    echo "package.sh: $out/$name.zip ($(lipo -archs "$app/Contents/MacOS/sb64"), macOS $minos or later; SDL: $sdlname)"
+}
+
+[ $# -ge 3 ] || die "usage: package.sh linux|windows|macos <build-dir> <out-dir> [dll-dir]; macos-universal <arm64.zip> <x86_64.zip> <out-dir>"
+platform=$1
+shift
+case $platform in
+macos-universal)
+    mkdir -p "$3"
+    out=$(cd "$3" && pwd)
+    package_macos_universal "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")" "$(cd "$(dirname "$2")" && pwd)/$(basename "$2")" "$out"
+    ;;
+linux | windows | macos)
+    mkdir -p "$2"
+    out=$(cd "$2" && pwd)
+    [ "$(cd "$1" && pwd)" != "$out" ] || die "the output folder is the build folder"
+    grep -q 'SB64_PACKAGE:BOOL=ON' "$1/CMakeCache.txt" 2>/dev/null ||
+        echo "package.sh: warning: $1 is not configured with -DSB64_PACKAGE=ON (it looks for the source tree's ROM)" >&2
+    grep -q 'CMAKE_BUILD_TYPE:STRING=Release' "$1/CMakeCache.txt" 2>/dev/null ||
+        echo "package.sh: warning: $1 is not a Release build" >&2
+    "package_$platform" "$1" "$out" "${3:-}"
+    ;;
+*) die "unknown platform $platform" ;;
+esac

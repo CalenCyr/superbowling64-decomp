@@ -3,7 +3,8 @@ main.c -- the port's entry point: loads the ROM, runs the game's main (which sta
 threads
 
 Usage: sb64 [rom.z64]. Environment: SB64_ROM (the ROM, when no argument is given; else rom.z64 in the source tree
-the port was built from, beside the executable, or in the current directory, the first that exists), SB64_TRACE (log the HAL's
+the port was built from, beside the executable (on macOS beside the .app), in the data folder, or in the current
+directory, the first that exists), SB64_TRACE (log the HAL's
 events to stderr), SB64_SECONDS (stop after that many seconds of retraces), SB64_FAST (no waiting for the 60 Hz
 retrace: a retrace whenever no thread is ready), and the renderer's (hal_gfx.c): SB64_SCALE, SB64_HIDDEN, SB64_VSYNC,
 SB64_SHOT, SB64_SHOT_DIR, SB64_GFXDUMP (docs/porting.md, stage 3); and the input's (hal_input.c, in_sdl.c):
@@ -14,7 +15,6 @@ settings file (settings.c; docs/porting.md, "Settings").
 #include <stdio.h>
 #include <stdlib.h>
 
-#include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_stdinc.h>
 
 #include "port/prelude.h"
@@ -28,20 +28,37 @@ const char *__lsan_default_suppressions( void ) {
     return "leak:libSDL3.so\n";
 }
 
-/* the default ROM: rom.z64 in the source tree, beside the executable, or in the current directory */
+/* whether path names a file that can be read */
+static int Port_Readable( const char *path ) {
+    FILE *f = fopen( path, "rb" );
+
+    if ( f == NULL ) {
+        return 0;
+    }
+    fclose( f );
+    return 1;
+}
+
+/* the default ROM, the first rom.z64 that exists: in the source tree (not in a packaged build), in the game's folder (beside the executable,
+   or on macOS beside the .app), in the data folder, else in the current directory */
 static const char *Port_DefaultRom( void ) {
     static char path[2048];
-    const char *base = SDL_GetBasePath();
-    FILE *f;
+    char dir[1024];
 
-    if ( ( f = fopen( SB64_ROOT "/rom.z64", "rb" ) ) != NULL ) {
-        fclose( f );
+#ifdef SB64_ROOT
+    if ( Port_Readable( SB64_ROOT "/rom.z64" ) ) {
         return SB64_ROOT "/rom.z64";
     }
-    if ( base != NULL ) {
-        SDL_snprintf( path, sizeof( path ), "%srom.z64", base );
-        if ( ( f = fopen( path, "rb" ) ) != NULL ) {
-            fclose( f );
+#endif
+    if ( Cfg_GameDir( dir, sizeof( dir ) ) ) {
+        SDL_snprintf( path, sizeof( path ), "%srom.z64", dir );
+        if ( Port_Readable( path ) ) {
+            return path;
+        }
+    }
+    if ( Cfg_DataDir( NULL, dir, sizeof( dir ) ) ) {
+        SDL_snprintf( path, sizeof( path ), "%srom.z64", dir );
+        if ( Port_Readable( path ) ) {
             return path;
         }
     }

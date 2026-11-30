@@ -58,5 +58,8 @@ int Cfg_Read( const char *path, const char *file,
    directory for the app sb64 (~/.local/share/sb64/ on Linux); it is chosen and printed on stderr at the first
    call */
 int Cfg_DataDir( const char *sub, char *out, int size );
+/* the game's folder, with a trailing separator, into out: the executable's, or on macOS the one holding the .app
+   bundle; 0 when SDL can't tell */
+int Cfg_GameDir( char *out, int size );
 
 #endif

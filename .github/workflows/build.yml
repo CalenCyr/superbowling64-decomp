@@ -3,7 +3,7 @@ name: Build
 # Push-only: the baserom deploy key must never be exposed to pull-request code.
 on:
   push:
-    branches: [main]
+    branches: [main, port-fixes-b]
   workflow_dispatch:
 
 permissions:
@@ -65,14 +65,16 @@ jobs:
           name: ${{ env.VERSION }}_report
           path: build/${{ env.VERSION }}/report.json
 
-  # ---- native port (docs/porting.md): a Release build per host, uploaded without any ROM data. The smoke test runs
-  # the attract mode headless for 60 s of retraces with the baserom, which is deleted afterwards and never uploaded.
+  # ---- native port (docs/porting.md, "Platforms"): a Release build per host, packaged for others to run by
+  # port/package/package.sh before any ROM is on the runner, then smoke-tested from an unpacked copy: the attract mode
+  # headless for 60 s of retraces with the baserom beside the game, which is deleted afterwards. Only the package is
+  # uploaded; no ROM data ever is.
   port-linux:
     runs-on: ubuntu-24.04
     container: fedora:43
     steps:
       - name: Install tools
-        run: dnf install -y git clang cmake ninja-build SDL3-devel mesa-libGL-devel mesa-dri-drivers xorg-x11-server-Xvfb xorg-x11-xauth findutils
+        run: dnf install -y git clang cmake ninja-build binutils tar gzip SDL3-devel mesa-libGL-devel mesa-dri-drivers xorg-x11-server-Xvfb xorg-x11-xauth findutils
 
       - uses: actions/checkout@v4
         with:
@@ -80,8 +82,11 @@ jobs:
 
       - name: Build
         run: |
-          cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
+          cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DSB64_PACKAGE=ON
           cmake --build build-port -j4
+
+      - name: Package
+        run: port/package/package.sh linux build-port dist
 
       - name: Fetch baserom
         uses: actions/checkout@v4
@@ -93,16 +98,18 @@ jobs:
 
       - name: Smoke test
         run: |
-          mkdir -p smoke && mv baserom/rom.z64 smoke/rom.z64 && rm -rf baserom
-          SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 SB64_SAVES=smoke/saves SB64_FRAMEHASH=smoke/hashes.txt \
-            xvfb-run -a build-port/sb64 smoke/rom.z64
-          echo "frames $(wc -l < smoke/hashes.txt), hashes $(sha1sum < smoke/hashes.txt | cut -c1-12)"
-          rm -rf smoke
+          mkdir -p smoke && tar -xzf dist/sb64-linux-x86_64.tar.gz -C smoke
+          mv baserom/rom.z64 smoke/sb64-linux-x86_64/rom.z64 && rm -rf baserom
+          cd smoke/sb64-linux-x86_64
+          SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 SB64_FRAMEHASH=../hashes.txt xvfb-run -a ./sb64
+          echo "frames $(wc -l < ../hashes.txt), hashes $(sha1sum < ../hashes.txt | cut -c1-12)"
+          cd ../.. && rm -rf smoke
 
       - uses: actions/upload-artifact@v4
         with:
           name: sb64-linux-x86_64
-          path: build-port/sb64
+          path: dist/sb64-linux-x86_64.tar.gz
+          if-no-files-found: error
 
   port-windows:
     runs-on: windows-latest
@@ -115,6 +122,7 @@ jobs:
           msystem: UCRT64
           install: >-
             git
+            unzip
             mingw-w64-ucrt-x86_64-clang
             mingw-w64-ucrt-x86_64-lld
             mingw-w64-ucrt-x86_64-binutils
@@ -129,9 +137,11 @@ jobs:
 
       - name: Build
         run: |
-          cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -DCMAKE_BUILD_TYPE=Release
+          cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -DCMAKE_BUILD_TYPE=Release -DSB64_PACKAGE=ON
           cmake --build build-port -j4
-          ls build-port/*.exe build-port/*.dll
+
+      - name: Package
+        run: port/package/package.sh windows build-port dist
 
       - name: Fetch baserom
         uses: actions/checkout@v4
@@ -141,24 +151,25 @@ jobs:
           path: baserom
           persist-credentials: false
 
-      # the runner has no OpenGL 3.3 driver: Mesa's software opengl32.dll from MSYS2, in a copy of the build only
+      # the runner has no OpenGL 3.3 driver: Mesa's software opengl32.dll from MSYS2, in the unpacked copy only. The
+      # game runs with MSYS2's folders out of PATH, so a DLL the package lacks fails here.
       - name: Smoke test
         run: |
-          mkdir -p smoke && mv baserom/rom.z64 smoke/rom.z64 && rm -rf baserom
-          cp build-port/sb64.exe build-port/SDL3.dll smoke/
-          cp /ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll smoke/ 2>/dev/null || cp /ucrt64/bin/opengl32.dll smoke/
-          for d in $(ldd smoke/libgallium_wgl.dll 2>/dev/null | grep -i ucrt64 | awk '{print $3}'); do cp "$d" smoke/; done
-          SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 SB64_SAVES=smoke/saves SB64_FRAMEHASH=smoke/hashes.txt \
-            GALLIUM_DRIVER=llvmpipe smoke/sb64.exe smoke/rom.z64
-          echo "frames $(wc -l < smoke/hashes.txt), hashes $(sha1sum < smoke/hashes.txt | cut -c1-12)"
-          rm -rf smoke
+          mkdir -p smoke && unzip -q dist/sb64-windows-x86_64.zip -d smoke
+          mv baserom/rom.z64 smoke/sb64-windows-x86_64/rom.z64 && rm -rf baserom
+          cp /ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll smoke/sb64-windows-x86_64/ 2>/dev/null || cp /ucrt64/bin/opengl32.dll smoke/sb64-windows-x86_64/
+          for d in $(ldd smoke/sb64-windows-x86_64/libgallium_wgl.dll 2>/dev/null | grep -i ucrt64 | awk '{print $3}'); do cp "$d" smoke/sb64-windows-x86_64/; done
+          cd smoke/sb64-windows-x86_64
+          PATH=/c/Windows/system32:/c/Windows SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 SB64_FRAMEHASH=../hashes.txt \
+            GALLIUM_DRIVER=llvmpipe ./sb64.exe
+          echo "frames $(wc -l < ../hashes.txt), hashes $(sha1sum < ../hashes.txt | cut -c1-12)"
+          cd ../.. && rm -rf smoke
 
       - uses: actions/upload-artifact@v4
         with:
           name: sb64-windows-x86_64
-          path: |
-            build-port/sb64.exe
-            build-port/SDL3.dll
+          path: dist/sb64-windows-x86_64.zip
+          if-no-files-found: error
 
   port-macos:
     strategy:
@@ -180,8 +191,11 @@ jobs:
 
       - name: Build
         run: |
-          cmake -S port -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S port -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Release -DSB64_PACKAGE=ON
           cmake --build build-port -j4
+
+      - name: Package
+        run: port/package/package.sh macos build-port dist
 
       - name: Fetch baserom
         uses: actions/checkout@v4
@@ -191,15 +205,58 @@ jobs:
           path: baserom
           persist-credentials: false
 
+      # without Homebrew's SDL3, from an unpacked copy, with the ROM beside SB64.app (where a player puts it)
       - name: Smoke test
         run: |
-          mkdir -p smoke && mv baserom/rom.z64 smoke/rom.z64 && rm -rf baserom
-          SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 SB64_SAVES=smoke/saves SB64_FRAMEHASH=smoke/hashes.txt \
-            build-port/sb64 smoke/rom.z64
+          brew uninstall --ignore-dependencies sdl3
+          mkdir -p smoke && ditto -x -k dist/sb64-macos-${{ matrix.arch }}.zip smoke
+          mv baserom/rom.z64 smoke/sb64-macos-${{ matrix.arch }}/rom.z64 && rm -rf baserom
+          app=smoke/sb64-macos-${{ matrix.arch }}/SB64.app
+          otool -L $app/Contents/MacOS/sb64
+          codesign --verify --strict $app
+          env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 \
+            SB64_FRAMEHASH=smoke/hashes.txt $app/Contents/MacOS/sb64
           echo "frames $(wc -l < smoke/hashes.txt), hashes $(shasum < smoke/hashes.txt | cut -c1-12)"
           rm -rf smoke
 
       - uses: actions/upload-artifact@v4
         with:
           name: sb64-macos-${{ matrix.arch }}
-          path: build-port/sb64
+          path: dist/sb64-macos-${{ matrix.arch }}.zip
+          if-no-files-found: error
+
+  # one app for Apple silicon and Intel, from the two packages (lipo); it starts without Homebrew and without a ROM
+  port-macos-universal:
+    needs: port-macos
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sb64-macos-*
+          path: in
+          merge-multiple: true
+
+      - name: Package
+        run: port/package/package.sh macos-universal in/sb64-macos-arm64.zip in/sb64-macos-x86_64.zip dist
+
+      - name: Start test
+        run: |
+          mkdir -p smoke && ditto -x -k dist/sb64-macos-universal.zip smoke
+          app=smoke/sb64-macos-universal/SB64.app
+          lipo -archs $app/Contents/MacOS/sb64
+          codesign --verify --strict $app
+          set +e
+          SB64_HIDDEN=1 $app/Contents/MacOS/sb64 2> smoke/err.txt
+          status=$?
+          set -e
+          cat smoke/err.txt
+          test $status = 1 && grep -q "cannot open the ROM" smoke/err.txt
+          rm -rf smoke
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sb64-macos-universal
+          path: dist/sb64-macos-universal.zip
+          if-no-files-found: error

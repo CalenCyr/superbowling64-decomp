@@ -6,9 +6,12 @@ handle's base, as libultra's is). The game's ROM addresses (fat_ROM_START, ...) 
 as values (port/include/port/native.h).
 */
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <SDL3/SDL_messagebox.h>
 
 #include "port/prelude.h"
 #include "fat.h"
@@ -76,30 +79,44 @@ static void Hal_Sha1( const u8 *data, u32 size, char hex[41] ) {
 
 /* ===== The image ===== */
 
+/* a ROM that can't be used: the message on stderr and, unless the window is hidden, in a message box (a game
+   started from a file manager has no terminal), then the exit */
+static void Hal_RomFail( const char *fmt, ... ) {
+    char msg[1024];
+    va_list ap;
+
+    va_start( ap, fmt );
+    vsnprintf( msg, sizeof( msg ), fmt, ap );
+    va_end( ap );
+    fprintf( stderr, "sb64: %s\n", msg );
+    if ( getenv( "SB64_HIDDEN" ) == NULL ) {
+        SDL_ShowSimpleMessageBox( SDL_MESSAGEBOX_ERROR, "Super Bowling 64", msg, NULL );
+    }
+    exit( 1 );
+}
+
 void hal_rom_init( const char *path ) {
     FILE *f = fopen( path, "rb" );
     char hex[41];
     long size;
 
     if ( f == NULL ) {
-        fprintf( stderr, "sb64: cannot open the ROM %s (give its path as the first argument, or set SB64_ROM)\n", path );
-        exit( 1 );
+        Hal_RomFail( "cannot open the ROM %s.\n\nPut your rom.z64 beside the game (see README.txt), give its path as "
+                     "the first argument, or set SB64_ROM.", path );
     }
     fseek( f, 0, SEEK_END );
     size = ftell( f );
     fseek( f, 0, SEEK_SET );
     hal_rom = malloc( size );
     if ( hal_rom == NULL || fread( hal_rom, 1, size, f ) != (size_t)size ) {
-        fprintf( stderr, "sb64: cannot read %s\n", path );
-        exit( 1 );
+        Hal_RomFail( "cannot read %s", path );
     }
     fclose( f );
     hal_romSize = (u32)size;
     Hal_Sha1( hal_rom, hal_romSize, hex );
     if ( strcmp( hex, HAL_ROM_SHA1 ) != 0 ) {
-        fprintf( stderr, "sb64: %s has SHA-1 %s, not the retail ROM's %s (a big-endian .z64)\n", path, hex,
-                 HAL_ROM_SHA1 );
-        exit( 1 );
+        Hal_RomFail( "%s has SHA-1 %s, not the retail ROM's %s (Super Bowling 64, USA, as a big-endian .z64)", path,
+                     hex, HAL_ROM_SHA1 );
     }
     hal_log( "hal_rom: %s, %u bytes, SHA-1 OK\n", path, hal_romSize );
 }

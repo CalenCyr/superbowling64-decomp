@@ -51,7 +51,7 @@ static void Cfg_Trim( char **s, char **end ) {
 
 /* the game's folder: the executable's, or on macOS the one that holds the .app bundle (SDL_GetBasePath gives the
    bundle's Contents/Resources/); with a trailing separator */
-static int Cfg_GameDir( char *out, int size ) {
+int Cfg_GameDir( char *out, int size ) {
     const char *base = SDL_GetBasePath();
     char *app;
 
