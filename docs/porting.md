@@ -349,6 +349,8 @@ leave the matching build's bytes unchanged (`make gate`).
 - **Widescreen is opt-in** (`aspect`); the original 4:3 stays the default.
 - **60 frames a second by interpolation is opt-in** (`frame_interpolation`); the original 30 stays the default, and
   the game's logic stays at 30 frames a second either way.
+- **Frame interpolation is one setting,** `frame_interpolation = 0 | 1 | display` (default 0): `1` draws one in-between
+  frame for 60 fps, `display` draws them at the display's refresh. There is no separate `frame_rate` key.
 
 ## Staged plan (recommended)
 
