@@ -300,7 +300,12 @@ void Cont_Thread( void *arg ) {
                 break;
             case CONT_REQ_MOTOR_INIT:
                 // R36: the original probes port 1 into the OSPfs of port 2
+#ifdef TARGET_NATIVE
+                /* the save path's check for a Rumble Pak in place of the Controller Pak (hal_input.c) */
+                cont_result = hal_pak_save_motor_init( &cont_siQueue, &cont_rumblePfs[1], 0 );
+#else
                 cont_result = osMotorInit( &cont_siQueue, &cont_rumblePfs[1], 0 );
+#endif
                 break;
             case CONT_REQ_FILE_STATE:
                 cont_result = osPfsFileState( &cont_pakPfs, cont_noteIndex, &cont_noteState );

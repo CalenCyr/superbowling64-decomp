@@ -7,9 +7,10 @@ cont_noteGameName and cont_noteExtName, NBWE), and the note is a file: <dir>/NBW
 preference directory for the app sb64 (Linux: ~/.local/share/sb64/saves/). No pak image, directory or inode
 table is modelled: each call gives the game the result it would give for that pak.
 
-  - The pak is in port n's controller while hal_input.c says so (hal_pak_inserted); otherwise every call reports
-    PFS_ERR_NOPACK, and a pak swapped since osPfsInitPak reports PFS_ERR_NEW_PACK. The pak's id is fixed per
-    port, so the game's check that the pak it loaded from is the one it saves to (save_pakId) holds across runs.
+  - The pak is in port n's controller while hal_input.c says so (hal_pak_inserted; with pak_mode = both, beside
+    the port's Rumble Pak); otherwise every call reports PFS_ERR_NOPACK, and a pak swapped since osPfsInitPak
+    reports PFS_ERR_NEW_PACK. The pak's id is fixed per port, so the game's check that the pak it loaded from is
+    the one it saves to (save_pakId) holds across runs.
   - The note exists while its file does. A file of another size is a damaged pak: osPfsInitPak reports
     PFS_ERR_ID_FATAL, which sends the game to its repair prompt; osPfsRepairId moves the file aside to
     NBWE-port<n>.bin.damaged, which leaves the pak empty, as a repair drops a broken note.
@@ -193,7 +194,7 @@ static s32 Hal_CheckPak( OSPfs *pfs ) {
     if ( port < 0 || port >= MAXCONTROLLERS || !( pfs->status & PFS_INITIALIZED ) ) {
         return PFS_ERR_INVALID;
     }
-    if ( hal_pak_inserted( port ) != HAL_PAK_CONTROLLER ) {
+    if ( !( hal_pak_inserted( port ) & HAL_PAK_CONTROLLER ) ) {
         return PFS_ERR_NOPACK;
     }
     if ( hal_pak_generation( port ) != hal_pakInitGeneration[port] ) {
@@ -211,6 +212,7 @@ static s32 Hal_IsGameNote( u16 company_code, u32 game_code, const u8 *game_name,
 
 s32 osPfsInitPak( OSMesgQueue *queue, OSPfs *pfs, s32 channel ) {
     u8 disk[HAL_NOTE_SIZE];
+    s32 pak;
 
     memset( pfs, 0, sizeof( *pfs ) );
     pfs->queue = queue;
@@ -218,13 +220,9 @@ s32 osPfsInitPak( OSMesgQueue *queue, OSPfs *pfs, s32 channel ) {
     if ( channel < 0 || channel >= MAXCONTROLLERS ) {
         return PFS_ERR_INVALID;
     }
-    switch ( hal_pak_inserted( channel ) ) {
-    case HAL_PAK_CONTROLLER:
-        break;
-    case HAL_PAK_RUMBLE:
-        return PFS_ERR_DEVICE;
-    default:
-        return PFS_ERR_NOPACK;
+    pak = hal_pak_inserted( channel );
+    if ( !( pak & HAL_PAK_CONTROLLER ) ) {
+        return pak & HAL_PAK_RUMBLE ? PFS_ERR_DEVICE : PFS_ERR_NOPACK;
     }
     hal_pakInitGeneration[channel] = hal_pak_generation( channel );
     if ( Hal_ReadNote( channel, disk ) == HAL_NOTE_DAMAGED ) {
@@ -246,7 +244,7 @@ s32 osPfsRepairId( OSPfs *pfs ) {
     if ( port < 0 || port >= MAXCONTROLLERS ) {
         return PFS_ERR_INVALID;
     }
-    if ( hal_pak_inserted( port ) != HAL_PAK_CONTROLLER ) {
+    if ( !( hal_pak_inserted( port ) & HAL_PAK_CONTROLLER ) ) {
         return PFS_ERR_NOPACK;
     }
     if ( Hal_ReadNote( port, disk ) == HAL_NOTE_DAMAGED ) {

@@ -9,8 +9,8 @@ device that deflects it further). A port is connected while a device is bound to
 Bindings come from the input config file (SB64_INPUT, or input.cfg in SDL's preference directory, ~/.local/share/
 sb64/ on Linux), whose lines override the defaults below; its format is in docs/porting.md (stage 4). The keyboard's
 state is kept from its key events rather than SDL's keyboard state, so that the events SB64_PRESS injects drive it
-the same way. Besides the N64 inputs, each port has a pak swap input (hal_input.c swaps the pak in its controller)
-and may own a Controller Pak (controller_pak).
+the same way. Besides the N64 inputs, each port may own a Controller Pak (controller_pak), and has a pak swap input
+(hal_input.c swaps the pak in its controller, with pak_mode = swap).
 */
 
 #include <ctype.h>
@@ -105,6 +105,7 @@ static int in_rumbleStrength = 100;     /* percent */
 static int in_deadzone = 0;             /* percent of each gamepad stick axis, before the game's own */
 static int in_stickRange = IN_STICK_RANGE;
 static unsigned in_controllerPaks = 1;  /* bit per port (0-based) whose controller holds a Controller Pak */
+static int in_paksTogether = 1;        /* pak_mode: both (1) or swap (0) */
 
 /* ===== Devices ===== */
 
@@ -255,6 +256,12 @@ static void IN_ConfigLine( char *line, const char *where ) {
         in_stickRange = SDL_clamp( atoi( value ), 1, 127 );
     } else if ( strcmp( s, "controller_pak" ) == 0 ) {
         IN_ParsePorts( value, where );
+    } else if ( strcmp( s, "pak_mode" ) == 0 ) {
+        if ( SDL_strcasecmp( value, "both" ) == 0 || SDL_strcasecmp( value, "swap" ) == 0 ) {
+            in_paksTogether = SDL_strcasecmp( value, "both" ) == 0;
+        } else {
+            fprintf( stderr, "sb64: %s: pak_mode: \"%s\" is not both or swap\n", where, value );
+        }
     } else if ( strcmp( s, "gamepad.stick" ) == 0 ) {
         in_padStick = SDL_strcasecmp( value, "right" ) == 0;
     } else if ( strncmp( s, "keyboard.", 9 ) == 0 || strncmp( s, "gamepad.", 8 ) == 0 ) {
@@ -516,6 +523,10 @@ void IN_Rumble( int port, int on ) {
 
 int IN_HasControllerPak( int port ) {
     return in_controllerPaks >> port & 1;
+}
+
+int IN_PaksTogether( void ) {
+    return in_paksTogether;
 }
 
 int IN_TakePakSwap( int port ) {

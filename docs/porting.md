@@ -400,7 +400,11 @@ leave the matching build's bytes unchanged (`make gate`).
      format, size, line and palette, selects the texels, which are decoded to RGBA8 (CI4 and CI8 through RGBA16 or
      IA16 palettes, I4, I8, RGBA16, IA16; 16-bit texels and palettes are host order after the stage 2 converters)
      and cached by source, palette, format, size and a hash of their bytes, since the game rewrites palettes and
-     texels in place. Unused textures are dropped after 120 tasks.
+     texels in place. Unused textures are dropped after 120 tasks. A tile's coordinates start at its upper-left
+     corner (`G_SETTILESIZE`), and a mask smaller than the tile wraps them every `1 << mask` texels even when the
+     tile clamps: such a texture is decoded as that one period and repeats, in S and T alike. `Txt_DrawGlyphs`
+     relies on it: it loads each glyph as an 8 x 16 sub-tile and draws it in copy mode from s, t = 0, 0, which the
+     masks wrap onto the glyph's first texel.
    - **Rectangles.** `G_FILLRECT` and `G_TEXRECT` (with its two `G_RDPHALF` words) become screen quads; in fill and
      copy modes the lower-right corner is inclusive and copy mode steps 4 texels a pixel. Copy mode draws texel 0
      as it is and drops alpha 0 under `G_AC_THRESHOLD`; fill mode draws the fill colour's first RGBA5551 pixel.
@@ -452,12 +456,12 @@ leave the matching build's bytes unchanged (`make gate`).
      `osContGetReadData` hands that sample to `Cont_Thread`. The gamepad stick (left by default) is scaled to
      ±80 (`stick_range`) after an optional dead zone (`deadzone`, 0 by default, since `Cont_ReadPads` applies
      the game's own of 6); the keyboard's stick keys give ±80, or ±40 with the half-tilt key.
-   - **Rumble.** A port whose gamepad can rumble owns a Rumble Pak: while it is the pak in the controller (stage 6),
+   - **Rumble.** A port whose gamepad can rumble owns a Rumble Pak: while it is in the controller (stage 6),
      `osMotorInit` succeeds, and each motor start or stop is an SDL rumble at `rumble_strength` (both motors) or
      off. The pulses are the game's own (`Cont_Thread`). Each start is bounded to 1 s should the game stop calling.
      `rumble = 0` hides every Rumble Pak.
    - **Paks.** The query status shows `CONT_CARD_ON` while a pak is in the controller (so game select's prompt
-     finds a pak put in later); which pak that is, and the Controller Pak, are stage 6's.
+     finds a pak put in later); which paks those are, and the Controller Pak, are stage 6's.
 
    **Controls** (defaults; the config file below changes them):
 
@@ -472,7 +476,7 @@ leave the matching build's bytes unchanged (`make gate`).
    | Start | Return | start |
    | D-pad | W A S D | D-pad |
    | C-buttons | I J K L (up, left, down, right) | right stick; also east = C-down, north = C-left |
-   | pak swap (stage 6; not an N64 button) | P | back |
+   | pak swap (stage 6, `pak_mode = swap`; not an N64 button) | P | back |
 
    In the game: Start leaves the title; A confirms and B goes back in the menus; in a throw, the stick moves the
    aim and then the stance, A confirms each, A at the swing releases the ball.
@@ -496,7 +500,8 @@ leave the matching build's bytes unchanged (`make gate`).
    rumble = 1
    rumble_strength = 100          # percent
    controller_pak = 1             # ports whose controller holds a Controller Pak (stage 6): 1,2 or none
-   keyboard.pak_swap = P          # stage 6: swap the pak in the keyboard's port
+   pak_mode = both                # stage 6: both paks in at once (both), or one at a time (swap)
+   keyboard.pak_swap = P          # stage 6, pak_mode = swap: swap the pak in the keyboard's port
    gamepad.pak_swap = back
    ```
 
@@ -515,7 +520,7 @@ leave the matching build's bytes unchanged (`make gate`).
    | `key.X`, `key.Left_Shift` | an SDL key-down event at the start and a key-up at the end, through the window's event queue (SDL scancode names, `_` for a space), so they drive the keyboard bindings like real keys |
    | `vpad.attach`, `vpad.detach` | plugs or unplugs a virtual SDL gamepad (it takes a port as a real one would, and can rumble) |
    | `vpad.south`, `vpad.leftx-32768`, `vpad.lefttrigger+32767` | holds a button or axis of the virtual gamepad |
-   | `pak.swap`, `2:pak.swap` | swaps the pak in port P's controller at `START` (stage 6) |
+   | `pak.swap`, `2:pak.swap` | swaps the pak in port P's controller at `START` (stage 6, `pak_mode = swap`) |
 
    A port named by a direct entry counts as connected. With `SB64_TRACE`, every change of a port's pad is logged
    (`hal_input: port 1 at retrace 1000: buttons 0x8000 stick 0,0`), as are gamepads plugged in or out and the
@@ -619,22 +624,30 @@ leave the matching build's bytes unchanged (`make gate`).
    - **Which ports have a Controller Pak:** port 1 by default; `controller_pak` in the input config file (stage 4)
      lists the ports (`controller_pak = 1, 2`), or `none`. A pak plugs into a controller: a port without one has no
      pak.
-   - **One pak at a time.** As on the N64, a controller holds one pak. A port that owns both a Controller Pak and a
-     Rumble Pak (a gamepad that can rumble) starts with the Controller Pak in, so the opening loads the settings;
-     the pak swap input (P on the keyboard's port, back on a gamepad; `keyboard.pak_swap`, `gamepad.pak_swap`;
-     `pak.swap` in `SB64_PRESS`) changes the one that is in, through half a second with none. On a port that owns
-     one pak, it pulls the pak out or puts it back. The game's own probes then ask for the pak they need: game
-     select's "To use the Rumble Pak insert it in the Controller and press any Button" (swap, then a button), and,
-     when the game saves with the Rumble Pak in, "Rumble Pak detected in Controller 1", "No Controller Pak detected
-     in Controller 1: Save / Cancel" and "Insert Controller Pak in Controller 1 and press any Button" (swap, then
-     Save and a button). A pak changed since `osPfsInitPak` reports `PFS_ERR_NEW_PACK`; `osPfsInitPak` on a Rumble
-     Pak reports `PFS_ERR_DEVICE`, and `osMotorInit` on a Controller Pak too.
+   - **Both paks at once** (`pak_mode = both`, the default). A port that owns both a Controller Pak and a Rumble
+     Pak (a gamepad that can rumble) has both in: the save probes (`osPfsInitPak` and the other Pfs calls) find the
+     Controller Pak and the rumble probe (`osMotorInit`, the motor's start and stop) the Rumble Pak, so the opening
+     loads the settings, game select finds the Rumble Pak, play rumbles and the results save, with no swapping and
+     no pak prompt. The save path (the opening's settings check and `Save_SaveSettings`) first asks
+     `Cont_Thread` whether a Rumble Pak is in instead of the Controller Pak (`CONT_REQ_MOTOR_INIT`); under
+     `TARGET_NATIVE` that request calls `hal_pak_save_motor_init`, which the Controller Pak answers as it would on
+     its own (`PFS_ERR_DEVICE`). The pak swap input does nothing in this mode.
+   - **One pak at a time** (`pak_mode = swap`). As on the N64, a controller holds one pak. A port that owns both
+     starts with the Controller Pak in, so the opening loads the settings; the pak swap input (P on the keyboard's
+     port, back on a gamepad; `keyboard.pak_swap`, `gamepad.pak_swap`; `pak.swap` in `SB64_PRESS`) changes the one
+     that is in, through half a second with none. On a port that owns one pak, it pulls the pak out or puts it
+     back. The game's own probes then ask for the pak they need: game select's "To use the Rumble Pak insert it in
+     the Controller and press any Button" (swap, then a button), and, when the game saves with the Rumble Pak in,
+     "Rumble Pak detected in Controller 1", "No Controller Pak detected in Controller 1: Save / Cancel" and "Insert
+     Controller Pak in Controller 1 and press any Button" (swap, then Save and a button). A pak changed since
+     `osPfsInitPak` reports `PFS_ERR_NEW_PACK`; `osPfsInitPak` on a Rumble Pak reports `PFS_ERR_DEVICE`, and
+     `osMotorInit` on a Controller Pak too.
    - **No Controller Pak** (`controller_pak = none`, or pulled out): the opening shows "No Controller Pak detected in
      Controller 1" and "Start without saving?"; the game then plays and never saves.
 
    **Resetting saves:** delete `NBWE-port<n>.bin` (the game then offers to create the note), or use the game's
    Controller Pak menu. With `SB64_TRACE`, the port logs the save directory, each write, delete and repair, each pak
-   swap and the pak in each controller as it changes.
+   swap and the paks in each controller as they change.
 7. **Cleanup toward B.** Native 2D drawing paths and the coroutine layer replaced with a host frame loop, as
    each one proves equivalent (the audio macros are direct calls since stage 5).
 

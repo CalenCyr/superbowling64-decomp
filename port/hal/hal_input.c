@@ -6,11 +6,14 @@ on the ports they took), and no controller elsewhere. A read samples every port 
 (osContStartReadData) and completes at once with the SI event, as the hardware's interrupt would; osContGetReadData
 then hands out that sample.
 
-Paks: each controller holds at most one pak at a time, as on the N64. A port can own a Controller Pak (the config's
-controller_pak; port 1 by default; its notes are hal_pak.c's) and a Rumble Pak (its gamepad's rumble, when it has
-one; the game's own code pulses it, Cont_Thread). A port that owns both starts with the Controller Pak in, and the
-pak swap input (or a pak.swap entry) changes the one that is in, through half a second with none; with one pak,
-it pulls the pak out or puts it back. The game's own probes and prompts then ask for the pak they need.
+Paks: a port can own a Controller Pak (the config's controller_pak; port 1 by default; its notes are hal_pak.c's)
+and a Rumble Pak (its gamepad's rumble, when it has one; the game's own code pulses it, Cont_Thread). By default
+(pak_mode = both) a port that owns both has both in at once: the save probes (osPfsInitPak and the Pfs calls)
+find the Controller Pak and the rumble probe (osMotorInit, the motor) the Rumble Pak, so nothing is swapped. With
+pak_mode = swap the controller holds one pak at a time, as on the N64: a port that owns both starts with the
+Controller Pak in, and the pak swap input (or a pak.swap entry) changes the one that is in, through half a second
+with none; with one pak, it pulls the pak out or puts it back. The game's own probes and prompts then ask for the
+pak they need.
 
 SB64_PRESS scripts input for testing, merged with the devices' (docs/porting.md, stage 4): entries of the form
 [P:]NAME[VALUE]@[+]START[+FRAMES], separated by commas or white space, or @path for a file of them (# comments).
@@ -423,6 +426,8 @@ s32 hal_pak_inserted( s32 port ) {
 
     if ( !Hal_Connected( port ) || hal_paks[port].pulled || hal_retrace_count() < hal_paks[port].swapEnd ) {
         pak = HAL_PAK_NONE;
+    } else if ( IN_PaksTogether() ) {
+        pak = ( hasCp ? HAL_PAK_CONTROLLER : 0 ) | ( hasRp ? HAL_PAK_RUMBLE : 0 );
     } else if ( hasRp && ( hal_paks[port].wantRumble || !hasCp ) ) {
         pak = HAL_PAK_RUMBLE;
     } else if ( hasCp ) {
@@ -431,7 +436,8 @@ s32 hal_pak_inserted( s32 port ) {
         pak = HAL_PAK_NONE;
     }
     if ( pak != hal_paks[port].last ) {
-        static const char *const names[] = { "no pak", "a Controller Pak", "a Rumble Pak" };
+        static const char *const names[] = { "no pak", "a Controller Pak", "a Rumble Pak",
+                                             "a Controller Pak and a Rumble Pak" };
 
         hal_log( "hal_input: port %d holds %s (retrace %u)\n", port + 1, names[pak], hal_retrace_count() );
         hal_paks[port].last = pak;
@@ -445,8 +451,12 @@ u32 hal_pak_generation( s32 port ) {
     return hal_paks[port].generation;
 }
 
-/* the player's hand at port's pak slot: the other pak in, or the one pak out or back in */
+/* the player's hand at port's pak slot (pak_mode = swap): the other pak in, or the one pak out or back in */
 static void Hal_PakSwap( s32 port ) {
+    if ( IN_PaksTogether() ) {
+        hal_log( "hal_input: port %d pak swap ignored: pak_mode is both\n", port + 1 );
+        return;
+    }
     if ( IN_HasControllerPak( port ) && IN_HasRumble( port ) ) {
         hal_paks[port].wantRumble = !hal_paks[port].wantRumble;
         hal_paks[port].pulled = FALSE;
@@ -459,27 +469,39 @@ static void Hal_PakSwap( s32 port ) {
     hal_log( "hal_input: port %d pak swap at retrace %u\n", port + 1, hal_retrace_count() );
 }
 
-/* ===== Rumble Pak: a gamepad's rumble, while it is the pak in ===== */
+/* ===== Rumble Pak: a gamepad's rumble, while it is in ===== */
 
 s32 osMotorInit( OSMesgQueue *mq, OSPfs *pfs, int channel ) {
+    s32 pak;
+
     pfs->queue = mq;
     pfs->channel = channel;
     pfs->status = 0;
     if ( channel < 0 || channel >= MAXCONTROLLERS ) {
         return PFS_ERR_INVALID;
     }
-    switch ( hal_pak_inserted( channel ) ) {
-    case HAL_PAK_RUMBLE:
+    pak = hal_pak_inserted( channel );
+    if ( pak & HAL_PAK_RUMBLE ) {
         return 0;
-    case HAL_PAK_CONTROLLER:
-        return PFS_ERR_DEVICE;
-    default:
-        return PFS_ERR_NOPACK;
     }
+    return pak & HAL_PAK_CONTROLLER ? PFS_ERR_DEVICE : PFS_ERR_NOPACK;
+}
+
+/* the save path (the opening's settings check, Save_SaveSettings) probes for a Rumble Pak first, to ask the player
+   to put the Controller Pak in in its place; with both paks in at once there is nothing to swap, so the Controller
+   Pak answers the probe as it would on its own. The call still sets up pfs as osMotorInit does (the R36 probe of
+   port 1 into port 2's OSPfs). */
+s32 hal_pak_save_motor_init( OSMesgQueue *mq, OSPfs *pfs, int channel ) {
+    s32 result = osMotorInit( mq, pfs, channel );
+
+    if ( result == 0 && ( hal_pak_inserted( channel ) & HAL_PAK_CONTROLLER ) ) {
+        return PFS_ERR_DEVICE;
+    }
+    return result;
 }
 
 s32 __osMotorAccess( OSPfs *pfs, s32 flag ) {
-    if ( pfs->channel < 0 || pfs->channel >= MAXCONTROLLERS || hal_pak_inserted( pfs->channel ) != HAL_PAK_RUMBLE ) {
+    if ( pfs->channel < 0 || pfs->channel >= MAXCONTROLLERS || !( hal_pak_inserted( pfs->channel ) & HAL_PAK_RUMBLE ) ) {
         return PFS_ERR_NOPACK;
     }
     IN_Rumble( pfs->channel, flag == MOTOR_START );

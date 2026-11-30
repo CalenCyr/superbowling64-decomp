@@ -81,13 +81,17 @@ void hal_gfx_shutdown( void );
 void hal_input_init( void );
 s32 hal_input_poll( void );                 /* the window's and the devices' events; FALSE once it was closed */
 void hal_input_shutdown( void );
-/* the pak in port's controller (0-based), and a count that changes whenever that changes (a swap, a gamepad
-   plugged in or out) */
+/* the paks in port's controller (0-based), a mask of HAL_PAK_CONTROLLER and HAL_PAK_RUMBLE (both with pak_mode =
+   both), and a count that changes whenever that changes (a swap, a gamepad plugged in or out) */
 #define HAL_PAK_NONE        0
 #define HAL_PAK_CONTROLLER  1
 #define HAL_PAK_RUMBLE      2
+#define HAL_PAK_BOTH        ( HAL_PAK_CONTROLLER | HAL_PAK_RUMBLE )
 s32 hal_pak_inserted( s32 port );
 u32 hal_pak_generation( s32 port );
+/* osMotorInit for the save path's check (Cont_Thread's CONT_REQ_MOTOR_INIT) whether a Rumble Pak is in instead of
+   the Controller Pak: with both in, the Controller Pak answers (PFS_ERR_DEVICE) */
+s32 hal_pak_save_motor_init( OSMesgQueue *mq, OSPfs *pfs, int channel );
 
 /* hal_ai.c: the audio interface on an SDL audio stream (SB64_AUDIO, SB64_WAV); the device opens at
    osAiSetFrequency */
