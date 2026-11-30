@@ -88,7 +88,7 @@ void hal_log( const char *fmt, ... ) {
         return;
     }
     va_start( args, fmt );
-    vfprintf( stderr, fmt, args );
+    hal_vprint( fmt, args );
     va_end( args );
 }
 
@@ -135,8 +135,7 @@ static halThread_t *Hal_Find( OSThread *t ) {
             return &hal_threads[i];
         }
     }
-    fprintf( stderr, "hal_os: unknown thread %p\n", (void *)t );
-    abort();
+    hal_panic( "hal_os: unknown thread %p", (void *)t );
 }
 
 /* ===== Switching ===== */
@@ -203,8 +202,7 @@ void osCreateThread( OSThread *t, OSId id, void ( *entry )( void * ), void *arg,
     halThread_t *h;
 
     if ( hal_numThreads == HAL_MAX_THREADS ) {
-        fprintf( stderr, "hal_os: too many threads\n" );
-        abort();
+        hal_panic( "hal_os: too many threads" );
     }
     h = &hal_threads[hal_numThreads++];
     memset( t, 0, sizeof( *t ) );
@@ -218,8 +216,7 @@ void osCreateThread( OSThread *t, OSId id, void ( *entry )( void * ), void *arg,
     h->stack = NULL;
     h->fiber = CreateFiber( HAL_STACK_SIZE, Hal_FiberStart, NULL );
     if ( h->fiber == NULL ) {
-        fprintf( stderr, "hal_os: CreateFiber failed (%lu)\n", (unsigned long)GetLastError() );
-        abort();
+        hal_panic( "hal_os: CreateFiber failed (%lu)", (unsigned long)GetLastError() );
     }
 #else
     h->stack = malloc( HAL_STACK_SIZE );
@@ -318,8 +315,7 @@ s32 osRecvMesg( OSMesgQueue *mq, OSMesg *msg, s32 flag ) {
             return -1;
         }
         if ( hal_running == NULL ) {
-            fprintf( stderr, "hal_os: blocking receive outside a thread\n" );
-            abort();
+            hal_panic( "hal_os: blocking receive outside a thread" );
         }
         hal_running->state = OS_STATE_WAITING;
         Hal_Enqueue( &mq->mtqueue, hal_running );
@@ -552,8 +548,7 @@ void hal_os_run( void ) {
 
 #ifdef HAL_FIBERS
     if ( ( hal_schedFiber = ConvertThreadToFiber( NULL ) ) == NULL ) {
-        fprintf( stderr, "hal_os: ConvertThreadToFiber failed (%lu)\n", (unsigned long)GetLastError() );
-        abort();
+        hal_panic( "hal_os: ConvertThreadToFiber failed (%lu)", (unsigned long)GetLastError() );
     }
 #endif
     hal_startTime = Hal_Now();

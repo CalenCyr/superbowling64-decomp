@@ -26,7 +26,7 @@ pause_on_focus_loss.
 #include "port/inputdev.h"
 #include "port/settings.h"
 
-void hal_log( const char *fmt, ... );
+#include "port/log.h"
 
 #define IN_MAX_BINDS    4
 
@@ -214,8 +214,8 @@ static int IN_Bind( int gamepad, int input, const char *list, const char *where 
             int ok = n < IN_MAX_BINDS && ( gamepad ? IN_ParseSrc( s, &in_padBinds[input][n] )
                                                    : IN_ParseKey( s, &in_keyBinds[input][n] ) );
             if ( !ok ) {
-                fprintf( stderr, "sb64: %s: no %s input \"%s\" (or more than %d)\n", where,
-                         gamepad ? "gamepad" : "keyboard", s, IN_MAX_BINDS );
+                hal_print( "sb64: %s: no %s input \"%s\" (or more than %d)\n", where,
+                           gamepad ? "gamepad" : "keyboard", s, IN_MAX_BINDS );
                 return 0;
             }
             n++;
@@ -238,7 +238,7 @@ static void IN_ParsePorts( const char *value, const char *where ) {
         if ( port >= 1 && port <= IN_PORTS ) {
             in_controllerPaks |= 1u << ( port - 1 );
         } else if ( SDL_strcasecmp( p, "none" ) != 0 ) {
-            fprintf( stderr, "sb64: %s: controller_pak: no port \"%s\"\n", where, p );
+            hal_print( "sb64: %s: controller_pak: no port \"%s\"\n", where, p );
         }
     }
 }
@@ -289,8 +289,8 @@ static void IN_BindHotkey( int gamepad, int hotkey, const char *list, const char
             }
         }
         if ( !ok ) {
-            fprintf( stderr, "sb64: %s: no %s input \"%s\" (or more than %d)\n", where,
-                     gamepad ? "gamepad" : "keyboard", p, IN_MAX_BINDS );
+            hal_print( "sb64: %s: no %s input \"%s\" (or more than %d)\n", where,
+                       gamepad ? "gamepad" : "keyboard", p, IN_MAX_BINDS );
             return;
         }
         n++;
@@ -340,7 +340,7 @@ static void IN_ConfigLine( const char *s, const char *value, const char *where )
         if ( SDL_strcasecmp( value, "both" ) == 0 || SDL_strcasecmp( value, "swap" ) == 0 ) {
             in_paksTogether = SDL_strcasecmp( value, "both" ) == 0;
         } else {
-            fprintf( stderr, "sb64: %s: pak_mode: \"%s\" is not both or swap\n", where, value );
+            hal_print( "sb64: %s: pak_mode: \"%s\" is not both or swap\n", where, value );
         }
     } else if ( strcmp( s, "gamepad.stick" ) == 0 ) {
         in_padStick = SDL_strcasecmp( value, "right" ) == 0;
@@ -357,12 +357,12 @@ static void IN_ConfigLine( const char *s, const char *value, const char *where )
               i++ ) {
         }
         if ( i == ( gamepad ? IN_NUM_PAD_INPUTS : IN_NUM_INPUTS ) ) {
-            fprintf( stderr, "sb64: %s: no N64 input \"%s\"\n", where, s );
+            hal_print( "sb64: %s: no N64 input \"%s\"\n", where, s );
             return;
         }
         IN_Bind( gamepad, i, value, where );
     } else {
-        fprintf( stderr, "sb64: %s: unknown setting \"%s\"\n", where, s );
+        hal_print( "sb64: %s: unknown setting \"%s\"\n", where, s );
     }
 }
 
@@ -437,7 +437,7 @@ static void IN_AddPad( SDL_JoystickID id ) {
         return;
     }
     if ( ( in_pads[port].pad = SDL_OpenGamepad( id ) ) == NULL ) {
-        fprintf( stderr, "sb64: cannot open gamepad %u: %s\n", (unsigned)id, SDL_GetError() );
+        hal_print( "sb64: cannot open gamepad %u: %s\n", (unsigned)id, SDL_GetError() );
         return;
     }
     in_pads[port].id = id;
@@ -500,7 +500,7 @@ void IN_Init( int background ) {
         SDL_SetHint( SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1" );
     }
     if ( !SDL_InitSubSystem( SDL_INIT_GAMEPAD ) ) {
-        fprintf( stderr, "sb64: no gamepads: %s\n", SDL_GetError() );
+        hal_print( "sb64: no gamepads: %s\n", SDL_GetError() );
         return;
     }
     if ( ( ids = SDL_GetGamepads( &count ) ) != NULL ) {
@@ -768,7 +768,7 @@ int IN_VirtualPad( int attach ) {
     desc.Rumble = IN_VirtualRumble;
     if ( ( in_virtualId = SDL_AttachVirtualJoystick( &desc ) ) == 0 ||
          ( in_virtualJoystick = SDL_OpenJoystick( in_virtualId ) ) == NULL ) {
-        fprintf( stderr, "sb64: no virtual gamepad: %s\n", SDL_GetError() );
+        hal_print( "sb64: no virtual gamepad: %s\n", SDL_GetError() );
         in_virtualId = 0;
         return 0;
     }

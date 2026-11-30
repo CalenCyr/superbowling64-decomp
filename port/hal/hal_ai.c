@@ -104,7 +104,7 @@ static void Ai_OpenDevice( void ) {
     int periodFrames;
 
     if ( !SDL_InitSubSystem( SDL_INIT_AUDIO ) ) {
-        fprintf( stderr, "sb64: no audio: %s\n", SDL_GetError() );
+        hal_print( "sb64: no audio: %s\n", SDL_GetError() );
         return;
     }
     spec.format = SDL_AUDIO_S16;
@@ -112,7 +112,7 @@ static void Ai_OpenDevice( void ) {
     spec.freq = (int)ai_rate;
     ai_stream = SDL_OpenAudioDeviceStream( SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, Ai_StreamRequest, NULL );
     if ( ai_stream == NULL ) {
-        fprintf( stderr, "sb64: no audio device: %s\n", SDL_GetError() );
+        hal_print( "sb64: no audio device: %s\n", SDL_GetError() );
         SDL_QuitSubSystem( SDL_INIT_AUDIO );
         return;
     }
@@ -155,9 +155,9 @@ static u32 Ai_Pending( void ) {
 }
 
 static void Ai_Report( void ) {
-    fprintf( stderr, "hal_ai: %u frames, %.1f s queued (%s), osAiGetLength %u..%u samples, %u full, %d underruns\n",
-             ai_frames, (double)ai_queued / ( ai_rate ? ai_rate : 1 ), ai_stream != NULL ? "device" : "virtual clock",
-             ai_lengthMinAll == ~0u ? 0 : ai_lengthMinAll, ai_lengthMaxAll, ai_full, SDL_GetAtomicInt( &ai_starved ) );
+    hal_print( "hal_ai: %u frames, %.1f s queued (%s), osAiGetLength %u..%u samples, %u full, %d underruns\n",
+               ai_frames, (double)ai_queued / ( ai_rate ? ai_rate : 1 ), ai_stream != NULL ? "device" : "virtual clock",
+               ai_lengthMinAll == ~0u ? 0 : ai_lengthMinAll, ai_lengthMaxAll, ai_full, SDL_GetAtomicInt( &ai_starved ) );
 }
 
 /* ===== libultra's AI calls ===== */
@@ -330,7 +330,7 @@ void hal_audio_init( void ) {
     if ( wav != NULL && *wav != '\0' ) {
         ai_wav = fopen( wav, "wb" );
         if ( ai_wav == NULL ) {
-            fprintf( stderr, "sb64: cannot write %s\n", wav );
+            hal_print( "sb64: cannot write %s\n", wav );
         }
     }
 }

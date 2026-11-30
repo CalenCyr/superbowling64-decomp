@@ -79,8 +79,7 @@ _Static_assert( sizeof( ADPCM_STATE ) == 16 * sizeof( s16 ), "ADPCM_STATE is one
 _Static_assert( N_DMEM_MAIN_R == N_DMEM_MAIN_L + ADSP_FRAME_BYTES, "the main bus's channels are adjacent" );
 
 static void Adsp_Fail( const char *what, u32 a, u32 b ) {
-    fprintf( stderr, "hal_adsp: %s (0x%X, 0x%X)\n", what, a, b );
-    abort();
+    hal_panic( "hal_adsp: %s (0x%X, 0x%X)", what, a, b );
 }
 
 /* DMEM bytes [addr, addr + count), bounds-checked */

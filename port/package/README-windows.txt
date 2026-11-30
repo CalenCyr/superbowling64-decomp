@@ -11,10 +11,13 @@ Running
   3. Double-click sb64.exe.
   Or give the ROM's path on the command line: sb64.exe C:\path\to\rom.z64 (or set SB64_ROM).
   Windows SmartScreen may warn about an unsigned program: "More info" > "Run anyway".
+  The game opens no console window. Its messages go to sb64.log in its data folder (below), and also to the
+  Command Prompt or PowerShell window it is started from. An error that stops the game is shown in a message box.
 
 Files the game writes (its data folder)
-  The folder holding sb64.exe, when it can write there: settings.cfg, input.cfg, saves\ (Controller Pak saves)
-  and screenshots\. Otherwise they go in %APPDATA%\sb64\.
+  The folder holding sb64.exe, when it can write there: settings.cfg, input.cfg, saves\ (Controller Pak saves),
+  screenshots\ and sb64.log (the game's messages, written anew at each start). Otherwise they go in
+  %APPDATA%\sb64\.
 
 @KEYS@
 

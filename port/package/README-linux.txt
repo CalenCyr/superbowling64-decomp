@@ -18,7 +18,8 @@ Running
   3. Run ./sb64 (or ./sb64 /path/to/rom.z64, or set SB64_ROM).
 
 Files the game writes (its data folder)
-  The folder holding sb64, when it can write there: settings.cfg, input.cfg, saves/ (Controller Pak saves) and
-  screenshots/. Otherwise they go in ~/.local/share/sb64/.
+  The folder holding sb64, when it can write there: settings.cfg, input.cfg, saves/ (Controller Pak saves),
+  screenshots/ and sb64.log (the game's messages, written anew at each start). Otherwise they go in
+  ~/.local/share/sb64/.
 
 @KEYS@

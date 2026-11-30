@@ -38,8 +38,7 @@ _Static_assert( sizeof( Vtx ) == sizeof( vtx_disk_t ), "Vtx layout" );
 _Static_assert( offsetof( fileRefB_t, scroll ) == offsetof( fileRefB_disk_t, scroll ), "material layout" );
 
 static void Hal_Fail( s16 index, const char *what, u32 value ) {
-    fprintf( stderr, "hal_files: file 0x%X: %s (0x%X)\n", index, what, value );
-    abort();
+    hal_panic( "hal_files: file 0x%X: %s (0x%X)", index, what, value );
 }
 
 /* offset off, with need bytes after it, inside a file of size bytes */

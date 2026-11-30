@@ -2,6 +2,7 @@
 # package.sh -- a ready-to-run package of a Release build of the port, for people who supply their own ROM
 #
 #   port/package/package.sh linux   <build-dir> <out-dir>               -> sb64-linux-x86_64.tar.gz
+#   port/package/package.sh appimage <build-dir> <out-dir>              -> sb64-linux-x86_64/sb64-linux-x86_64.AppImage
 #   port/package/package.sh windows <build-dir> <out-dir> [dll-dir]     -> sb64-windows-x86_64.zip
 #   port/package/package.sh macos   <build-dir> <out-dir>               -> sb64-macos-<arch>.zip (SB64.app)
 #   port/package/package.sh macos-universal <arm64.zip> <x86_64.zip> <out-dir> -> sb64-macos-universal.zip
@@ -10,7 +11,9 @@
 # a folder holding the game, the libraries it needs that the system lacks, and README.txt (port/package/README-*.txt
 # with the controls), archived. windows: the DLLs the executable and its DLLs import, other than Windows' own, are
 # copied from the build directory or else dll-dir (default: the folder of the clang in PATH, MSYS2's bin); an import
-# found in neither fails. macos: SB64.app with SDL3 in Contents/Frameworks, every reference to it through @rpath,
+# found in neither fails. appimage: an AppImage (appimagetool and its runtime pinned, downloaded and checked) holding
+# the game and the SDL3 it was built against, leaving glibc and the GL driver to the host, with README.txt beside it.
+# macos: SB64.app with SDL3 in Contents/Frameworks, every reference to it through @rpath,
 # ad-hoc signed. Nothing but the files named here is copied, and a package holding a ROM-like file (by extension or
 # by the N64 header) fails: no ROM data ever ships.
 set -euo pipefail
@@ -78,6 +81,105 @@ package_linux() {
     no_rom "$out/$name"
     tar -C "$out" -czf "$out/$name.tar.gz" "$name"
     echo "package.sh: $out/$name.tar.gz"
+}
+
+# ===== Linux AppImage =====
+
+# the AppImage tools, pinned and checked by SHA-256: appimagetool and the type-2 runtime it puts in front of the image
+APPIMAGETOOL_URL=https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+APPIMAGETOOL_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+APPIMAGE_RUNTIME_URL=https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+APPIMAGE_RUNTIME_SHA256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+
+# url into file unless file is there with the checksum
+fetch() {
+    local url=$1 sum=$2 file=$3
+    if [ ! -f "$file" ] || ! echo "$sum  $file" | sha256sum -c --status; then
+        curl -fsSL -o "$file.part" "$url" || die "can't download $url"
+        echo "$sum  $file.part" | sha256sum -c --status || die "$url: wrong SHA-256"
+        mv "$file.part" "$file"
+    fi
+}
+
+# the shared libraries an ELF file needs (DT_NEEDED)
+elf_needed() {
+    readelf -d "$1" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'
+}
+
+# what an AppImage leaves to the host: glibc's libraries and the GL driver's (the graphics stack must be the host's)
+is_host_lib() {
+    case $1 in
+    libc.so.* | libm.so.* | libdl.so.* | libpthread.so.* | librt.so.* | ld-linux*.so.* | libGL.so.* | libEGL.so.* | \
+        libOpenGL.so.* | libGLX.so.*)
+        return 0
+        ;;
+    esac
+    return 1
+}
+
+# the latest glibc version ELF files ask for
+elf_glibc() {
+    objdump -T "$@" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -u -t. -k1,1n -k2,2n | tail -1
+}
+
+package_appimage() {
+    local build=$1 out=$2 name=sb64-linux-x86_64 tools appdir sdldir lib needed glibc rp f
+    [ -x "$build/sb64" ] || die "no $build/sb64"
+    tools=${SB64_APPIMAGE_TOOLS:-$out/.appimage-tools}
+    mkdir -p "$tools"
+    fetch "$APPIMAGETOOL_URL" "$APPIMAGETOOL_SHA256" "$tools/appimagetool-x86_64.AppImage"
+    fetch "$APPIMAGE_RUNTIME_URL" "$APPIMAGE_RUNTIME_SHA256" "$tools/runtime-x86_64"
+    # appimagetool is itself an AppImage: extracted, it runs without FUSE (containers)
+    if [ ! -x "$tools/squashfs-root/AppRun" ]; then
+        chmod +x "$tools/appimagetool-x86_64.AppImage"
+        (cd "$tools" && ./appimagetool-x86_64.AppImage --appimage-extract > /dev/null)
+    fi
+    rp=$(readelf -d "$build/sb64" | sed -n -E 's/.*\((RUNPATH|RPATH)\).*\[(.*)\]/\2/p')
+    [ "$rp" = '$ORIGIN/../lib' ] || die "$build/sb64's run path is '$rp', not \$ORIGIN/../lib (a Linux SB64_PACKAGE build sets it)"
+    appdir=$out/$name.AppDir
+    stage "$appdir"
+    mkdir -p "$appdir/usr/bin" "$appdir/usr/lib" "$appdir/usr/share/applications" \
+        "$appdir/usr/share/icons/hicolor/scalable/apps" "$appdir/usr/share/doc/sb64"
+    cp "$build/sb64" "$appdir/usr/bin/"
+    strip "$appdir/usr/bin/sb64"
+    # SDL3, the one pkg-config gave the build, under the name sb64 asks for; at run time it loads X11 or Wayland, the
+    # audio server's library and the GL driver from the host
+    sdldir=$(pkg-config --variable=libdir sdl3) || die "pkg-config finds no sdl3"
+    lib=$(elf_needed "$appdir/usr/bin/sb64" | grep '^libSDL3\.so' || true)
+    [ -n "$lib" ] && [ -f "$sdldir/$lib" ] || die "sb64 needs '$lib', not in $sdldir"
+    cp -L "$sdldir/$lib" "$appdir/usr/lib/$lib"
+    chmod u+w "$appdir/usr/lib/$lib"
+    strip --strip-unneeded "$appdir/usr/lib/$lib"
+    for f in "$appdir/usr/bin/sb64" "$appdir/usr/lib/$lib"; do
+        for needed in $(elf_needed "$f"); do
+            [ -f "$appdir/usr/lib/$needed" ] || is_host_lib "$needed" ||
+                die "$(basename "$f") needs $needed, which is neither bundled nor the host's"
+        done
+        echo "package.sh: $(basename "$f") needs $(elf_needed "$f" | paste -sd' ' -)"
+    done
+    glibc=$(elf_glibc "$appdir/usr/bin/sb64" "$appdir/usr/lib/$lib")
+    ln -s usr/bin/sb64 "$appdir/AppRun"
+    cat > "$appdir/usr/share/applications/sb64.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Super Bowling 64
+Comment=Native PC port of Super Bowling 64 (your own ROM required)
+Exec=sb64
+Icon=sb64
+Terminal=false
+Categories=Game;SportsGame;
+EOF
+    ln -s usr/share/applications/sb64.desktop "$appdir/sb64.desktop"
+    cp "$here/sb64.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/sb64.svg"
+    ln -s usr/share/icons/hicolor/scalable/apps/sb64.svg "$appdir/sb64.svg"
+    readme appimage "$appdir/usr/share/doc/sb64" "Alt+Return" "GLIBC=$glibc"
+    no_rom "$appdir"
+    stage "$out/$name"
+    ARCH=x86_64 "$tools/squashfs-root/AppRun" --no-appstream --runtime-file "$tools/runtime-x86_64" "$appdir" \
+        "$out/$name/$name.AppImage"
+    cp "$appdir/usr/share/doc/sb64/README.txt" "$out/$name/README.txt"
+    no_rom "$out/$name"
+    echo "package.sh: $out/$name/$name.AppImage and README.txt (glibc $glibc or later)"
 }
 
 # ===== Windows =====
@@ -289,7 +391,7 @@ package_macos_universal() {
     echo "package.sh: $out/$name.zip ($(lipo -archs "$app/Contents/MacOS/sb64"), macOS $minos or later; SDL: $sdlname)"
 }
 
-[ $# -ge 3 ] || die "usage: package.sh linux|windows|macos <build-dir> <out-dir> [dll-dir]; macos-universal <arm64.zip> <x86_64.zip> <out-dir>"
+[ $# -ge 3 ] || die "usage: package.sh linux|appimage|windows|macos <build-dir> <out-dir> [dll-dir]; macos-universal <arm64.zip> <x86_64.zip> <out-dir>"
 platform=$1
 shift
 case $platform in
@@ -298,7 +400,7 @@ macos-universal)
     out=$(cd "$3" && pwd)
     package_macos_universal "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")" "$(cd "$(dirname "$2")" && pwd)/$(basename "$2")" "$out"
     ;;
-linux | windows | macos)
+linux | appimage | windows | macos)
     mkdir -p "$2"
     out=$(cd "$2" && pwd)
     [ "$(cd "$1" && pwd)" != "$out" ] || die "the output folder is the build folder"

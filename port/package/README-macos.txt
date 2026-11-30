@@ -18,7 +18,8 @@ Running
 
 Files the game writes (its data folder)
   The folder holding SB64.app, when the game can write there: settings.cfg, input.cfg, saves/ (Controller Pak
-  saves) and screenshots/. Otherwise (for example in /Applications) they go in ~/Library/Application Support/sb64/.
+  saves), screenshots/ and sb64.log (the game's messages, written anew at each start). Otherwise (for example in
+  /Applications) they go in ~/Library/Application Support/sb64/.
 
 @KEYS@
 

@@ -8,6 +8,7 @@ Included by prelude.h (so every game unit sees it) and by the HAL's own files.
 #define PORT_PORT_H
 
 #include "libultra.h"
+#include "port/log.h"
 
 /* ===== Game types that hold an OSMesg ===== */
 
@@ -130,7 +131,6 @@ void hal_os_run( void );                    /* runs the threads that main starte
 void hal_rom_init( const char *path );      /* maps the ROM, verifying its SHA-1; exits on failure */
 const u8 *hal_rom_data( u32 offset, u32 size );  /* bounds-checked view of the ROM image; NULL if outside */
 u32 hal_retrace_count( void );             /* retraces so far */
-void hal_log( const char *fmt, ... );       /* stderr, when SB64_TRACE is set */
 extern s32 hal_trace;
 
 #endif

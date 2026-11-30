@@ -21,7 +21,7 @@ testing): SB64_SCALE the resolution.
 
 #include "port/settings.h"
 
-void hal_log( const char *fmt, ... );
+#include "port/log.h"
 
 portSettings_t port_settings = {
     2,                  /* resolution: 2x, a 640x480 target */
@@ -50,7 +50,8 @@ static void Cfg_Trim( char **s, char **end ) {
 /* ===== The data folder ===== */
 
 /* the game's folder: the executable's, or on macOS the one that holds the .app bundle (SDL_GetBasePath gives the
-   bundle's Contents/Resources/); with a trailing separator */
+   bundle's Contents/Resources/), or for a Linux AppImage the one that holds the .AppImage file; with a trailing
+   separator */
 int Cfg_GameDir( char *out, int size ) {
     const char *base = SDL_GetBasePath();
     char *app;
@@ -59,6 +60,21 @@ int Cfg_GameDir( char *out, int size ) {
         return 0;
     }
     SDL_strlcpy( out, base, (size_t)size );
+#ifdef __linux__
+    {
+        /* an AppImage runs from its image, mounted read-only (or extracted) at APPDIR for as long as it runs; its
+           runtime names the file in APPIMAGE. Only when the executable is inside APPDIR: a program started from
+           an AppImage inherits both variables */
+        const char *image = getenv( "APPIMAGE" ), *appdir = getenv( "APPDIR" ), *slash;
+
+        if ( image != NULL && appdir != NULL && appdir[0] != '\0' &&
+             SDL_strncmp( base, appdir, SDL_strlen( appdir ) ) == 0 && ( slash = SDL_strrchr( image, '/' ) ) != NULL &&
+             (int)( slash - image ) + 2 <= size ) {
+            SDL_memcpy( out, image, (size_t)( slash - image ) + 1 );
+            out[slash - image + 1] = '\0';
+        }
+    }
+#endif
 #ifdef __APPLE__
     if ( ( app = SDL_strstr( out, ".app/Contents/" ) ) != NULL ) {
         app[0] = '\0';
@@ -90,7 +106,8 @@ static int Cfg_Writable( const char *dir ) {
 
 /* the data folder (settings.cfg, input.cfg, saves/, screenshots/), chosen once: the game's folder when files can be
    made there (portable), else SDL's preference directory for the app sb64 (per-user: ~/.local/share/sb64/ on
-   Linux); NULL when neither is available */
+   Linux); NULL when neither is available. A packaged build opens its log there (sb64.log) before printing the
+   choice */
 static const char *Cfg_DataFolder( void ) {
     static char dir[1024];
     static int chosen;
@@ -100,14 +117,20 @@ static const char *Cfg_DataFolder( void ) {
 
         chosen = 1;
         if ( Cfg_GameDir( dir, sizeof( dir ) ) && Cfg_Writable( dir ) ) {
-            fprintf( stderr, "sb64: data folder %s (portable)\n", dir );
+#ifdef SB64_PACKAGE
+            hal_log_open( dir );
+#endif
+            hal_print( "sb64: data folder %s (portable)\n", dir );
         } else if ( ( pref = SDL_GetPrefPath( "", "sb64" ) ) != NULL ) {
             SDL_strlcpy( dir, pref, sizeof( dir ) );
             SDL_free( pref );
-            fprintf( stderr, "sb64: data folder %s (per-user, game folder not writable)\n", dir );
+#ifdef SB64_PACKAGE
+            hal_log_open( dir );
+#endif
+            hal_print( "sb64: data folder %s (per-user, game folder not writable)\n", dir );
         } else {
             dir[0] = '\0';
-            fprintf( stderr, "sb64: no data folder (%s)\n", SDL_GetError() );
+            hal_print( "sb64: no data folder (%s)\n", SDL_GetError() );
         }
     }
     return dir[0] != '\0' ? dir : NULL;
@@ -136,13 +159,13 @@ static void Cfg_WriteNew( const char *path, void ( *write )( FILE *f ) ) {
 
     SDL_snprintf( tmp, sizeof( tmp ), "%s.tmp", path );
     if ( ( f = fopen( tmp, "w" ) ) == NULL ) {
-        fprintf( stderr, "sb64: can't write %s: %s\n", tmp, strerror( errno ) );
+        hal_print( "sb64: can't write %s: %s\n", tmp, strerror( errno ) );
         return;
     }
     write( f );
     ok = !ferror( f );
     if ( fclose( f ) != 0 || !ok ) {
-        fprintf( stderr, "sb64: can't write %s\n", tmp );
+        hal_print( "sb64: can't write %s\n", tmp );
         remove( tmp );
         return;
     }
@@ -163,9 +186,9 @@ static void Cfg_WriteNew( const char *path, void ( *write )( FILE *f ) ) {
 #endif
     remove( tmp );
     if ( ok ) {
-        fprintf( stderr, "sb64: wrote %s with the defaults\n", path );
+        hal_print( "sb64: wrote %s with the defaults\n", path );
     } else {
-        fprintf( stderr, "sb64: can't write %s: %s\n", path, strerror( errno ) );
+        hal_print( "sb64: can't write %s: %s\n", path, strerror( errno ) );
     }
 }
 
@@ -204,7 +227,7 @@ int Cfg_Read( const char *path, const char *file,
             continue;
         }
         if ( ( eq = strchr( s, '=' ) ) == NULL ) {
-            fprintf( stderr, "sb64: %s: expected name = value\n", where );
+            hal_print( "sb64: %s: expected name = value\n", where );
             continue;
         }
         value = eq + 1;
@@ -229,7 +252,7 @@ static int Settings_Bool( const char *name, const char *value, const char *where
         *out = value[0] == '1';
         return 1;
     }
-    fprintf( stderr, "sb64: %s: %s: \"%s\" is not 0 or 1\n", where, name, value );
+    hal_print( "sb64: %s: %s: \"%s\" is not 0 or 1\n", where, name, value );
     return 0;
 }
 
@@ -243,7 +266,7 @@ static void Settings_Line( const char *name, const char *value, const char *wher
                     value[2] == '\0' ) {
             s->resolution = value[0] - '0';
         } else {
-            fprintf( stderr, "sb64: %s: resolution: \"%s\" is not 1x, 2x, 3x, 4x or window\n", where, value );
+            hal_print( "sb64: %s: resolution: \"%s\" is not 1x, 2x, 3x, 4x or window\n", where, value );
         }
     } else if ( strcmp( name, "window_size" ) == 0 ) {
         int w, h;
@@ -255,7 +278,7 @@ static void Settings_Line( const char *name, const char *value, const char *wher
             s->windowWidth = w;
             s->windowHeight = h;
         } else {
-            fprintf( stderr, "sb64: %s: window_size: \"%s\" is not WIDTHxHEIGHT or auto\n", where, value );
+            hal_print( "sb64: %s: window_size: \"%s\" is not WIDTHxHEIGHT or auto\n", where, value );
         }
     } else if ( strcmp( name, "fullscreen" ) == 0 ) {
         Settings_Bool( name, value, where, &s->fullscreen );
@@ -265,7 +288,7 @@ static void Settings_Line( const char *name, const char *value, const char *wher
         if ( ( n == 0 || n == 2 || n == 4 || n == 8 ) && isdigit( (unsigned char)value[0] ) ) {
             s->msaa = n;
         } else {
-            fprintf( stderr, "sb64: %s: msaa: \"%s\" is not 0, 2, 4 or 8\n", where, value );
+            hal_print( "sb64: %s: msaa: \"%s\" is not 0, 2, 4 or 8\n", where, value );
         }
     } else if ( strcmp( name, "skip_intro" ) == 0 ) {
         Settings_Bool( name, value, where, &s->skipIntro );
@@ -277,7 +300,7 @@ static void Settings_Line( const char *name, const char *value, const char *wher
         if ( f >= 1.0f && f <= 16.0f ) {
             s->fastForwardSpeed = f;
         } else {
-            fprintf( stderr, "sb64: %s: fast_forward_speed: \"%s\" is not 1 to 16\n", where, value );
+            hal_print( "sb64: %s: fast_forward_speed: \"%s\" is not 1 to 16\n", where, value );
         }
     } else if ( strcmp( name, "aspect" ) == 0 ) {
         static const struct {
@@ -294,13 +317,13 @@ static void Settings_Line( const char *name, const char *value, const char *wher
             }
         }
         if ( i == sizeof( aspects ) / sizeof( aspects[0] ) ) {
-            fprintf( stderr, "sb64: %s: aspect: \"%s\" is not 4:3, 16:9, 16:10, 21:9 or window\n", where, value );
+            hal_print( "sb64: %s: aspect: \"%s\" is not 4:3, 16:9, 16:10, 21:9 or window\n", where, value );
         }
     } else if ( strcmp( name, "hud_anchor" ) == 0 ) {
         if ( SDL_strcasecmp( value, "center" ) == 0 || SDL_strcasecmp( value, "view" ) == 0 ) {
             s->hudView = SDL_strcasecmp( value, "view" ) == 0;
         } else {
-            fprintf( stderr, "sb64: %s: hud_anchor: \"%s\" is not center or view\n", where, value );
+            hal_print( "sb64: %s: hud_anchor: \"%s\" is not center or view\n", where, value );
         }
     } else if ( strcmp( name, "frame_interpolation" ) == 0 ) {
         if ( SDL_strcasecmp( value, "display" ) == 0 ) {
@@ -308,10 +331,10 @@ static void Settings_Line( const char *name, const char *value, const char *wher
         } else if ( strcmp( value, "0" ) == 0 || strcmp( value, "1" ) == 0 ) {
             s->frameInterpolation = value[0] == '1' ? SET_INTERP_60 : SET_INTERP_OFF;
         } else {
-            fprintf( stderr, "sb64: %s: frame_interpolation: \"%s\" is not 0, 1 or display\n", where, value );
+            hal_print( "sb64: %s: frame_interpolation: \"%s\" is not 0, 1 or display\n", where, value );
         }
     } else {
-        fprintf( stderr, "sb64: %s: unknown setting \"%s\"\n", where, name );
+        hal_print( "sb64: %s: unknown setting \"%s\"\n", where, name );
     }
 }
 

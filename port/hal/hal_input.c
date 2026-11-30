@@ -85,8 +85,7 @@ static s32 hal_numPresses;
 static u32 hal_scriptPorts;             /* bit per port a direct entry names: that port has a controller */
 
 static void Hal_PressError( const char *entry, const char *why ) {
-    fprintf( stderr, "sb64: SB64_PRESS: \"%s\": %s\n", entry, why );
-    exit( 1 );
+    hal_fatal( "SB64_PRESS: \"%s\": %s", entry, why );
 }
 
 /* splits a trailing signed value off name (x-80, vpad.leftx+32767) */
@@ -222,16 +221,14 @@ static void Hal_ReadScript( void ) {
         long size;
 
         if ( f == NULL ) {
-            fprintf( stderr, "sb64: SB64_PRESS: cannot open %s\n", env + 1 );
-            exit( 1 );
+            hal_fatal( "SB64_PRESS: cannot open %s", env + 1 );
         }
         fseek( f, 0, SEEK_END );
         size = ftell( f );
         fseek( f, 0, SEEK_SET );
         text = calloc( 1, (size_t)size + 1 );
         if ( fread( text, 1, (size_t)size, f ) != (size_t)size ) {
-            fprintf( stderr, "sb64: SB64_PRESS: cannot read %s\n", env + 1 );
-            exit( 1 );
+            hal_fatal( "SB64_PRESS: cannot read %s", env + 1 );
         }
         fclose( f );
     } else {
@@ -302,9 +299,9 @@ static void Hal_RunScript( u32 now ) {
             break;
         }
         if ( !ok ) {
-            fprintf( stderr, "sb64: SB64_PRESS: %s \"%s\" at retrace %u: unknown, or no virtual gamepad\n",
-                     press->kind == HAL_PRESS_KEY ? "key" : press->kind == HAL_PRESS_WINDOW ? "window" : "vpad",
-                     press->name, now );
+            hal_print( "sb64: SB64_PRESS: %s \"%s\" at retrace %u: unknown, or no virtual gamepad\n",
+                       press->kind == HAL_PRESS_KEY ? "key" : press->kind == HAL_PRESS_WINDOW ? "window" : "vpad",
+                       press->name, now );
         }
     }
 }

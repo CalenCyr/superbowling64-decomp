@@ -203,10 +203,7 @@ else()
     find_package(OpenGL REQUIRED)
     target_link_libraries(sb64 PRIVATE OpenGL::GL)
 endif()
-if(WIN32)
-    # a console program, so that the HAL's messages (stderr) reach the terminal; SDL3.dll beside the executable
-    target_link_options(sb64 PRIVATE -mconsole)
-endif()
+# SDL3.dll beside the executable
 if(WIN32 AND TARGET SDL3::SDL3-shared)
     add_custom_command(TARGET sb64 POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:sb64> $<TARGET_FILE_DIR:sb64>
@@ -215,8 +212,26 @@ endif()
 if(APPLE)
     target_compile_definitions(sb64 PRIVATE GL_SILENCE_DEPRECATION)
 endif()
-# a build for others to run (port/package/package.sh) looks for no ROM in this source tree, only beside itself
-option(SB64_PACKAGE "a build to package: no ROM lookup in the source tree" OFF)
-if(NOT SB64_PACKAGE)
+# a build for others to run (port/package/package.sh) looks for no ROM in this source tree, only beside itself, and
+# writes its messages to sb64.log in the data folder as well (hal_log.c)
+option(SB64_PACKAGE "a build to package: no ROM lookup in the source tree, a log file, on Windows a GUI program" OFF)
+if(SB64_PACKAGE)
+    target_compile_definitions(sb64 PRIVATE SB64_PACKAGE)
+    # Linux: the libraries beside the executable's folder first (an AppImage's usr/lib holds its SDL3), and no
+    # path of the build machine
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        set_target_properties(sb64 PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "\$ORIGIN/../lib")
+    endif()
+else()
     target_compile_definitions(sb64 PRIVATE SB64_ROOT="${ROOT}")
+endif()
+# Windows: a console program, so that the HAL's messages (stderr) reach the terminal; packaged, a GUI program, so
+# that no console window opens with the game (its messages go to sb64.log, and to the console of a terminal it is
+# started from). main() is the entry point either way (mingw-w64's startup calls it for both subsystems).
+if(WIN32)
+    if(SB64_PACKAGE)
+        target_link_options(sb64 PRIVATE -mwindows)
+    else()
+        target_link_options(sb64 PRIVATE -mconsole)
+    endif()
 endif()

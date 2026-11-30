@@ -1529,7 +1529,7 @@ static void Hal_RunList( const Gfx *dl ) {
             Hal_FlushTriangles();
         }
         if ( hal_dumpFrame == hal_tasks ) {
-            fprintf( stderr, "%*s%02X %08X %016llX\n", depth * 2, "", op, w0, (unsigned long long)w1 );
+            hal_print( "%*s%02X %08X %016llX\n", depth * 2, "", op, w0, (unsigned long long)w1 );
         }
         switch ( op ) {
         case G_NOOP:
@@ -1549,8 +1549,7 @@ static void Hal_RunList( const Gfx *dl ) {
         case G_DL:
             if ( ( w0 >> 16 & 0xFF ) == G_DL_PUSH ) {
                 if ( depth == HAL_DL_DEPTH ) {
-                    fprintf( stderr, "hal_gfx: display lists nested too deep\n" );
-                    abort();
+                    hal_panic( "hal_gfx: display lists nested too deep" );
                 }
                 stack[depth++] = dl;
             }
@@ -1773,9 +1772,9 @@ static void Hal_Capture( u32 frame ) {
             }
             snprintf( path, sizeof( path ), "%s/frame%05u.png", hal_shotDir, frame );
             if ( Hal_WritePng( path, rgba, w, h ) ) {
-                fprintf( stderr, "hal_gfx: frame %u written to %s\n", frame, path );
+                hal_print( "hal_gfx: frame %u written to %s\n", frame, path );
             } else {
-                fprintf( stderr, "hal_gfx: cannot write %s\n", path );
+                hal_print( "hal_gfx: cannot write %s\n", path );
             }
             free( rgba );
             return;
@@ -1823,7 +1822,7 @@ void hal_gfx_init( void ) {
     if ( getenv( "SB64_FRAMEHASH" ) != NULL ) {
         hal_frameHashes = fopen( getenv( "SB64_FRAMEHASH" ), "wb" );  /* binary: the same bytes on every host */
         if ( hal_frameHashes == NULL ) {
-            fprintf( stderr, "hal_gfx: cannot write %s\n", getenv( "SB64_FRAMEHASH" ) );
+            hal_print( "hal_gfx: cannot write %s\n", getenv( "SB64_FRAMEHASH" ) );
         }
     }
     if ( getenv( "SB64_SHOW_SHOT" ) != NULL ) {
@@ -1904,7 +1903,7 @@ static void Hal_ShowShot( const void *id, char kind ) {
     }
     snprintf( path, sizeof( path ), "%s/show%05u-%06u%c.png", hal_shotDir, retrace, hal_windowFrames, kind );
     if ( !Hal_WritePng( path, rgba, w, h ) ) {
-        fprintf( stderr, "hal_gfx: cannot write %s\n", path );
+        hal_print( "hal_gfx: cannot write %s\n", path );
     }
     free( rgba );
 }
@@ -1995,7 +1994,7 @@ void hal_gfx_screenshot( void ) {
         return;
     }
     if ( !Cfg_DataDir( "screenshots", dir, sizeof( dir ) ) ) {
-        fprintf( stderr, "hal_gfx: no screenshot directory\n" );
+        hal_print( "hal_gfx: no screenshot directory\n" );
         free( rgba );
         return;
     }
@@ -2015,9 +2014,9 @@ void hal_gfx_screenshot( void ) {
     strftime( stamp, sizeof( stamp ), "%Y%m%d-%H%M%S", &tm );
     snprintf( path, sizeof( path ), "%s/sb64-%s-%03ld.png", dir, stamp, ts.tv_nsec / 1000000 );
     if ( Hal_WritePng( path, rgba, w, h ) ) {
-        fprintf( stderr, "hal_gfx: screenshot %s (%dx%d)\n", path, w, h );
+        hal_print( "hal_gfx: screenshot %s (%dx%d)\n", path, w, h );
     } else {
-        fprintf( stderr, "hal_gfx: cannot write %s\n", path );
+        hal_print( "hal_gfx: cannot write %s\n", path );
     }
     free( rgba );
 }
@@ -2042,20 +2041,20 @@ void hal_gfx_shutdown( void ) {
     double seconds = ( Hal_GfxNow() - hal_startNs ) / 1e9;
     s32 i;
 
-    fprintf( stderr, "hal_gfx: %u tasks drawn, %u frames shown in %.1f s (%.2f a second), %u put in the window (%.2f a "
-             "second)\n", hal_tasks, hal_presents, seconds, hal_presents / seconds, hal_windowFrames,
-             hal_windowFrames / seconds );
+    hal_print( "hal_gfx: %u tasks drawn, %u frames shown in %.1f s (%.2f a second), %u put in the window (%.2f a "
+               "second)\n", hal_tasks, hal_presents, seconds, hal_presents / seconds, hal_windowFrames,
+               hal_windowFrames / seconds );
     if ( hal_frameHashes != NULL ) {
         fclose( hal_frameHashes );
     }
     Interp_Report();
     if ( hal_betweens != 0 ) {
-        fprintf( stderr, "hal_gfx: an in-between frame took %.3f ms to draw on average\n",
-                 hal_betweenNs / 1e6 / hal_betweens );
+        hal_print( "hal_gfx: an in-between frame took %.3f ms to draw on average\n",
+                   hal_betweenNs / 1e6 / hal_betweens );
     }
     for ( i = 0; i < 256; i++ ) {
         if ( hal_skipped[i] != 0 ) {
-            fprintf( stderr, "hal_gfx: command 0x%02X skipped %u times\n", i, hal_skipped[i] );
+            hal_print( "hal_gfx: command 0x%02X skipped %u times\n", i, hal_skipped[i] );
         }
     }
     R_Shutdown();

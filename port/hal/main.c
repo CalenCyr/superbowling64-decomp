@@ -70,6 +70,7 @@ int main( int argc, char **argv ) {
     const char *rom = argc > 1 ? argv[1] : getenv( "SB64_ROM" );
     char folder[1024];
 
+    hal_console_init();
     hal_trace = getenv( "SB64_TRACE" ) != NULL;
     Cfg_DataDir( NULL, folder, sizeof( folder ) );  /* chooses the data folder and prints it */
     Settings_Load();

@@ -25,7 +25,7 @@ rectangle's edge never samples outside its texels. One shader program draws ever
 
 #include "port/renderer.h"
 
-void hal_log( const char *fmt, ... );
+#include "port/log.h"
 
 /* ===== GL 3.3 entry points, from SDL_GL_GetProcAddress ===== */
 
@@ -281,8 +281,7 @@ static struct {
 } r_uniforms;
 
 static void R_Fatal( const char *what, const char *detail ) {
-    fprintf( stderr, "r_gl: %s%s%s\n", what, detail != NULL ? ": " : "", detail != NULL ? detail : "" );
-    exit( 1 );
+    hal_fatal( "%s%s%s", what, detail != NULL ? ": " : "", detail != NULL ? detail : "" );
 }
 
 static GLuint R_CompileShader( GLenum type, const char *source ) {
@@ -467,8 +466,8 @@ int R_Init( const rConfig_t *config ) {
     SDL_GetWindowSizeInPixels( r_window, &ww, &wh );
     R_TargetSize( ww, wh, &w43, &h, &margin );
     R_SetSize( w43, h, margin );
-    fprintf( stderr, "r_gl: %s, targets %dx%d%s, %d samples\n", (const char *)glGetString( GL_RENDERER ), r_width,
-             r_height, r_scale ? "" : " (the window's)", r_samples );
+    hal_print( "r_gl: %s, targets %dx%d%s, %d samples\n", (const char *)glGetString( GL_RENDERER ), r_width,
+               r_height, r_scale ? "" : " (the window's)", r_samples );
     R_InitProgram();
     r_whiteTexture = R_CreateTexture( 1, 1, white );
     r_white = r_whiteTexture->name;
@@ -482,7 +481,7 @@ void R_ToggleFullscreen( void ) {
     /* no display mode: borderless, at the desktop's */
     SDL_SetWindowFullscreenMode( r_window, NULL );
     if ( !SDL_SetWindowFullscreen( r_window, on ) ) {
-        fprintf( stderr, "r_gl: fullscreen: %s\n", SDL_GetError() );
+        hal_print( "r_gl: fullscreen: %s\n", SDL_GetError() );
         return;
     }
     SDL_SyncWindow( r_window );
@@ -490,7 +489,7 @@ void R_ToggleFullscreen( void ) {
         int ww, wh;
 
         SDL_GetWindowSizeInPixels( r_window, &ww, &wh );
-        fprintf( stderr, "r_gl: %s, the window %dx%d pixels\n", on ? "fullscreen" : "windowed", ww, wh );
+        hal_print( "r_gl: %s, the window %dx%d pixels\n", on ? "fullscreen" : "windowed", ww, wh );
     }
 }
 

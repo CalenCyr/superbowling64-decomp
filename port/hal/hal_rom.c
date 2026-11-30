@@ -6,12 +6,9 @@ handle's base, as libultra's is). The game's ROM addresses (fat_ROM_START, ...) 
 as values (port/include/port/native.h).
 */
 
-#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include <SDL3/SDL_messagebox.h>
 
 #include "port/prelude.h"
 #include "fat.h"
@@ -79,44 +76,28 @@ static void Hal_Sha1( const u8 *data, u32 size, char hex[41] ) {
 
 /* ===== The image ===== */
 
-/* a ROM that can't be used: the message on stderr and, unless the window is hidden, in a message box (a game
-   started from a file manager has no terminal), then the exit */
-static void Hal_RomFail( const char *fmt, ... ) {
-    char msg[1024];
-    va_list ap;
-
-    va_start( ap, fmt );
-    vsnprintf( msg, sizeof( msg ), fmt, ap );
-    va_end( ap );
-    fprintf( stderr, "sb64: %s\n", msg );
-    if ( getenv( "SB64_HIDDEN" ) == NULL ) {
-        SDL_ShowSimpleMessageBox( SDL_MESSAGEBOX_ERROR, "Super Bowling 64", msg, NULL );
-    }
-    exit( 1 );
-}
-
 void hal_rom_init( const char *path ) {
     FILE *f = fopen( path, "rb" );
     char hex[41];
     long size;
 
     if ( f == NULL ) {
-        Hal_RomFail( "cannot open the ROM %s.\n\nPut your rom.z64 beside the game (see README.txt), give its path as "
-                     "the first argument, or set SB64_ROM.", path );
+        hal_fatal( "cannot open the ROM %s.\n\nPut your rom.z64 beside the game (see README.txt), give its path as "
+                   "the first argument, or set SB64_ROM.", path );
     }
     fseek( f, 0, SEEK_END );
     size = ftell( f );
     fseek( f, 0, SEEK_SET );
     hal_rom = malloc( size );
     if ( hal_rom == NULL || fread( hal_rom, 1, size, f ) != (size_t)size ) {
-        Hal_RomFail( "cannot read %s", path );
+        hal_fatal( "cannot read %s", path );
     }
     fclose( f );
     hal_romSize = (u32)size;
     Hal_Sha1( hal_rom, hal_romSize, hex );
     if ( strcmp( hex, HAL_ROM_SHA1 ) != 0 ) {
-        Hal_RomFail( "%s has SHA-1 %s, not the retail ROM's %s (Super Bowling 64, USA, as a big-endian .z64)", path,
-                     hex, HAL_ROM_SHA1 );
+        hal_fatal( "%s has SHA-1 %s, not the retail ROM's %s (Super Bowling 64, USA, as a big-endian .z64)", path,
+                   hex, HAL_ROM_SHA1 );
     }
     hal_log( "hal_rom: %s, %u bytes, SHA-1 OK\n", path, hal_romSize );
 }
@@ -152,8 +133,7 @@ s32 osEPiStartDma( OSPiHandle *pihandle, OSIoMesg *mb, s32 direction ) {
     if ( direction == OS_READ ) {
         const u8 *src = hal_rom_data( mb->devAddr, mb->size );
         if ( src == NULL ) {
-            fprintf( stderr, "hal_rom: DMA of 0x%X bytes from 0x%08X is outside the ROM\n", mb->size, mb->devAddr );
-            abort();
+            hal_panic( "hal_rom: DMA of 0x%X bytes from 0x%08X is outside the ROM", mb->size, mb->devAddr );
         }
         __builtin_memcpy( mb->dramAddr, src, mb->size );
     } else {
@@ -201,8 +181,7 @@ void Port_LoadFatTable( void ) {
             break;
         }
         if ( name < HAL_FAT_VRAM || name - HAL_FAT_VRAM + FAT_NAME_LEN > size ) {
-            fprintf( stderr, "hal_rom: BW64FAT entry %d names 0x%08X, outside the file\n", i, name );
-            abort();
+            hal_panic( "hal_rom: BW64FAT entry %d names 0x%08X, outside the file", i, name );
         }
         entries[i].name = file + ( name - HAL_FAT_VRAM );
         entries[i].romStart = Hal_Word( disk + 4 );
@@ -210,8 +189,7 @@ void Port_LoadFatTable( void ) {
         entries[i].unk_0C = Hal_Word( disk + 12 );
     }
     if ( i == count ) {
-        fprintf( stderr, "hal_rom: BW64FAT has more than %d entries\n", count );
-        abort();
+        hal_panic( "hal_rom: BW64FAT has more than %d entries", count );
     }
     entries[i].name = NULL;
     hal_log( "hal_rom: BW64FAT, %d files\n", i );

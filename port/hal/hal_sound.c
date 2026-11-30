@@ -20,8 +20,7 @@ are. The wave banks and the SE table live for the whole run, as their globals do
 #include "structs.h"
 
 static void Hal_SoundFail( const char *file, const char *what, u32 value ) {
-    fprintf( stderr, "hal_sound: %s: %s (0x%X)\n", file, what, value );
-    abort();
+    hal_panic( "hal_sound: %s: %s (0x%X)", file, what, value );
 }
 
 static void Hal_SoundCheck( const char *file, u32 off, u32 need, u32 size, const char *what ) {

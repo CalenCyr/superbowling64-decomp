@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- the port's icon (AppImage, desktop entry): a plain bowling pin, drawn for the port -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="#1f3a68"/>
+  <path d="M128 28c-17 0-27 14-27 32 0 14 6 25 9 36-17 15-31 40-31 70 0 26 10 46 19 62h60c9-16 19-36 19-62 0-30-14-55-31-70 3-11 9-22 9-36 0-18-10-32-27-32z"
+        fill="#f4f1ea" stroke="#0e1d36" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M114 86h28M112 102h32" stroke="#c8202c" stroke-width="9" stroke-linecap="round"/>
+</svg>

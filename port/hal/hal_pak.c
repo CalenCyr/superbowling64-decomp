@@ -140,13 +140,13 @@ static s32 Hal_WriteNote( s32 port, const u8 *disk ) {
     s32 ok;
 
     if ( !SDL_CreateDirectory( Hal_SaveDir() ) ) {
-        fprintf( stderr, "sb64: cannot create %s: %s\n", Hal_SaveDir(), SDL_GetError() );
+        hal_print( "sb64: cannot create %s: %s\n", Hal_SaveDir(), SDL_GetError() );
         return -1;
     }
     Hal_NotePath( port, "", path, sizeof( path ) );
     Hal_NotePath( port, ".tmp", tmp, sizeof( tmp ) );
     if ( ( f = fopen( tmp, "wb" ) ) == NULL ) {
-        fprintf( stderr, "sb64: cannot write %s: %s\n", tmp, Hal_ErrorText() );
+        hal_print( "sb64: cannot write %s: %s\n", tmp, Hal_ErrorText() );
         return -1;
     }
     ok = fwrite( disk, 1, HAL_NOTE_SIZE, f ) == HAL_NOTE_SIZE && fflush( f ) == 0;
@@ -157,7 +157,7 @@ static s32 Hal_WriteNote( s32 port, const u8 *disk ) {
 #endif
     ok = fclose( f ) == 0 && ok;
     if ( !ok || Hal_Replace( tmp, path ) != 0 ) {
-        fprintf( stderr, "sb64: cannot write %s: %s\n", path, Hal_ErrorText() );
+        hal_print( "sb64: cannot write %s: %s\n", path, Hal_ErrorText() );
         remove( tmp );
         return -1;
     }
@@ -250,7 +250,7 @@ s32 osPfsRepairId( OSPfs *pfs ) {
         Hal_NotePath( port, "", path, sizeof( path ) );
         Hal_NotePath( port, ".damaged", damaged, sizeof( damaged ) );
         if ( Hal_Replace( path, damaged ) != 0 ) {
-            fprintf( stderr, "sb64: cannot move %s aside: %s\n", path, Hal_ErrorText() );
+            hal_print( "sb64: cannot move %s aside: %s\n", path, Hal_ErrorText() );
             return PFS_ERR_CONTRFAIL;
         }
         hal_log( "hal_pak: repaired port %d's pak: its note moved to %s\n", port + 1, damaged );
@@ -296,7 +296,7 @@ s32 osPfsAllocateFile( OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_nam
         return err;
     }
     if ( !Hal_IsGameNote( company_code, game_code, game_name, ext_name ) || length != HAL_NOTE_SIZE ) {
-        fprintf( stderr, "sb64: osPfsAllocateFile: only the game's note of %d bytes is supported\n", HAL_NOTE_SIZE );
+        hal_print( "sb64: osPfsAllocateFile: only the game's note of %d bytes is supported\n", HAL_NOTE_SIZE );
         return PFS_ERR_INVALID;
     }
     if ( Hal_ReadNote( pfs->channel, disk ) != HAL_NOTE_NONE ) {
@@ -319,7 +319,7 @@ s32 osPfsReadWriteFile( OSPfs *pfs, s32 file_no, u8 flag, s32 offset, s32 nbytes
     }
     /* the game reads and writes its whole saveData_t (Cont_Thread), which is what the byte order is known for */
     if ( file_no != 0 || offset != 0 || nbytes != HAL_NOTE_SIZE || ( flag != PFS_READ && flag != PFS_WRITE ) ) {
-        fprintf( stderr, "sb64: osPfsReadWriteFile: only the whole note is supported\n" );
+        hal_print( "sb64: osPfsReadWriteFile: only the whole note is supported\n" );
         return PFS_ERR_INVALID;
     }
     if ( flag == PFS_READ ) {

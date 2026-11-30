@@ -41,7 +41,7 @@ fades and menus are the newer frame's, never blended.
 
 #include "port/interp.h"
 
-void hal_log( const char *fmt, ... );
+#include "port/log.h"
 
 #define INTERP_RECS         4               /* tasks kept (a ring by task number) */
 #define INTERP_MAX_TURN     150.0f          /* degrees of an object's turn in one frame blended at most */
@@ -116,8 +116,7 @@ static void *Interp_Grow( void *p, int *cap, int need, size_t size ) {
         }
         p = realloc( p, (size_t)n * size );
         if ( p == NULL ) {
-            fprintf( stderr, "hal_interp: out of memory\n" );
-            abort();
+            hal_panic( "hal_interp: out of memory" );
         }
         *cap = n;
     }
@@ -687,8 +686,8 @@ const void *Interp_DrawBetween( float t ) {
         Interp_BlendXform( a, b, i, t, &matched );
     }
     if ( interp_measuring ) {
-        fprintf( stderr, "hal_interp: task %u camera %.2f %.2f object %.2f %.2f\n", b->task, interp_measure[0],
-                 interp_measure[1], interp_measure[2], interp_measure[3] );
+        hal_print( "hal_interp: task %u camera %.2f %.2f object %.2f %.2f\n", b->task, interp_measure[0],
+                   interp_measure[1], interp_measure[2], interp_measure[3] );
         memset( interp_measure, 0, sizeof( interp_measure ) );
     }
     if ( !matched ) {
@@ -781,11 +780,11 @@ void Interp_Report( void ) {
     }
     int i;
 
-    fprintf( stderr, "hal_interp: %u in-between frames drawn; none drawn: %u without the next task, %u without 3D\n",
-             interp_stats.drawn, interp_stats.noNext, interp_stats.noMatch );
-    fprintf( stderr, "hal_interp: in-between frames with" );
+    hal_print( "hal_interp: %u in-between frames drawn; none drawn: %u without the next task, %u without 3D\n",
+               interp_stats.drawn, interp_stats.noNext, interp_stats.noMatch );
+    hal_print( "hal_interp: in-between frames with" );
     for ( i = 0; i < EV_COUNT; i++ ) {
-        fprintf( stderr, "%s %u %s", i != 0 ? "," : "", interp_stats.events[i], interp_eventNames[i] );
+        hal_print( "%s %u %s", i != 0 ? "," : "", interp_stats.events[i], interp_eventNames[i] );
     }
-    fprintf( stderr, "\n" );
+    hal_print( "\n" );
 }

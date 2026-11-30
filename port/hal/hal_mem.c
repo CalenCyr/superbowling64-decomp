@@ -94,9 +94,8 @@ static void Hal_ConvertStaticList( Gfx *list, u32 start, u32 end ) {
             if ( w1 == KNSTATIC_VRAM + KNSTATIC_VIEWPORT ) {
                 list->words.w1 = (uintptr_t)&scene_viewport;
             } else {
-                fprintf( stderr, "hal_mem: KNSTATICSYS command at 0x%X names 0x%08X, not one of its objects\n", off,
-                         w1 );
-                abort();
+                hal_panic( "hal_mem: KNSTATICSYS command at 0x%X names 0x%08X, not one of its objects", off,
+                           w1 );
             }
             break;
         }
