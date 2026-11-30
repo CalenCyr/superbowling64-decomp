@@ -2,8 +2,9 @@
 
 This is a design for building Super Bowling 64 as a native program for Windows, Linux and macOS from the
 reconstructed source in `src/`. It describes how the game touches the N64's hardware and SDK today, and how a
-port should replace each of those interfaces with native APIs at the source level. Stages 1 to 6 and the 2D part
-of stage 7 are implemented in `port/` (see the staged plan); the matching build is not affected by them.
+port should replace each of those interfaces with native APIs at the source level. Stages 1 to 6, the 2D part
+of stage 7 and the opt-in settings are implemented in `port/` (see the staged plan and "Settings"); the matching
+build is not affected by them.
 
 Two kinds of statement appear below:
 
@@ -247,9 +248,8 @@ use and from the public command formats that `gbi.h` encodes, not from any micro
 (`Draw_CiImage`), are good candidates for B: each becomes one textured quad. Stage 7 does this for images and
 glyphs.
 
-Resolution: the game draws to 320x240. The renderer can scale the native target. 2D coordinates are in
-screen pixels (10.2 fixed point in rectangles), so widescreen output needs per-scene decisions and is out of
-scope for a first port.
+Resolution: the game draws to 320x240. The renderer scales the native target (the `resolution` setting). 2D
+coordinates are in screen pixels (10.2 fixed point in rectangles), so widescreen output needs per-scene decisions.
 
 ### Audio
 
@@ -339,6 +339,9 @@ leave the matching build's bytes unchanged (`make gate`).
   entry (R36) only inside the caller's four entries and with a score between `low` and `high` (`RS_IN_TALLY`).
 - **N64-style texture filtering is kept:** three-texel bilinear, as the RDP filters, not GL's four-texel bilinear.
 - **`SB64_SCENE` is kept:** a port-only way to start the development scenes the retail game never reaches.
+- **Enhancements are opt-in settings.** Each one (resolution, fullscreen, multisampling, skipping the logos, pause
+  on focus loss, fast forward) is a `settings.cfg` option or a key; without the file the port keeps the original
+  look and behaviour.
 
 ## Staged plan (recommended)
 
@@ -394,10 +397,15 @@ leave the matching build's bytes unchanged (`make gate`).
    inputs, colours, textures, blend, fog, alpha test, depth, cull, scissor) and clip-space triangles, so another
    backend replaces `r_gl.c` alone. The pieces:
 
-   - **Targets.** Each game framebuffer is a render target of 320x240 times `SB64_SCALE`, named by its address. A
+   - **Targets.** Each game framebuffer is a render target at the internal resolution (`resolution`, below "Settings":
+     320x240 times 1 to 4, or the window's largest 4:3 rectangle), named by its address. A
      colour image inside a framebuffer draws to that framebuffer from the pixel it addresses (`Scene_BeginView`'s
      split-screen views); one inside `scene_depthBuffer` is the depth clear. `osViSwapBuffer`'s framebuffer is shown
-     in the window at the retrace that makes it current, scaled to the largest 4:3 rectangle.
+     in the window at the retrace that makes it current, scaled to the largest 4:3 rectangle with black bars around
+     it. With `msaa` the targets are multisampled and resolved before they are shown or read. At a resolution that
+     is no whole multiple of 320x240 (`resolution = window`), the corners of screen rectangles (fill and texture
+     rectangles, the native 2D commands) and the scissor go to whole target pixels, rounded alike, so that
+     rectangles that meet leave no seam and a pixel at a rectangle's edge never samples past its texels.
    - **Textures.** `G_LOADBLOCK`, `G_LOADTILE` and `G_LOADTLUT` record which host image (with its row length) or
      palette the game loaded for a texture-memory address; nothing is copied. A tile naming that address, with its
      format, size, line and palette, selects the texels, which are decoded to RGBA8 (CI4 and CI8 through RGBA16 or
@@ -452,11 +460,12 @@ leave the matching build's bytes unchanged (`make gate`).
      which the game draws at a scale of one half (vertex 21 of mesh 0xB9: 227, -1223 in the vertex, 113, -611 in the
      command).
 
-   Options: `SB64_SCALE=n` (render scale, default 2: a 640x480 window), `SB64_HIDDEN=1` (no window shown; for
-   headless captures), `SB64_VSYNC=0|1` (default on, off with `SB64_FAST` or `SB64_HIDDEN`),
+   Options: `SB64_SCALE=n` (render scale 1-8; overrides the `resolution` setting), `SB64_HIDDEN=1` (no window
+   shown; for headless captures), `SB64_VSYNC=0|1` (default on, off with `SB64_FAST` or `SB64_HIDDEN`),
    `SB64_SHOT=frame[,frame...]` with `SB64_SHOT_DIR=dir` (default `.`; captures go under the ignored `build-port/`,
    never into the repository) writes the framebuffer each listed graphics task (1-based) drew as
-   `dir/frameNNNNN.png` (RGB, stored deflate, no compression library), and `SB64_GFXDUMP=frame` lists that task's
+   `dir/frameNNNNN.png` (RGB, stored deflate, no compression library; with `SB64_SHOT_WINDOW=1`, the window as it
+   shows that framebuffer, bars included, in place of the framebuffer), and `SB64_GFXDUMP=frame` lists that task's
    commands on stderr. `SB64_SCENE=n` (`SCENE_*`, `include/overlay.h`) starts scene n in place of the opening
    (`hal_ovl.c`): the retail game never selects the development scenes cacode (1), pvcode (2) and mgcode (5). In
    pvcode, R starts the floor grid editor (`GridEd_Frame`), which draws the lane's floor grid in lines:
@@ -503,6 +512,9 @@ leave the matching build's bytes unchanged (`make gate`).
    | D-pad | W A S D | D-pad |
    | C-buttons | I J K L (up, left, down, right) | right stick; also east = C-down, north = C-left |
    | pak swap (stage 6, `pak_mode = swap`; not an N64 button) | P | back |
+   | screenshot (port key, below "Settings") | F12 | none |
+   | fast forward, held (port key) | Tab | none |
+   | fullscreen (port key) | Alt+Return | none |
 
    In the game: Start leaves the title; A confirms and B goes back in the menus; in a throw, the stick moves the
    aim and then the stance, A confirms each, A at the swing releases the ball.
@@ -529,11 +541,18 @@ leave the matching build's bytes unchanged (`make gate`).
    pak_mode = both                # stage 6: both paks in at once (both), or one at a time (swap)
    keyboard.pak_swap = P          # stage 6, pak_mode = swap: swap the pak in the keyboard's port
    gamepad.pak_swap = back
+   keyboard.screenshot = F12      # the port's keys: any device, any port
+   keyboard.fast_forward = Tab
+   keyboard.fullscreen = Alt+Return   # a key may need Alt+, Ctrl+ or Shift+ (either side's)
+   gamepad.fast_forward = rightstick  # none by default
    ```
 
    The N64 inputs are `a b z l r start up down left right cu cd cl cr` (`up` to `right` are the D-pad), then
-   `pak_swap`, and for the keyboard also `stick_up stick_down stick_left stick_right stick_half`. Unknown names are reported on stderr and
-   skipped.
+   `pak_swap`, and for the keyboard also `stick_up stick_down stick_left stick_right stick_half`. The port's keys
+   are `screenshot fast_forward fullscreen`, for the keyboard and gamepads alike, read from every device whichever
+   port it plays on; a keyboard binding with modifiers is a chord, and its last key is not an N64 input while it
+   completes one (Alt+Return does not also press Start). Unknown names are reported on stderr and skipped. The
+   file is read by the same reader as `settings.cfg` (`port/hal/settings.c`).
 
    **Scripted input** (`SB64_PRESS`, for automated runs): entries `[P:]NAME[VALUE]@[+]START[+FRAMES]`, separated by
    commas or white space, or `SB64_PRESS=@file` with one or more per line and `#` comments. `START` is a retrace
@@ -547,6 +566,8 @@ leave the matching build's bytes unchanged (`make gate`).
    | `vpad.attach`, `vpad.detach` | plugs or unplugs a virtual SDL gamepad (it takes a port as a real one would, and can rumble) |
    | `vpad.south`, `vpad.leftx-32768`, `vpad.lefttrigger+32767` | holds a button or axis of the virtual gamepad |
    | `pak.swap`, `2:pak.swap` | swaps the pak in port P's controller at `START` (stage 6, `pak_mode = swap`) |
+   | `focus.lost` | a focus-lost event for the window at `START`, and focus-gained `FRAMES` polls later: retraces, or 60ths of a second while `pause_on_focus_loss` holds the game, when retraces stop |
+   | `window.1920x1080` | resizes the window to that many pixels at `START` (a hidden window's own surface keeps its first size, so `SB64_SHOT_WINDOW` captures after it are cut off; the targets follow) |
 
    A port named by a direct entry counts as connected. With `SB64_TRACE`, every change of a port's pad is logged
    (`hal_input: port 1 at retrace 1000: buttons 0x8000 stick 0,0`), as are gamepads plugged in or out and the
@@ -696,6 +717,53 @@ leave the matching build's bytes unchanged (`make gate`).
    `Draw_RoundedBox`, `Txt_DrawString`'s characters of the loaded font) or truncate each strip's scaled corners on
    its own (`Draw_ImageScaled`), so they keep their GBI. Each step was checked with `SB64_FRAMEHASH`: the
    scripted replay's frame hashes and WAV are identical before and after it.
+
+## Settings (implemented)
+
+The port's options beyond the original are opt-in: without a settings file the port looks and behaves as the
+stages above describe, and the scripted replays give the same frame hashes and WAV as without this section's code.
+They live in `settings.cfg`, next to `input.cfg` in SDL's preference directory for the app `sb64` (Linux:
+`~/.local/share/sb64/settings.cfg`), or in `SB64_SETTINGS=path` (for testing; a test run's files belong under the
+ignored `build-port/`). It is the user's file and is not in the repository. The format is `input.cfg`'s: one
+`name = value` a line, `#` starts a comment; an unknown name or a bad value is reported on stderr and skipped.
+
+```
+resolution = 2x            # 1x, 2x, 3x, 4x: targets of 320x240 times that; window: the window's own pixels
+window_size = 640x480      # the window's first size (default: the resolution's, 640x480 with window)
+fullscreen = 0             # 1: start in borderless fullscreen at the desktop's resolution
+msaa = 0                   # 0, 2, 4 or 8 samples per pixel
+skip_intro = 0             # 1: the opening starts at the title
+pause_on_focus_loss = 0    # 1: everything stops while the window has no focus
+fast_forward_speed = 3     # 1 to 16: the game's speed while the fast forward key is held
+```
+
+- **Resolution and the window** (`port/hal/r_gl.c`). The window can be resized freely; the picture keeps its 4:3
+  shape in the largest rectangle that fits, with black bars (it is never stretched). With `resolution = window` the
+  targets are that rectangle's size in the window's real pixels (on a display that scales windows too) and follow
+  every resize, keeping their picture scaled until the next frame is drawn; the other resolutions are scaled into
+  the window. Alt+Return (the `fullscreen` key) switches between the window and borderless desktop fullscreen.
+  `SB64_SCALE` overrides `resolution`.
+- **Skipping the logos** (`port/hal/hal_ovl.c`). The opening's mode machine (`OP_Frame`) starts at the title (mode
+  1) in place of its two logo screens (modes 0xA and 0). `OP_Init` still runs first, so holding Start at power-on
+  still opens the Controller Pak menu and a missing controller still shows its screen. The logos initialise
+  nothing: the settings are loaded from the Controller Pak when Start leaves the title (`OP_CheckSettings`, mode
+  2), as without the option, and the title starts its own music.
+- **Pause on focus loss** (`port/hal/hal_os.c`). When the window loses the focus, the scheduler loop stops at the
+  next retrace: no thread runs and no retrace is counted, the audio device is paused with its queue as it is
+  (`hal_audio_pause`), and the window is still redrawn, its title says "paused", and its events and the port's
+  keys are handled. When the focus comes back the retrace clock restarts from that moment, so the game sees no
+  time pass and the audio queue resumes where it stopped.
+- **Screenshots** (`port/hal/hal_gfx.c`). The `screenshot` key (F12) writes the frame the VI shows, at the internal
+  resolution, as `screenshots/sb64-YYYYMMDD-HHMMSS-mmm.png` in the preference directory (`hal_png.c`'s writer).
+- **Fast forward** (`port/hal/hal_os.c`, `hal_ai.c`). While the `fast_forward` key (Tab) is held, retraces come
+  `fast_forward_speed` times as often, but a retrace that comes due while a thread runs waits until the threads
+  are idle, as under `SB64_FAST`, so the game never misses one; a frame is put in the window at most every 60th of
+  a second. The audio is muted rather than played in part (one frame in N at the normal pitch would click 30
+  times a second): the device's stream is emptied and the AI's queue drains on the virtual clock of `SB64_FAST`,
+  starting from the device's queue, so `osAiGetLength` goes on unbroken and the game makes the frames it makes at
+  normal speed (the WAV recording keeps them). When the key is released the device's queue starts again with as
+  much silence as the virtual queue holds (at least the device's margin), so the reported length again goes on
+  unbroken and the device does not starve. With `SB64_TRACE` the AI logs the queue at each switch and at a pause.
 
 ## Risks
 
