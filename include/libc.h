@@ -31,6 +31,10 @@ extern int errno;
 
 /* ===== string and memory ===== */
 
+#ifdef TARGET_NATIVE
+/* a name of its own: a host header can define the host's size_t first (the Windows CRT's stdint.h does) */
+#define size_t kmc_size_t
+#endif
 typedef unsigned int size_t;
 
 void *memcpy( void *dst, const void *src, size_t n ); /* libultra's */

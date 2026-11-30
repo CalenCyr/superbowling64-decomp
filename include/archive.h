@@ -21,7 +21,9 @@
 /* word (one of STR_FILE_ROMOFFSET, STR_FILE_SIZE, STR_FILE_RAWSIZE) of file index's entry in str_files */
 #define STR_FILE( index, word )     str_files[( index ) * STR_FILE_WORDS + ( word )]
 
+#ifndef TARGET_NATIVE  /* the native port defines it as a constant (port/include/port/native.h) */
 extern u8 str_ROM_START[];          /* linker: ROM address of the str segment */
+#endif
 
 extern u32 str_files[];             /* the str segment's file table, STR_FILE_WORDS words per file */
 extern u8 lz_readBuffer[];          /* where compressed files are read before decompression */

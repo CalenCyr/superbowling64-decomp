@@ -23,10 +23,12 @@ typedef struct {
 } FatTable;
 
 extern FatTable fat_table;          /* the BW64FAT file */
+#ifndef TARGET_NATIVE  /* the native port defines them as constants (port/include/port/native.h) */
 extern u8 fat_ROM_START[];          /* linker: ROM address of the fat segment */
 extern u8 fat_ROM_END[];
 extern u8 knstatic_ROM_START[];     /* linker: ROM address of the knstatic segment (the KNSTATICSYS file) */
 extern u8 knstatic_ROM_END[];
+#endif
 
 s16 FAT_FindFile( u8 *name );
 s32 FAT_ReadFile( u8 *name, void *dst, s32 size, u32 offset );

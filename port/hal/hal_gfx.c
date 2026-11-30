@@ -24,6 +24,10 @@ below for what draws into them.
 #include <string.h>
 #include <math.h>
 #include <time.h>
+#if !defined( __linux__ )
+#include <SDL3/SDL_time.h>  /* the clocks where clock_gettime is absent */
+#include <SDL3/SDL_timer.h>
+#endif
 
 #include "port/prelude.h"
 #include "port/renderer.h"
@@ -1739,10 +1743,14 @@ static void Hal_RunList( const Gfx *dl ) {
 /* ===== The task ===== */
 
 static s64 Hal_GfxNow( void ) {
+#ifdef __linux__
     struct timespec ts;
 
     clock_gettime( CLOCK_MONOTONIC, &ts );
     return (s64)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+#else
+    return (s64)SDL_GetTicksNS();
+#endif
 }
 
 static void Hal_Capture( u32 frame ) {
@@ -1985,8 +1993,19 @@ void hal_gfx_screenshot( void ) {
         free( rgba );
         return;
     }
+#ifdef _WIN32
+    {
+        SDL_Time now = 0;
+
+        SDL_GetCurrentTime( &now );
+        ts.tv_sec = (time_t)( now / SDL_NS_PER_SECOND );
+        ts.tv_nsec = (long)( now % SDL_NS_PER_SECOND );
+    }
+    localtime_s( &tm, &ts.tv_sec );
+#else
     clock_gettime( CLOCK_REALTIME, &ts );
     localtime_r( &ts.tv_sec, &tm );
+#endif
     strftime( stamp, sizeof( stamp ), "%Y%m%d-%H%M%S", &tm );
     snprintf( path, sizeof( path ), "%s/sb64-%s-%03ld.png", dir, stamp, ts.tv_nsec / 1000000 );
     if ( Hal_WritePng( path, rgba, w, h ) ) {

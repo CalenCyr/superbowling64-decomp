@@ -3,7 +3,7 @@ hal_ovl.c -- the seven overlays, linked into the executable
 
 On the N64, Game_Thread loads a scene's overlay file into the shared slot and clears the rest of the slot up to
 the overlay's bss end, so each scene start sees the overlay's initial .data and a zeroed .bss. Here each overlay's
-.data and .bss are sections of their own (port/CMakeLists.txt renames them); their initial .data is saved at
+.data and .bss are sections of their own (port/CMakeLists.txt, per object format); their initial .data is saved at
 startup and copied back, and their .bss cleared, on each scene start.
 
 The copies are byte loops without sanitizer instrumentation: the sections hold ASan's redzones between globals.
@@ -27,11 +27,47 @@ starts its own music.
 #include "opcode/opcode.h"
 #include "port/settings.h"
 
-/* Weak: an optimised build can leave an overlay with no .data (clang -O3 moves opcode's never-written data to
-   .rodata), and then the linker defines no bounds; both stay null and there is nothing to restore. */
+/* Each overlay's .data and .bss bounds (port/CMakeLists.txt puts them in sections of their own). An overlay can
+   have an empty .data or .bss (clang -O3 moves opcode's never-written data to .rodata): its bounds are then equal,
+   or null, and there is nothing to restore. */
+#if defined( _WIN32 )
+/* PE: the linker sorts the grouped sections .data$ovl_<name>_a, _m (the overlay's .data) and _z, likewise for .bss,
+   so these markers enclose the overlay's sections; the start markers' own byte is copied and cleared with them.
+   A marker's section must have its overlay section's kind (initialised or not), else the linker keeps the two
+   apart: a section attribute makes initialised data even of a zero object, so the bss markers take clang's
+   #pragma clang section, which keeps them uninitialised. */
+#ifndef __clang__
+#error "the Windows build needs clang (the overlays' bss markers use #pragma clang section)"
+#endif
+#define HAL_STR( x ) #x
+#define HAL_XSTR( x ) HAL_STR( x )
+#define HAL_BSS_SECTION( s ) _Pragma( HAL_XSTR( clang section bss = HAL_STR( s ) ) )
+#define HAL_OVERLAY( name ) \
+    __attribute__(( section( ".data$ovl_" #name "_a" ) )) u8 hal_ovl_##name##_data[1] = { 1 }; \
+    __attribute__(( section( ".data$ovl_" #name "_z" ) )) u8 hal_ovl_##name##_dataEnd[1] = { 1 }; \
+    HAL_BSS_SECTION( .bss$ovl_##name##_a ) u8 hal_ovl_##name##_bss[1]; \
+    HAL_BSS_SECTION( .bss$ovl_##name##_z ) u8 hal_ovl_##name##_bssEnd[1]; \
+    HAL_BSS_SECTION()
+#define HAL_BOUNDS( name ) \
+    hal_ovl_##name##_data, hal_ovl_##name##_dataEnd, hal_ovl_##name##_bss, hal_ovl_##name##_bssEnd
+#elif defined( __APPLE__ )
+/* Mach-O: ld64's bounds of the sections __DATA,ovl_<name>_d and _b (an absent section has equal bounds) */
+#define HAL_OVERLAY( name ) \
+    extern u8 hal_ovl_##name##_data[] __asm( "section$start$__DATA$ovl_" #name "_d" ); \
+    extern u8 hal_ovl_##name##_dataEnd[] __asm( "section$end$__DATA$ovl_" #name "_d" ); \
+    extern u8 hal_ovl_##name##_bss[] __asm( "section$start$__DATA$ovl_" #name "_b" ); \
+    extern u8 hal_ovl_##name##_bssEnd[] __asm( "section$end$__DATA$ovl_" #name "_b" );
+#define HAL_BOUNDS( name ) \
+    hal_ovl_##name##_data, hal_ovl_##name##_dataEnd, hal_ovl_##name##_bss, hal_ovl_##name##_bssEnd
+#else
+/* ELF: the linker's __start_ and __stop_ symbols of the sections ovl_<name>_data and _bss. Weak: for a section
+   that is absent the linker defines no bounds; both stay null. */
 #define HAL_OVERLAY( name ) \
     extern u8 __start_ovl_##name##_data[] __attribute__(( weak )), __stop_ovl_##name##_data[] __attribute__(( weak )); \
     extern u8 __start_ovl_##name##_bss[] __attribute__(( weak )), __stop_ovl_##name##_bss[] __attribute__(( weak ));
+#define HAL_BOUNDS( name ) \
+    __start_ovl_##name##_data, __stop_ovl_##name##_data, __start_ovl_##name##_bss, __stop_ovl_##name##_bss
+#endif
 HAL_OVERLAY( gacode )
 HAL_OVERLAY( rscode )
 HAL_OVERLAY( gscode )
@@ -48,9 +84,7 @@ typedef struct {
     u8 *initialData;
 } halOverlay_t;
 
-#define HAL_ENTRY( name, init ) \
-    { #name, init, __start_ovl_##name##_data, __stop_ovl_##name##_data, __start_ovl_##name##_bss, \
-      __stop_ovl_##name##_bss, NULL }
+#define HAL_ENTRY( name, init ) { #name, init, HAL_BOUNDS( name ), NULL }
 
 /* by SCENE_* */
 static halOverlay_t hal_overlays[] = {

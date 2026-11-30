@@ -2,8 +2,8 @@
 hal_rom.c -- the user's ROM: loaded once and checked by SHA-1; the PI calls read from it
 
 PI DMA is a memcpy from the image at the ROM offset the game computes (devAddr is relative to the cartridge
-handle's base, as libultra's is). The game's ROM addresses (fat_ROM_START, ...) are absolute link symbols with the
-ROM offsets as values (port/CMakeLists.txt).
+handle's base, as libultra's is). The game's ROM addresses (fat_ROM_START, ...) are constants with the ROM offsets
+as values (port/include/port/native.h).
 */
 
 #include <stdio.h>

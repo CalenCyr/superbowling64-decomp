@@ -37,8 +37,10 @@ extern s32 sound_taskTime;          /* microseconds the last audio task took */
 extern waveBank_t sound_bgmWaveBank;  /* the BGMPTR file (0x4E20 bytes): the default wave bank, samples in bgmwbk */
 extern waveBank_t sound_seWaveBank;  /* the SEPTR file (0x3A98 bytes): the SE wave bank, samples in sewbk */
 extern seTable_t sound_seTable;     /* the BFX file (0x1390 bytes): the default SE table */
+#ifndef TARGET_NATIVE  /* the native port defines them as constants (port/include/port/native.h) */
 extern u8 bgmwbk_ROM_START[];       /* linker: ROM address of the bgmwbk segment (BGM samples) */
 extern u8 sewbk_ROM_START[];        /* linker: ROM address of the sewbk segment (SE samples) */
+#endif
 
 /* sound driver functions (unit 166B0) this unit calls that functions.h does not declare */
 void Snd_Init( sndConfig_t *config );

@@ -1,8 +1,8 @@
 /*
 hal_os.c -- libultra's threads, message queues and events, as cooperative coroutines on one OS thread
 
-Each libultra thread is a ucontext coroutine with a host stack of its own (the game's stacks are far too small
-for host code). The semantics are libultra's: a thread runs until it blocks; osSendMesg and osStartThread make the
+Each libultra thread is a coroutine with a host stack of its own (the game's stacks are far too small for host
+code): a ucontext context on Linux and macOS, a fiber on Windows. The semantics are libultra's: a thread runs until it blocks; osSendMesg and osStartThread make the
 woken thread ready and switch to it at once when its priority is higher than the running one's; among ready
 threads the highest priority runs, first come first served within a priority. Every switch goes through the
 scheduler loop (hal_os_run), which also stands for the interrupts: it posts the 60 Hz retrace and the RSP and RDP
@@ -12,13 +12,26 @@ A thread that lowers itself to OS_PRIORITY_IDLE (Boot_Thread, whose idle loop sp
 scheduler loop is the idle thread.
 */
 
+#if defined( __APPLE__ )
+#define _XOPEN_SOURCE 600   /* ucontext_t with its machine context (else too small), and the context calls */
+#define _DARWIN_C_SOURCE
+#elif !defined( _WIN32 )
 #define _GNU_SOURCE
+#endif
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#if defined( _WIN32 )
+#define HAL_FIBERS 1
+#include <windows.h>
+#else
 #include <ucontext.h>
+#endif
+#if !defined( __linux__ )
+#include <SDL3/SDL_timer.h> /* the monotonic clock and precise sleeps where clock_nanosleep is absent */
+#endif
 
 #include "port/prelude.h"
 #include "port/settings.h"
@@ -41,7 +54,11 @@ scheduler loop is the idle thread.
 
 typedef struct {
     OSThread *thread;
+#ifdef HAL_FIBERS
+    LPVOID fiber;
+#else
     ucontext_t context;
+#endif
     void *stack;
     void ( *entry )( void * );
     void *arg;
@@ -49,7 +66,11 @@ typedef struct {
 
 static halThread_t hal_threads[HAL_MAX_THREADS];
 static s32 hal_numThreads;
+#ifdef HAL_FIBERS
+static LPVOID hal_schedFiber;               /* the OS thread, converted to a fiber by hal_os_run */
+#else
 static ucontext_t hal_schedContext;
+#endif
 static OSThread *hal_running;               /* the thread running, NULL in the scheduler loop */
 static OSThread *hal_readyQueue;            /* ready threads, by priority, linked through next */
 #ifdef HAL_ASAN
@@ -124,11 +145,17 @@ static halThread_t *Hal_Find( OSThread *t ) {
    thread is never resumed */
 static void Hal_Leave( s32 final ) {
     halThread_t *h = Hal_Find( hal_running );
+#ifdef HAL_FIBERS
+    (void)h;
+    (void)final;
+    SwitchToFiber( hal_schedFiber );
+#else
 #ifdef HAL_ASAN
     void *fake = NULL;
     __sanitizer_start_switch_fiber( final ? NULL : &fake, hal_schedStackBottom, hal_schedStackSize );
 #endif
     swapcontext( &h->context, &hal_schedContext );
+#endif
 #ifdef HAL_ASAN
     __sanitizer_finish_switch_fiber( fake, &hal_schedStackBottom, &hal_schedStackSize );
 #endif
@@ -163,6 +190,13 @@ static void Hal_ThreadStart( void ) {
     abort();
 }
 
+#ifdef HAL_FIBERS
+static VOID CALLBACK Hal_FiberStart( LPVOID arg ) {
+    (void)arg;
+    Hal_ThreadStart();
+}
+#endif
+
 /* ===== Threads ===== */
 
 void osCreateThread( OSThread *t, OSId id, void ( *entry )( void * ), void *arg, void *sp, OSPri pri ) {
@@ -180,12 +214,21 @@ void osCreateThread( OSThread *t, OSId id, void ( *entry )( void * ), void *arg,
     h->thread = t;
     h->entry = entry;
     h->arg = arg;
+#ifdef HAL_FIBERS
+    h->stack = NULL;
+    h->fiber = CreateFiber( HAL_STACK_SIZE, Hal_FiberStart, NULL );
+    if ( h->fiber == NULL ) {
+        fprintf( stderr, "hal_os: CreateFiber failed (%lu)\n", (unsigned long)GetLastError() );
+        abort();
+    }
+#else
     h->stack = malloc( HAL_STACK_SIZE );
     getcontext( &h->context );
     h->context.uc_stack.ss_sp = h->stack;
     h->context.uc_stack.ss_size = HAL_STACK_SIZE;
     h->context.uc_link = NULL;
     makecontext( &h->context, Hal_ThreadStart, 0 );
+#endif
     hal_log( "hal_os: thread %d created, priority %d\n", id, pri );
 }
 
@@ -434,10 +477,31 @@ OSYieldResult osSpTaskYielded( OSTask *task ) {
 /* ===== Time and interrupts ===== */
 
 static s64 Hal_Now( void ) {
+#ifdef __linux__
     struct timespec ts;
 
     clock_gettime( CLOCK_MONOTONIC, &ts );
     return (s64)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+#else
+    return (s64)SDL_GetTicksNS();
+#endif
+}
+
+/* sleeps until Hal_Now() reaches wake */
+static void Hal_SleepUntil( s64 wake ) {
+#ifdef __linux__
+    struct timespec ts;
+
+    ts.tv_sec = wake / 1000000000LL;
+    ts.tv_nsec = wake % 1000000000LL;
+    clock_nanosleep( CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL );
+#else
+    s64 now = Hal_Now();
+
+    if ( wake > now ) {
+        SDL_DelayPrecise( (Uint64)( wake - now ) );
+    }
+#endif
 }
 
 static s64 hal_startTime;
@@ -467,9 +531,7 @@ static s32 Hal_Pause( void ) {
     hal_audio_pause( TRUE );
     hal_gfx_set_title( "paused" );
     while ( hal_input_paused() ) {
-        struct timespec ts = { 0, HAL_RETRACE_NS };
-
-        clock_nanosleep( CLOCK_MONOTONIC, 0, &ts, NULL );
+        Hal_SleepUntil( Hal_Now() + HAL_RETRACE_NS );
         if ( !( open = hal_input_poll() ) ) {
             break;
         }
@@ -488,6 +550,12 @@ void hal_os_run( void ) {
     const char *seconds = getenv( "SB64_SECONDS" );
     s64 interval = HAL_RETRACE_NS;
 
+#ifdef HAL_FIBERS
+    if ( ( hal_schedFiber = ConvertThreadToFiber( NULL ) ) == NULL ) {
+        fprintf( stderr, "hal_os: ConvertThreadToFiber failed (%lu)\n", (unsigned long)GetLastError() );
+        abort();
+    }
+#endif
     hal_startTime = Hal_Now();
     nextRetrace = hal_startTime + HAL_RETRACE_NS;
     /* frame_interpolation = display needs real time and a window (else it is 1); without vsync its frames come at
@@ -539,7 +607,6 @@ void hal_os_run( void ) {
         }
         t = Hal_Dequeue( &hal_readyQueue );
         if ( t == NULL ) {
-            struct timespec ts;
             s64 wake = nextRetrace;
 
             if ( hal_interpDisplay && !hal_fastForward && hal_sinceShown < 2 ) {
@@ -560,19 +627,21 @@ void hal_os_run( void ) {
                     wake = hal_betweenAt + HAL_INTERP_MIN_NS;
                 }
             }
-            ts.tv_sec = wake / 1000000000LL;
-            ts.tv_nsec = wake % 1000000000LL;
-            clock_nanosleep( CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL );
+            Hal_SleepUntil( wake );
             continue;
         }
         hal_running = t;
         t->state = OS_STATE_RUNNING;
         {
             halThread_t *h = Hal_Find( t );
+#ifdef HAL_FIBERS
+            SwitchToFiber( h->fiber );
+#else
 #ifdef HAL_ASAN
             __sanitizer_start_switch_fiber( &hal_schedFakeStack, h->stack, HAL_STACK_SIZE );
 #endif
             swapcontext( &hal_schedContext, &h->context );
+#endif
 #ifdef HAL_ASAN
             __sanitizer_finish_switch_fiber( hal_schedFakeStack, NULL, NULL );
 #endif
