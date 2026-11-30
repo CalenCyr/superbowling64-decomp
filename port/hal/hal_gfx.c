@@ -200,6 +200,13 @@ static rTexture_t *Hal_GetTexture( s32 t, s32 *outWidth, s32 *outHeight ) {
         Hal_Skip( G_TEXRECT, "with no texture loaded for its tile" );
         return NULL;
     }
+    /* a mask smaller than the tile wraps the coordinate within it: the texture is one period of 1 << mask */
+    if ( tile->masks != 0 && ( 1 << tile->masks ) < width ) {
+        width = 1 << tile->masks;
+    }
+    if ( tile->maskt != 0 && ( 1 << tile->maskt ) < height ) {
+        height = 1 << tile->maskt;
+    }
     stride = load->stride != 0 ? load->stride : tile->line * 8u;
     if ( width <= 0 || height <= 0 || width > 1024 || height > 1024 ) {
         return NULL;
@@ -445,6 +452,18 @@ static rWrap_t Hal_Wrap( u8 cm ) {
     return cm & G_TX_CLAMP ? R_WRAP_CLAMP : cm & G_TX_MIRROR ? R_WRAP_MIRROR : R_WRAP_REPEAT;
 }
 
+/* a tile's wrap in one direction (span: its lower-right less upper-left corner, 10.2): a mask smaller than the
+   tile repeats every 1 << mask texels even when the tile clamps, since the texture is then that one period
+   (Hal_GetTexture) */
+static rWrap_t Hal_TileWrap( u8 cm, u8 mask, s32 span ) {
+    rWrap_t wrap = Hal_Wrap( cm );
+
+    if ( mask != 0 && wrap == R_WRAP_CLAMP && ( 1 << mask ) < ( span >> 2 ) + 1 ) {
+        wrap = R_WRAP_REPEAT;
+    }
+    return wrap;
+}
+
 /* ===== Rectangles ===== */
 
 static void Hal_Vertex( rVertex_t *v, float x, float y, float u, float t ) {
@@ -534,11 +553,8 @@ static void Hal_TexRect( const Gfx *cmd ) {
         s.texture[1] = s.texture[0];
     }
     s.linear[0] = s.linear[1] = cycle != G_CYC_COPY && ( hal_gs.modeH >> G_MDSFT_TEXTFILT & 3 ) != 0;
-    s.wrapS[0] = s.wrapS[1] = Hal_Wrap( tile->cms );
-    s.wrapT[0] = s.wrapT[1] = Hal_Wrap( tile->cmt );
-    if ( tile->masks != 0 && s.wrapS[0] == R_WRAP_CLAMP && ( 1 << tile->masks ) < width ) {
-        s.wrapS[0] = s.wrapS[1] = R_WRAP_REPEAT;
-    }
+    s.wrapS[0] = s.wrapS[1] = Hal_TileWrap( tile->cms, tile->masks, tile->lrs - tile->uls );
+    s.wrapT[0] = s.wrapT[1] = Hal_TileWrap( tile->cmt, tile->maskt, tile->lrt - tile->ult );
     s1 = s0 + ( xh - xl ) * dsdx;
     t1 = t0 + ( yh - yl ) * dtdy;
     ox = ( tile->uls >> 2 );
@@ -773,8 +789,8 @@ static rTexture_t *Hal_BatchTexture( s32 t, s32 tile ) {
 
         hal_batchShift[t][k] = shift == 0 ? 1.0f : shift <= 10 ? 1.0f / ( 1 << shift ) : (float)( 1 << ( 16 - shift ) );
     }
-    hal_batchState.wrapS[t] = Hal_Wrap( d->cms );
-    hal_batchState.wrapT[t] = Hal_Wrap( d->cmt );
+    hal_batchState.wrapS[t] = Hal_TileWrap( d->cms, d->masks, d->lrs - d->uls );
+    hal_batchState.wrapT[t] = Hal_TileWrap( d->cmt, d->maskt, d->lrt - d->ult );
     return tex;
 }
 
