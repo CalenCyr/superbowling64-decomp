@@ -7,10 +7,14 @@ frees it when it is unplugged; a port's keyboard and gamepad are merged (buttons
 device that deflects it further). A port is connected while a device is bound to it.
 
 Bindings come from the input config file (SB64_INPUT, or input.cfg in SDL's preference directory, ~/.local/share/
-sb64/ on Linux), whose lines override the defaults below; its format is in docs/porting.md (stage 4). The keyboard's
+sb64/ on Linux; read through settings.c's Cfg_Read), whose lines override the defaults below; its format is in
+docs/porting.md (stage 4). The keyboard's
 state is kept from its key events rather than SDL's keyboard state, so that the events SB64_PRESS injects drive it
 the same way. Besides the N64 inputs, each port may own a Controller Pak (controller_pak), and has a pak swap input
-(hal_input.c swaps the pak in its controller, with pak_mode = swap).
+(hal_input.c swaps the pak in its controller, with pak_mode = swap). The port's own hotkeys (screenshot, fast
+forward, fullscreen) come from any device; a keyboard hotkey may be a chord with modifiers (Alt+Return), whose
+last key then belongs to the hotkey until it is released. The window's focus events are kept for
+pause_on_focus_loss.
 */
 
 #include <ctype.h>
@@ -21,6 +25,7 @@ the same way. Besides the N64 inputs, each port may own a Controller Pak (contro
 #include <SDL3/SDL.h>
 
 #include "port/inputdev.h"
+#include "port/settings.h"
 
 void hal_log( const char *fmt, ... );
 
@@ -107,6 +112,21 @@ static int in_stickRange = IN_STICK_RANGE;
 static unsigned in_controllerPaks = 1;  /* bit per port (0-based) whose controller holds a Controller Pak */
 static int in_paksTogether = 1;        /* pak_mode: both (1) or swap (0) */
 
+/* the port's own keys (not N64 inputs): any device, any port. A keyboard binding may need modifiers
+   (Alt+Return); a key that completes such a chord is the hotkey's until it is released, not an N64 input. */
+#define IN_MOD_ALT      1
+#define IN_MOD_CTRL     2
+#define IN_MOD_SHIFT    4
+
+static const char *const in_hotkeyNames[IN_NUM_HOTKEYS] = { "screenshot", "fast_forward", "fullscreen" };
+static const char *const in_defaultHotKeys[IN_NUM_HOTKEYS] = { "F12", "Tab", "Alt+Return" };
+
+static struct {
+    SDL_Scancode key;
+    uint8_t mods;
+} in_hotKeyBinds[IN_NUM_HOTKEYS][IN_MAX_BINDS];
+static inSrc_t in_hotPadBinds[IN_NUM_HOTKEYS][IN_MAX_BINDS];
+
 /* ===== Devices ===== */
 
 static int in_keys[SDL_SCANCODE_COUNT];     /* held, from the key events */
@@ -116,6 +136,10 @@ static struct {
 } in_pads[IN_PORTS];                         /* by port */
 
 static int in_swapHeld[IN_PORTS];           /* the pak swap input held at the last IN_TakePakSwap */
+static int in_keyChord[SDL_SCANCODE_COUNT];  /* held, and completed a hotkey chord: not an N64 input */
+static int in_hotPressed[IN_NUM_HOTKEYS];    /* the hotkey's keys went down since the last IN_TakeHotkey */
+static int in_hotPadHeld[IN_NUM_HOTKEYS];    /* its gamepad inputs were held at the last IN_TakeHotkey */
+static int in_focused = 1;                   /* the window's focus, from its events */
 
 static SDL_JoystickID in_virtualId;          /* SB64_PRESS's virtual gamepad, 0 when none */
 static SDL_Joystick *in_virtualJoystick;
@@ -220,29 +244,86 @@ static void IN_ParsePorts( const char *value, const char *where ) {
     }
 }
 
-static void IN_ConfigLine( char *line, const char *where ) {
-    char *s = line, *end, *eq, *value, *vend;
-    int i, gamepad;
+/* a hotkey's keyboard (gamepad: 0) or gamepad (1) bindings from a comma-separated list; a key may carry
+   modifiers, Alt+, Ctrl+ and Shift+ (either side's key) */
+static void IN_BindHotkey( int gamepad, int hotkey, const char *list, const char *where ) {
+    char buf[256];
+    char *p;
+    int n = 0;
 
-    if ( ( end = strchr( line, '#' ) ) == NULL ) {
-        end = line + strlen( line );
+    SDL_strlcpy( buf, list, sizeof( buf ) );
+    if ( gamepad ) {
+        memset( in_hotPadBinds[hotkey], 0, sizeof( in_hotPadBinds[hotkey] ) );
+    } else {
+        memset( in_hotKeyBinds[hotkey], 0, sizeof( in_hotKeyBinds[hotkey] ) );
     }
-    IN_Trim( &s, &end );
-    *end = '\0';
-    if ( *s == '\0' ) {
-        return;
+    for ( p = strtok( buf, "," ); p != NULL; p = strtok( NULL, "," ) ) {
+        char *end = p + strlen( p );
+        uint8_t mods = 0;
+        int ok;
+
+        IN_Trim( &p, &end );
+        *end = '\0';
+        if ( *p == '\0' || SDL_strcasecmp( p, "none" ) == 0 ) {
+            continue;
+        }
+        if ( gamepad ) {
+            ok = n < IN_MAX_BINDS && IN_ParseSrc( p, &in_hotPadBinds[hotkey][n] );
+        } else {
+            for ( ;; ) {
+                if ( SDL_strncasecmp( p, "Alt+", 4 ) == 0 ) {
+                    mods |= IN_MOD_ALT;
+                    p += 4;
+                } else if ( SDL_strncasecmp( p, "Ctrl+", 5 ) == 0 ) {
+                    mods |= IN_MOD_CTRL;
+                    p += 5;
+                } else if ( SDL_strncasecmp( p, "Shift+", 6 ) == 0 ) {
+                    mods |= IN_MOD_SHIFT;
+                    p += 6;
+                } else {
+                    break;
+                }
+            }
+            ok = n < IN_MAX_BINDS && IN_ParseKey( p, &in_hotKeyBinds[hotkey][n].key );
+            if ( ok ) {
+                in_hotKeyBinds[hotkey][n].mods = mods;
+            }
+        }
+        if ( !ok ) {
+            fprintf( stderr, "sb64: %s: no %s input \"%s\" (or more than %d)\n", where,
+                     gamepad ? "gamepad" : "keyboard", p, IN_MAX_BINDS );
+            return;
+        }
+        n++;
     }
-    if ( ( eq = strchr( s, '=' ) ) == NULL ) {
-        fprintf( stderr, "sb64: %s: expected name = value\n", where );
-        return;
+}
+
+/* the modifiers held, from the key events */
+static uint8_t IN_Mods( void ) {
+    return ( in_keys[SDL_SCANCODE_LALT] || in_keys[SDL_SCANCODE_RALT] ? IN_MOD_ALT : 0 ) |
+           ( in_keys[SDL_SCANCODE_LCTRL] || in_keys[SDL_SCANCODE_RCTRL] ? IN_MOD_CTRL : 0 ) |
+           ( in_keys[SDL_SCANCODE_LSHIFT] || in_keys[SDL_SCANCODE_RSHIFT] ? IN_MOD_SHIFT : 0 );
+}
+
+/* key went down: counts the hotkeys it completes; a chord's key stops being an N64 input until it is released */
+static void IN_HotkeyDown( SDL_Scancode key ) {
+    uint8_t mods = IN_Mods();
+    int i, j;
+
+    for ( i = 0; i < IN_NUM_HOTKEYS; i++ ) {
+        for ( j = 0; j < IN_MAX_BINDS && in_hotKeyBinds[i][j].key != SDL_SCANCODE_UNKNOWN; j++ ) {
+            if ( in_hotKeyBinds[i][j].key == key && ( mods & in_hotKeyBinds[i][j].mods ) == in_hotKeyBinds[i][j].mods ) {
+                in_hotPressed[i]++;
+                if ( in_hotKeyBinds[i][j].mods != 0 ) {
+                    in_keyChord[key] = 1;
+                }
+            }
+        }
     }
-    value = eq + 1;
-    vend = end;
-    IN_Trim( &value, &vend );
-    *vend = '\0';
-    end = eq;
-    IN_Trim( &s, &end );
-    *end = '\0';
+}
+
+static void IN_ConfigLine( const char *s, const char *value, const char *where ) {
+    int i, gamepad;
 
     if ( strcmp( s, "keyboard_port" ) == 0 ) {
         in_keyboardPort = SDL_clamp( atoi( value ), 0, IN_PORTS );
@@ -267,6 +348,12 @@ static void IN_ConfigLine( char *line, const char *where ) {
     } else if ( strncmp( s, "keyboard.", 9 ) == 0 || strncmp( s, "gamepad.", 8 ) == 0 ) {
         gamepad = s[0] == 'g';
         s += gamepad ? 8 : 9;
+        for ( i = 0; i < IN_NUM_HOTKEYS; i++ ) {
+            if ( strcmp( in_hotkeyNames[i], s ) == 0 ) {
+                IN_BindHotkey( gamepad, i, value, where );
+                return;
+            }
+        }
         for ( i = 0; i < ( gamepad ? IN_NUM_PAD_INPUTS : IN_NUM_INPUTS ) && strcmp( in_inputs[i].name, s ) != 0;
               i++ ) {
         }
@@ -281,11 +368,7 @@ static void IN_ConfigLine( char *line, const char *where ) {
 }
 
 static void IN_ReadConfig( void ) {
-    const char *path = getenv( "SB64_INPUT" );
-    char *pref = NULL;
-    char full[1024], line[512], where[1100];
-    FILE *f;
-    int i, n = 0;
+    int i;
 
     for ( i = 0; i < IN_NUM_INPUTS; i++ ) {
         IN_Bind( 0, i, in_defaultKeys[i], "defaults" );
@@ -293,25 +376,11 @@ static void IN_ReadConfig( void ) {
             IN_Bind( 1, i, in_defaultPad[i], "defaults" );
         }
     }
-    if ( path == NULL ) {
-        if ( ( pref = SDL_GetPrefPath( "", "sb64" ) ) == NULL ) {
-            return;
-        }
-        SDL_snprintf( full, sizeof( full ), "%sinput.cfg", pref );
-        SDL_free( pref );
-        path = full;
+    for ( i = 0; i < IN_NUM_HOTKEYS; i++ ) {
+        IN_BindHotkey( 0, i, in_defaultHotKeys[i], "defaults" );
+        IN_BindHotkey( 1, i, "none", "defaults" );
     }
-    if ( ( f = fopen( path, "r" ) ) == NULL ) {
-        hal_log( "in_sdl: no input config %s, default bindings\n", path );
-        return;
-    }
-    while ( fgets( line, sizeof( line ), f ) != NULL ) {
-        SDL_snprintf( where, sizeof( where ), "%s:%d", path, ++n );
-        line[strcspn( line, "\r\n" )] = '\0';
-        IN_ConfigLine( line, where );
-    }
-    fclose( f );
-    hal_log( "in_sdl: input config %s read\n", path );
+    Cfg_Read( getenv( "SB64_INPUT" ), "input.cfg", IN_ConfigLine );
 }
 
 /* ===== Gamepads ===== */
@@ -432,10 +501,20 @@ int IN_Poll( void ) {
         case SDL_EVENT_KEY_UP:
             if ( event.key.scancode < SDL_SCANCODE_COUNT ) {
                 in_keys[event.key.scancode] = event.key.down;
+                if ( event.key.down && !event.key.repeat ) {
+                    IN_HotkeyDown( event.key.scancode );
+                } else if ( !event.key.down ) {
+                    in_keyChord[event.key.scancode] = 0;
+                }
             }
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             memset( in_keys, 0, sizeof( in_keys ) );    /* the key-up events go to the other window */
+            memset( in_keyChord, 0, sizeof( in_keyChord ) );
+            in_focused = 0;
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            in_focused = 1;
             break;
         case SDL_EVENT_GAMEPAD_ADDED:
             IN_AddPad( event.gdevice.which );
@@ -467,7 +546,7 @@ int IN_Read( int port, inPad_t *pad ) {
             int held = 0;
 
             for ( j = 0; j < IN_MAX_BINDS && in_keyBinds[i][j] != SDL_SCANCODE_UNKNOWN; j++ ) {
-                held |= in_keys[in_keyBinds[i][j]];
+                held |= in_keys[in_keyBinds[i][j]] && !in_keyChord[in_keyBinds[i][j]];
             }
             if ( !held ) {
                 continue;
@@ -548,6 +627,47 @@ int IN_TakePakSwap( int port ) {
     return held && !was;
 }
 
+/* whether a gamepad input of hotkey is held on any port */
+static int IN_HotPadHeld( int hotkey ) {
+    int port, j;
+
+    for ( port = 0; port < IN_PORTS; port++ ) {
+        for ( j = 0; in_pads[port].pad != NULL && j < IN_MAX_BINDS && in_hotPadBinds[hotkey][j].kind != IN_SRC_NONE;
+              j++ ) {
+            if ( IN_SrcHeld( in_pads[port].pad, &in_hotPadBinds[hotkey][j] ) ) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+int IN_HotkeyHeld( inHotkey_t hotkey ) {
+    uint8_t mods = IN_Mods();
+    int j;
+
+    for ( j = 0; j < IN_MAX_BINDS && in_hotKeyBinds[hotkey][j].key != SDL_SCANCODE_UNKNOWN; j++ ) {
+        if ( in_keys[in_hotKeyBinds[hotkey][j].key] &&
+             ( mods & in_hotKeyBinds[hotkey][j].mods ) == in_hotKeyBinds[hotkey][j].mods ) {
+            return 1;
+        }
+    }
+    return IN_HotPadHeld( hotkey );
+}
+
+int IN_TakeHotkey( inHotkey_t hotkey ) {
+    int padHeld = IN_HotPadHeld( hotkey );
+    int pressed = in_hotPressed[hotkey] != 0 || ( padHeld && !in_hotPadHeld[hotkey] );
+
+    in_hotPressed[hotkey] = 0;
+    in_hotPadHeld[hotkey] = padHeld;
+    return pressed;
+}
+
+int IN_Focused( void ) {
+    return in_focused;
+}
+
 /* ===== Test hooks ===== */
 
 int IN_InjectKey( const char *name, int down ) {
@@ -565,6 +685,15 @@ int IN_InjectKey( const char *name, int down ) {
     event.key.down = down != 0;
     SDL_PushEvent( &event );
     return 1;
+}
+
+void IN_InjectFocus( int gained ) {
+    SDL_Event event;
+
+    SDL_zero( event );
+    event.type = gained ? SDL_EVENT_WINDOW_FOCUS_GAINED : SDL_EVENT_WINDOW_FOCUS_LOST;
+    event.window.timestamp = SDL_GetTicksNS();
+    SDL_PushEvent( &event );
 }
 
 static bool SDLCALL IN_VirtualRumble( void *userdata, Uint16 low, Uint16 high ) {

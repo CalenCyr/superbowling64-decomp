@@ -1,0 +1,172 @@
+/*
+settings.c -- the port's options (settings.cfg, port/include/port/settings.h) and the config file reader
+
+The reader is the one input.cfg uses too (in_sdl.c): one name = value a line, # starts a comment, white space
+around names and values is dropped. A setting's environment variable, where it has one, overrides the file (for
+testing): SB64_SCALE the resolution.
+*/
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <SDL3/SDL.h>
+
+#include "port/settings.h"
+
+void hal_log( const char *fmt, ... );
+
+portSettings_t port_settings = {
+    2,                  /* resolution: 2x, a 640x480 target */
+    0, 0,               /* the window: the resolution's size */
+    0,                  /* windowed */
+    0,                  /* no multisampling */
+    0,                  /* the opening's logos play */
+    0,                  /* the game runs on without focus */
+    3.0f,               /* fast forward: three times the speed */
+};
+
+/* ===== The reader ===== */
+
+static void Cfg_Trim( char **s, char **end ) {
+    while ( *s < *end && isspace( (unsigned char)**s ) ) {
+        ( *s )++;
+    }
+    while ( *end > *s && isspace( (unsigned char)( *end )[-1] ) ) {
+        ( *end )--;
+    }
+}
+
+int Cfg_PrefDir( const char *sub, char *out, int size ) {
+    char *pref = SDL_GetPrefPath( "", "sb64" );
+
+    if ( pref == NULL ) {
+        return 0;
+    }
+    SDL_snprintf( out, (size_t)size, "%s%s", pref, sub != NULL ? sub : "" );
+    SDL_free( pref );
+    if ( sub != NULL && *sub != '\0' && !SDL_CreateDirectory( out ) ) {
+        return 0;
+    }
+    return 1;
+}
+
+int Cfg_Read( const char *path, const char *file,
+              void ( *line )( const char *name, const char *value, const char *where ) ) {
+    char full[1024], buf[512], where[1100];
+    FILE *f;
+    int n = 0;
+
+    if ( path == NULL ) {
+        if ( !Cfg_PrefDir( NULL, full, sizeof( full ) - 64 ) ) {
+            return 0;
+        }
+        SDL_strlcat( full, file, sizeof( full ) );
+        path = full;
+    }
+    if ( ( f = fopen( path, "r" ) ) == NULL ) {
+        hal_log( "settings: no %s\n", path );
+        return 0;
+    }
+    while ( fgets( buf, sizeof( buf ), f ) != NULL ) {
+        char *s = buf, *end, *eq, *value, *vend;
+
+        SDL_snprintf( where, sizeof( where ), "%s:%d", path, ++n );
+        buf[strcspn( buf, "\r\n" )] = '\0';
+        if ( ( end = strchr( buf, '#' ) ) == NULL ) {
+            end = buf + strlen( buf );
+        }
+        Cfg_Trim( &s, &end );
+        *end = '\0';
+        if ( *s == '\0' ) {
+            continue;
+        }
+        if ( ( eq = strchr( s, '=' ) ) == NULL ) {
+            fprintf( stderr, "sb64: %s: expected name = value\n", where );
+            continue;
+        }
+        value = eq + 1;
+        vend = end;
+        Cfg_Trim( &value, &vend );
+        *vend = '\0';
+        end = eq;
+        Cfg_Trim( &s, &end );
+        *end = '\0';
+        line( s, value, where );
+    }
+    fclose( f );
+    hal_log( "settings: %s read\n", path );
+    return 1;
+}
+
+/* ===== settings.cfg ===== */
+
+/* a 0 or 1 value */
+static int Settings_Bool( const char *name, const char *value, const char *where, int *out ) {
+    if ( strcmp( value, "0" ) == 0 || strcmp( value, "1" ) == 0 ) {
+        *out = value[0] == '1';
+        return 1;
+    }
+    fprintf( stderr, "sb64: %s: %s: \"%s\" is not 0 or 1\n", where, name, value );
+    return 0;
+}
+
+static void Settings_Line( const char *name, const char *value, const char *where ) {
+    portSettings_t *s = &port_settings;
+
+    if ( strcmp( name, "resolution" ) == 0 ) {
+        if ( SDL_strcasecmp( value, "window" ) == 0 ) {
+            s->resolution = SET_RES_WINDOW;
+        } else if ( value[0] >= '1' && value[0] <= '4' && ( value[1] == 'x' || value[1] == 'X' ) &&
+                    value[2] == '\0' ) {
+            s->resolution = value[0] - '0';
+        } else {
+            fprintf( stderr, "sb64: %s: resolution: \"%s\" is not 1x, 2x, 3x, 4x or window\n", where, value );
+        }
+    } else if ( strcmp( name, "window_size" ) == 0 ) {
+        int w, h;
+
+        if ( sscanf( value, "%dx%d", &w, &h ) == 2 && w >= 160 && h >= 120 && w <= 16384 && h <= 16384 ) {
+            s->windowWidth = w;
+            s->windowHeight = h;
+        } else {
+            fprintf( stderr, "sb64: %s: window_size: \"%s\" is not WIDTHxHEIGHT\n", where, value );
+        }
+    } else if ( strcmp( name, "fullscreen" ) == 0 ) {
+        Settings_Bool( name, value, where, &s->fullscreen );
+    } else if ( strcmp( name, "msaa" ) == 0 ) {
+        int n = atoi( value );
+
+        if ( ( n == 0 || n == 2 || n == 4 || n == 8 ) && isdigit( (unsigned char)value[0] ) ) {
+            s->msaa = n;
+        } else {
+            fprintf( stderr, "sb64: %s: msaa: \"%s\" is not 0, 2, 4 or 8\n", where, value );
+        }
+    } else if ( strcmp( name, "skip_intro" ) == 0 ) {
+        Settings_Bool( name, value, where, &s->skipIntro );
+    } else if ( strcmp( name, "pause_on_focus_loss" ) == 0 ) {
+        Settings_Bool( name, value, where, &s->pauseOnFocusLoss );
+    } else if ( strcmp( name, "fast_forward_speed" ) == 0 ) {
+        float f = (float)atof( value );
+
+        if ( f >= 1.0f && f <= 16.0f ) {
+            s->fastForwardSpeed = f;
+        } else {
+            fprintf( stderr, "sb64: %s: fast_forward_speed: \"%s\" is not 1 to 16\n", where, value );
+        }
+    } else {
+        fprintf( stderr, "sb64: %s: unknown setting \"%s\"\n", where, name );
+    }
+}
+
+void Settings_Load( void ) {
+    const char *scale = getenv( "SB64_SCALE" );
+
+    Cfg_Read( getenv( "SB64_SETTINGS" ), "settings.cfg", Settings_Line );
+    if ( scale != NULL ) {
+        long n = strtol( scale, NULL, 10 );
+
+        port_settings.resolution = n >= 1 && n <= 8 ? (int)n : 2;
+    }
+}

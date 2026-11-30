@@ -7,8 +7,11 @@ the game's command encodings: every value here is already decoded (colours as fl
 rCombinerInput_t, positions in clip space).
 
 Targets: the game draws into framebuffers it names by address (its colour image). The backend keeps one target of
-the logical size (320x240, rendered at the backend's scale) for each such address, and shows one in the window
-when the VI swaps to it.
+the logical size (320x240, rendered at the configured internal resolution: 320x240 times a scale, or the window's
+largest 4:3 rectangle, which follows the window's size) for each such address, and shows one in the window when
+the VI swaps to it, in the window's largest 4:3 rectangle with bars around it. Everything the HAL hands over is in
+the logical size's coordinates (clip space, scissor in 320x240 pixels), so the resolution is the backend's alone;
+a different logical size (a wider screen) would be the one more parameter of the targets and the present.
 */
 
 #ifndef PORT_RENDERER_H
@@ -94,6 +97,10 @@ typedef struct {
     int fogShade;                   /* the vertices' shade alpha is the fog factor: interpolated linearly on the
                                        screen, without perspective */
     int scissor[4];                 /* x0, y0, x1, y1 in screen pixels, x1 and y1 exclusive */
+    int rect;                       /* a screen-space rectangle (fill, texture rectangle, 2D image): at an internal
+                                       resolution that is no whole multiple of 320x240 its corners go to whole
+                                       pixels of the target, so that rectangles that meet leave no seam and none
+                                       samples past its texels' edge */
 } rState_t;
 
 typedef struct {
@@ -102,8 +109,17 @@ typedef struct {
     float shade[4];                 /* with rState_t.fogShade, shade[3] is the fog factor */
 } rVertex_t;
 
-/* opens the window (scale times 320x240; hidden: no window shown) and the context; 0 on failure */
-int R_Init( int scale, int hidden, int vsync );
+typedef struct {
+    int scale;                      /* targets of 320x240 times scale (1-8); 0: the window's largest 4:3 rectangle */
+    int windowWidth, windowHeight;  /* the window's first size; 0: 320x240 times the scale (2 for 0) */
+    int fullscreen;                 /* borderless, at the desktop's resolution */
+    int msaa;                       /* samples per pixel of the targets (0: none) */
+    int hidden;                     /* no window shown */
+    int vsync;
+} rConfig_t;
+
+/* opens the window and the context; 0 on failure */
+int R_Init( const rConfig_t *config );
 void R_Shutdown( void );
 
 /* the target of colour image address id, created on first use; subsequent draws go to it */
@@ -119,7 +135,12 @@ void R_DeleteTexture( rTexture_t *texture );
 
 /* shows target id in the window */
 void R_Present( const void *id );
+/* between the window and borderless desktop fullscreen */
+void R_ToggleFullscreen( void );
+void R_SetTitle( const char *title );
 /* reads target id back as RGBA8, top row first, into rgba (*width by *height); returns 0 if it has none */
 int R_ReadTarget( const void *id, uint8_t **rgba, int *width, int *height );
+/* reads the window as it shows target id (bars included), the same way */
+int R_ReadWindow( const void *id, uint8_t **rgba, int *width, int *height );
 
 #endif

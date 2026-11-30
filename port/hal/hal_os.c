@@ -21,6 +21,7 @@ scheduler loop is the idle thread.
 #include <ucontext.h>
 
 #include "port/prelude.h"
+#include "port/settings.h"
 
 #if defined( __SANITIZE_ADDRESS__ )
 #define HAL_ASAN 1
@@ -357,6 +358,11 @@ void *osViGetNextFramebuffer( void ) {
     return hal_viNextFb;
 }
 
+/* fast forwarding: a frame is put in the window at most every 60th of a second of real time */
+static s32 hal_fastForward;
+static s64 hal_lastShown;
+static s64 Hal_Now( void );
+
 static void Hal_Retrace( void ) {
     hal_retraces++;
     if ( hal_gfxTaskPending ) {
@@ -365,8 +371,18 @@ static void Hal_Retrace( void ) {
         hal_raise_event( OS_EVENT_DP );
     }
     if ( hal_viCurrentFb != hal_viNextFb ) {
+        s32 show = TRUE;
+
         hal_viCurrentFb = hal_viNextFb;
-        hal_gfx_present( hal_viCurrentFb );
+        if ( hal_fastForward ) {
+            s64 now = Hal_Now();
+
+            show = now - hal_lastShown >= HAL_RETRACE_NS;
+            if ( show ) {
+                hal_lastShown = now;
+            }
+        }
+        hal_gfx_present( hal_viCurrentFb, show );
     }
     if ( hal_viEvent.queue != NULL && hal_retraces % hal_viRetraceCount == 0 ) {
         osSendMesg( hal_viEvent.queue, hal_viEvent.msg, OS_MESG_NOBLOCK );
@@ -431,11 +447,36 @@ OSIntMask osSetIntMask( OSIntMask mask ) {
 
 /* ===== The scheduler loop ===== */
 
+/* pause_on_focus_loss: while the window has no focus nothing runs, neither the threads nor the retraces, and the
+   audio device stops where it is; the window is still redrawn and its events handled. Returns FALSE once the window
+   was closed. */
+static s32 Hal_Pause( void ) {
+    s32 open = TRUE;
+
+    hal_log( "hal_os: paused at retrace %u\n", hal_retraces );
+    hal_audio_pause( TRUE );
+    hal_gfx_set_title( "paused" );
+    while ( hal_input_paused() ) {
+        struct timespec ts = { 0, HAL_RETRACE_NS };
+
+        clock_nanosleep( CLOCK_MONOTONIC, 0, &ts, NULL );
+        if ( !( open = hal_input_poll() ) ) {
+            break;
+        }
+        hal_gfx_redraw();
+    }
+    hal_gfx_set_title( NULL );
+    hal_audio_pause( FALSE );
+    hal_log( "hal_os: resumed at retrace %u\n", hal_retraces );
+    return open;
+}
+
 void hal_os_run( void ) {
     s64 nextRetrace;
     s64 limit = 0;
     s32 fast = getenv( "SB64_FAST" ) != NULL;
     const char *seconds = getenv( "SB64_SECONDS" );
+    s64 interval = HAL_RETRACE_NS;
 
     hal_startTime = Hal_Now();
     nextRetrace = hal_startTime + HAL_RETRACE_NS;
@@ -448,7 +489,7 @@ void hal_os_run( void ) {
         Hal_PostEvents();
         if ( fast ? hal_readyQueue == NULL : Hal_Now() >= nextRetrace ) {
             Hal_Retrace();
-            nextRetrace += HAL_RETRACE_NS;
+            nextRetrace += interval;
             if ( limit != 0 && hal_retraces >= limit ) {
                 hal_log( "hal_os: %u retraces, stopping\n", hal_retraces );
                 return;
@@ -456,6 +497,26 @@ void hal_os_run( void ) {
             if ( !hal_input_poll() ) {
                 hal_log( "hal_os: window closed, stopping\n" );
                 return;
+            }
+            if ( hal_input_paused() ) {
+                if ( !Hal_Pause() ) {
+                    hal_log( "hal_os: window closed, stopping\n" );
+                    return;
+                }
+                /* the clock goes on from now: no time passed for the game */
+                nextRetrace = Hal_Now() + interval;
+            }
+            if ( hal_input_fast_forward() != hal_fastForward ) {
+                hal_fastForward = !hal_fastForward;
+                interval = hal_fastForward ? (s64)( HAL_RETRACE_NS / port_settings.fastForwardSpeed )
+                                           : HAL_RETRACE_NS;
+                hal_log( "hal_os: fast forward %s at retrace %u\n", hal_fastForward ? "on" : "off", hal_retraces );
+                hal_audio_fast_forward( hal_fastForward );
+                nextRetrace = Hal_Now() + interval;
+            } else if ( hal_fastForward && nextRetrace < Hal_Now() - 4 * interval ) {
+                /* fast forwarding as fast as the host can: the clock that fell behind restarts from now rather
+                   than catching up in a burst once the key is released */
+                nextRetrace = Hal_Now() + interval;
             }
             continue;
         }

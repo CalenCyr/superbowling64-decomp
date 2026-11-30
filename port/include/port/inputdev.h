@@ -57,11 +57,28 @@ int IN_PaksTogether( void );
    once a retrace for each port */
 int IN_TakePakSwap( int port );
 
+/* the port's own keys (keyboard.NAME, gamepad.NAME in the config file), from any device and port */
+typedef enum {
+    IN_HOT_SCREENSHOT,                  /* F12 */
+    IN_HOT_FAST_FORWARD,                /* Tab, held */
+    IN_HOT_FULLSCREEN,                  /* Alt+Return */
+    IN_NUM_HOTKEYS
+} inHotkey_t;
+
+/* whether hotkey is held now */
+int IN_HotkeyHeld( inHotkey_t hotkey );
+/* whether hotkey went down since the last call */
+int IN_TakeHotkey( inHotkey_t hotkey );
+/* whether the window has the focus, by its focus events (1 until it loses it) */
+int IN_Focused( void );
+
 /* test hooks for SB64_PRESS: a key event through SDL's queue (SDL's scancode name, '_' for a space); a virtual
    SDL gamepad attached or detached, and set by input name (south, dpup, leftx, lefttrigger, ...) to value (0 or 1
    for a button, -32768 to 32767 for an axis); each returns 0 when the name is unknown */
 int IN_InjectKey( const char *name, int down );
 int IN_VirtualPad( int attach );
 int IN_VirtualPadSet( const char *name, int value );
+/* a window focus event (gained or lost) through SDL's queue */
+void IN_InjectFocus( int gained );
 
 #endif

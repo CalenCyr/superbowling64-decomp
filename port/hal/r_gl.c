@@ -1,9 +1,13 @@
 /*
 r_gl.c -- the renderer interface (port/include/port/renderer.h) on OpenGL 3.3 core, through SDL3
 
-One window with a 3.3 core context. Each game framebuffer is a framebuffer object of 320x240 times the scale,
-with a colour texture and a depth renderbuffer; R_Present scales the one the VI shows into the window, keeping
-its 4:3 shape. One shader program draws everything: its fragment stage evaluates the colour combiner's
+One window with a 3.3 core context. Each game framebuffer is a framebuffer object at the internal resolution
+(320x240 times the scale, or the window's largest 4:3 rectangle, resized with the window), with a colour texture
+and a depth renderbuffer, or with multisampled colour and depth renderbuffers that are resolved into the texture
+before the target is shown or read; R_Present scales the one the VI shows into the window, keeping its 4:3 shape,
+with black bars around it. At a resolution that is no whole multiple of 320x240, screen rectangles have their
+corners rounded to whole pixels (uSnap), so that abutting rectangles meet without a seam and a pixel at a
+rectangle's edge never samples outside its texels. One shader program draws everything: its fragment stage evaluates the colour combiner's
 (A - B) * C + D for one or two cycles from uniform input selectors, or passes texel 0 (copy mode) or the fill colour
 (fill mode) through, then applies the alpha test. Bilinear filtering is the RDP's three-texel kind, in the shader.
 */
@@ -12,11 +16,14 @@ its 4:3 shape. One shader program draws everything: its fragment stage evaluates
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
 
 #include "port/renderer.h"
+
+void hal_log( const char *fmt, ... );
 
 /* ===== GL 3.3 entry points, from SDL_GL_GetProcAddress ===== */
 
@@ -54,7 +61,11 @@ its 4:3 shape. One shader program draws everything: its fragment stage evaluates
     X( PFNGLRENDERBUFFERSTORAGEPROC, glRenderbufferStorage ) \
     X( PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer ) \
     X( PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus ) \
-    X( PFNGLBLITFRAMEBUFFERPROC, glBlitFramebuffer )
+    X( PFNGLBLITFRAMEBUFFERPROC, glBlitFramebuffer ) \
+    X( PFNGLRENDERBUFFERSTORAGEMULTISAMPLEPROC, glRenderbufferStorageMultisample ) \
+    X( PFNGLDELETEFRAMEBUFFERSPROC, glDeleteFramebuffers ) \
+    X( PFNGLDELETERENDERBUFFERSPROC, glDeleteRenderbuffers ) \
+    X( PFNGLUNIFORM2FPROC, glUniform2f )
 
 #define X( type, name ) static type p_##name;
 R_GL_FUNCS
@@ -94,6 +105,10 @@ R_GL_FUNCS
 #define glFramebufferRenderbuffer   p_glFramebufferRenderbuffer
 #define glCheckFramebufferStatus    p_glCheckFramebufferStatus
 #define glBlitFramebuffer           p_glBlitFramebuffer
+#define glRenderbufferStorageMultisample p_glRenderbufferStorageMultisample
+#define glDeleteFramebuffers        p_glDeleteFramebuffers
+#define glDeleteRenderbuffers       p_glDeleteRenderbuffers
+#define glUniform2f                 p_glUniform2f
 
 /* ===== Shaders ===== */
 
@@ -105,8 +120,14 @@ static const char *r_vertexShader =
     "out vec2 vUv;\n"
     "out vec4 vShade;\n"
     "noperspective out float vFog;\n"
+    "uniform vec2 uSnap;\n"
     "void main() {\n"
     "    gl_Position = aPos;\n"
+    /* a rectangle's corner to the nearest pixel corner of the target (uSnap: its size; 0: as it is) */
+    "    if ( uSnap.x > 0.0 ) {\n"
+    "        vec2 p = floor( ( aPos.xy / aPos.w * 0.5 + 0.5 ) * uSnap + 0.5 );\n"
+    "        gl_Position.xy = ( p / uSnap * 2.0 - 1.0 ) * aPos.w;\n"
+    "    }\n"
     "    vUv = aUv;\n"
     "    vShade = aShade;\n"
     "    vFog = aShade.a;\n"
@@ -223,16 +244,23 @@ struct rTexture_s {
     int width, height;
 };
 
+/* a game framebuffer: drawn through fbo; with multisampling fbo holds the samples (msColor), resolved into color
+(through resolveFbo) when dirty, else fbo holds color itself */
 typedef struct {
     const void *id;
     GLuint fbo, color, depth;
+    GLuint msColor, resolveFbo;
+    int dirty;                      /* drawn since its last resolve */
 } rTarget_t;
 
 #define R_MAX_TARGETS   8
 
 static SDL_Window *r_window;
 static SDL_GLContext r_context;
-static int r_scale;
+static int r_scale;                      /* the configured scale; 0: the window's size */
+static int r_width, r_height;           /* the targets' size */
+static int r_snap;                      /* the size is no whole multiple of 320x240: rectangles snap */
+static int r_samples;                   /* multisampling (0: none) */
 static GLuint r_program, r_vao, r_vbo, r_white;
 static rTexture_t *r_whiteTexture;        /* bound where a draw has no texture */
 static rTarget_t r_targets[R_MAX_TARGETS];
@@ -241,7 +269,7 @@ static rTarget_t *r_current;
 
 static struct {
     GLint mode, cycles, color0, color1, alpha0, alpha1, prim, env, fill, primLodFrac, k5, alphaRef, tex0, tex1;
-    GLint fog, fogColor, fogShade, linear0, linear1;
+    GLint fog, fogColor, fogShade, linear0, linear1, snap;
 } r_uniforms;
 
 static void R_Fatal( const char *what, const char *detail ) {
@@ -301,6 +329,7 @@ static void R_InitProgram( void ) {
     U( fogShade, "uFogShade" );
     U( linear0, "uLinear0" );
     U( linear1, "uLinear1" );
+    U( snap, "uSnap" );
 #undef U
     glUniform1i( r_uniforms.tex0, 0 );
     glUniform1i( r_uniforms.tex1, 1 );
@@ -317,9 +346,31 @@ static void R_InitProgram( void ) {
     glVertexAttribPointer( 2, 4, GL_FLOAT, GL_FALSE, sizeof( rVertex_t ), (void *)offsetof( rVertex_t, shade ) );
 }
 
-int R_Init( int scale, int hidden, int vsync ) {
-    SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | ( hidden ? SDL_WINDOW_HIDDEN : 0 );
+/* the largest 4:3 rectangle in a window of ww by wh pixels */
+static void R_Fit( int ww, int wh, int *w, int *h ) {
+    if ( ww * R_SCREEN_HEIGHT > wh * R_SCREEN_WIDTH ) {
+        *h = wh;
+        *w = wh * R_SCREEN_WIDTH / R_SCREEN_HEIGHT;
+    } else {
+        *w = ww;
+        *h = ww * R_SCREEN_HEIGHT / R_SCREEN_WIDTH;
+    }
+}
+
+static void R_SetSize( int w, int h ) {
+    r_width = w > 0 ? w : 1;
+    r_height = h > 0 ? h : 1;
+    r_snap = r_width % R_SCREEN_WIDTH != 0 || r_height % R_SCREEN_HEIGHT != 0 ||
+             r_width / R_SCREEN_WIDTH != r_height / R_SCREEN_HEIGHT;
+}
+
+int R_Init( const rConfig_t *config ) {
+    /* resolution = window renders at the window's real pixels, also on a display that scales its windows */
+    SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE |
+                            ( config->scale == 0 ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0 ) |
+                            ( config->hidden ? SDL_WINDOW_HIDDEN : 0 );
     static const uint8_t white[4] = { 255, 255, 255, 255 };
+    int ww = config->windowWidth, wh = config->windowHeight;
 
     if ( !SDL_Init( SDL_INIT_VIDEO ) ) {
         R_Fatal( "SDL_Init", SDL_GetError() );
@@ -328,8 +379,12 @@ int R_Init( int scale, int hidden, int vsync ) {
     SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 3 );
     SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE );
     SDL_GL_SetAttribute( SDL_GL_DOUBLEBUFFER, 1 );
-    r_scale = scale;
-    r_window = SDL_CreateWindow( "Super Bowling 64", R_SCREEN_WIDTH * scale, R_SCREEN_HEIGHT * scale, flags );
+    r_scale = config->scale;
+    if ( ww <= 0 || wh <= 0 ) {
+        ww = R_SCREEN_WIDTH * ( r_scale ? r_scale : 2 );
+        wh = R_SCREEN_HEIGHT * ( r_scale ? r_scale : 2 );
+    }
+    r_window = SDL_CreateWindow( "Super Bowling 64", ww, wh, flags );
     if ( r_window == NULL ) {
         R_Fatal( "SDL_CreateWindow", SDL_GetError() );
     }
@@ -337,18 +392,61 @@ int R_Init( int scale, int hidden, int vsync ) {
     if ( r_context == NULL ) {
         R_Fatal( "SDL_GL_CreateContext", SDL_GetError() );
     }
-    SDL_GL_SetSwapInterval( vsync ? 1 : 0 );
+    SDL_GL_SetSwapInterval( config->vsync ? 1 : 0 );
 #define X( type, name ) \
     if ( ( p_##name = (type)SDL_GL_GetProcAddress( #name ) ) == NULL ) { \
         R_Fatal( "missing GL function", #name ); \
     }
     R_GL_FUNCS
 #undef X
+    if ( config->msaa > 1 ) {
+        GLint max = 0;
+
+        glGetIntegerv( GL_MAX_SAMPLES, &max );
+        r_samples = config->msaa < max ? config->msaa : max;
+        if ( r_samples < 2 ) {
+            r_samples = 0;
+        }
+    }
+    if ( config->fullscreen ) {
+        R_ToggleFullscreen();
+    }
+    if ( r_scale != 0 ) {
+        R_SetSize( R_SCREEN_WIDTH * r_scale, R_SCREEN_HEIGHT * r_scale );
+    } else {
+        SDL_GetWindowSizeInPixels( r_window, &ww, &wh );
+        R_Fit( ww, wh, &ww, &wh );
+        R_SetSize( ww, wh );
+    }
+    fprintf( stderr, "r_gl: %s, targets %dx%d%s, %d samples\n", (const char *)glGetString( GL_RENDERER ), r_width,
+             r_height, r_scale ? "" : " (the window's)", r_samples );
     R_InitProgram();
     r_whiteTexture = R_CreateTexture( 1, 1, white );
     r_white = r_whiteTexture->name;
     glDisable( GL_CULL_FACE );
     return 1;
+}
+
+void R_ToggleFullscreen( void ) {
+    int on = !( SDL_GetWindowFlags( r_window ) & SDL_WINDOW_FULLSCREEN );
+
+    /* no display mode: borderless, at the desktop's */
+    SDL_SetWindowFullscreenMode( r_window, NULL );
+    if ( !SDL_SetWindowFullscreen( r_window, on ) ) {
+        fprintf( stderr, "r_gl: fullscreen: %s\n", SDL_GetError() );
+        return;
+    }
+    SDL_SyncWindow( r_window );
+    {
+        int ww, wh;
+
+        SDL_GetWindowSizeInPixels( r_window, &ww, &wh );
+        fprintf( stderr, "r_gl: %s, the window %dx%d pixels\n", on ? "fullscreen" : "windowed", ww, wh );
+    }
+}
+
+void R_SetTitle( const char *title ) {
+    SDL_SetWindowTitle( r_window, title );
 }
 
 void R_Shutdown( void ) {
@@ -367,6 +465,93 @@ void R_Shutdown( void ) {
 
 /* ===== Targets ===== */
 
+/* t's GL objects at the targets' size, cleared */
+static void R_CreateStorage( rTarget_t *t ) {
+    glGenTextures( 1, &t->color );
+    glBindTexture( GL_TEXTURE_2D, t->color );
+    glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA8, r_width, r_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+    glGenRenderbuffers( 1, &t->depth );
+    glBindRenderbuffer( GL_RENDERBUFFER, t->depth );
+    if ( r_samples ) {
+        glRenderbufferStorageMultisample( GL_RENDERBUFFER, r_samples, GL_DEPTH_COMPONENT24, r_width, r_height );
+        glGenRenderbuffers( 1, &t->msColor );
+        glBindRenderbuffer( GL_RENDERBUFFER, t->msColor );
+        glRenderbufferStorageMultisample( GL_RENDERBUFFER, r_samples, GL_RGBA8, r_width, r_height );
+        glGenFramebuffers( 1, &t->resolveFbo );
+        glBindFramebuffer( GL_FRAMEBUFFER, t->resolveFbo );
+        glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->color, 0 );
+        if ( glCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE ) {
+            R_Fatal( "incomplete framebuffer", "resolve" );
+        }
+        glDisable( GL_SCISSOR_TEST );
+        glClearColor( 0, 0, 0, 1 );
+        glClear( GL_COLOR_BUFFER_BIT );
+    } else {
+        glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, r_width, r_height );
+    }
+    glGenFramebuffers( 1, &t->fbo );
+    glBindFramebuffer( GL_FRAMEBUFFER, t->fbo );
+    if ( r_samples ) {
+        glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, t->msColor );
+    } else {
+        glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->color, 0 );
+        t->resolveFbo = t->fbo;
+    }
+    glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, t->depth );
+    if ( glCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE ) {
+        R_Fatal( "incomplete framebuffer", NULL );
+    }
+    glDisable( GL_SCISSOR_TEST );
+    glClearColor( 0, 0, 0, 1 );
+    glClearDepth( 1.0 );
+    glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+    t->dirty = 0;
+}
+
+static void R_DeleteStorage( rTarget_t *t ) {
+    if ( t->resolveFbo != t->fbo ) {
+        glDeleteFramebuffers( 1, &t->resolveFbo );
+        glDeleteRenderbuffers( 1, &t->msColor );
+    }
+    glDeleteFramebuffers( 1, &t->fbo );
+    glDeleteRenderbuffers( 1, &t->depth );
+    glDeleteTextures( 1, &t->color );
+    t->fbo = t->resolveFbo = t->msColor = t->depth = t->color = 0;
+}
+
+/* the samples drawn into t since its last resolve, into its colour texture */
+static void R_Resolve( rTarget_t *t ) {
+    if ( t->dirty && t->resolveFbo != t->fbo ) {
+        glDisable( GL_SCISSOR_TEST );
+        glBindFramebuffer( GL_READ_FRAMEBUFFER, t->fbo );
+        glBindFramebuffer( GL_DRAW_FRAMEBUFFER, t->resolveFbo );
+        glBlitFramebuffer( 0, 0, r_width, r_height, 0, 0, r_width, r_height, GL_COLOR_BUFFER_BIT, GL_NEAREST );
+    }
+    t->dirty = 0;
+}
+
+/* every target to a new size (the window's, resolution = window), keeping its picture scaled */
+static void R_ResizeTargets( int w, int h ) {
+    int oldW = r_width, oldH = r_height, i;
+
+    R_SetSize( w, h );
+    for ( i = 0; i < r_numTargets; i++ ) {
+        rTarget_t old = r_targets[i];
+        rTarget_t *t = &r_targets[i];
+
+        R_Resolve( &old );
+        R_CreateStorage( t );
+        glDisable( GL_SCISSOR_TEST );
+        glBindFramebuffer( GL_READ_FRAMEBUFFER, old.resolveFbo );
+        glBindFramebuffer( GL_DRAW_FRAMEBUFFER, t->resolveFbo );
+        glBlitFramebuffer( 0, 0, oldW, oldH, 0, 0, r_width, r_height, GL_COLOR_BUFFER_BIT, GL_LINEAR );
+        R_DeleteStorage( &old );
+    }
+    hal_log( "r_gl: targets %dx%d\n", r_width, r_height );
+}
+
 static rTarget_t *R_FindTarget( const void *id, int create ) {
     rTarget_t *t;
     int i;
@@ -384,33 +569,14 @@ static rTarget_t *R_FindTarget( const void *id, int create ) {
     }
     t = &r_targets[r_numTargets++];
     t->id = id;
-    glGenTextures( 1, &t->color );
-    glBindTexture( GL_TEXTURE_2D, t->color );
-    glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA8, R_SCREEN_WIDTH * r_scale, R_SCREEN_HEIGHT * r_scale, 0, GL_RGBA,
-                  GL_UNSIGNED_BYTE, NULL );
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
-    glGenRenderbuffers( 1, &t->depth );
-    glBindRenderbuffer( GL_RENDERBUFFER, t->depth );
-    glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, R_SCREEN_WIDTH * r_scale, R_SCREEN_HEIGHT * r_scale );
-    glGenFramebuffers( 1, &t->fbo );
-    glBindFramebuffer( GL_FRAMEBUFFER, t->fbo );
-    glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->color, 0 );
-    glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, t->depth );
-    if ( glCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE ) {
-        R_Fatal( "incomplete framebuffer", NULL );
-    }
-    glDisable( GL_SCISSOR_TEST );
-    glClearColor( 0, 0, 0, 1 );
-    glClearDepth( 1.0 );
-    glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+    R_CreateStorage( t );
     return t;
 }
 
 void R_SetTarget( const void *id ) {
     r_current = R_FindTarget( id, 1 );
     glBindFramebuffer( GL_FRAMEBUFFER, r_current->fbo );
-    glViewport( 0, 0, R_SCREEN_WIDTH * r_scale, R_SCREEN_HEIGHT * r_scale );
+    glViewport( 0, 0, r_width, r_height );
 }
 
 void R_ClearDepth( void ) {
@@ -451,8 +617,25 @@ void R_DrawTriangles( const rState_t *state, const rVertex_t *verts, int count )
         return;
     }
     glEnable( GL_SCISSOR_TEST );
-    glScissor( state->scissor[0] * r_scale, ( R_SCREEN_HEIGHT - state->scissor[3] ) * r_scale, w * r_scale,
-               h * r_scale );
+    if ( !r_snap ) {
+        int k = r_width / R_SCREEN_WIDTH;
+
+        glScissor( state->scissor[0] * k, ( R_SCREEN_HEIGHT - state->scissor[3] ) * k, w * k, h * k );
+    } else {
+        /* rounded as the rectangles' corners are */
+        float kx = (float)r_width / R_SCREEN_WIDTH, ky = (float)r_height / R_SCREEN_HEIGHT;
+        int x0 = (int)floorf( state->scissor[0] * kx + 0.5f ), x1 = (int)floorf( state->scissor[2] * kx + 0.5f );
+        int y0 = (int)floorf( ( R_SCREEN_HEIGHT - state->scissor[3] ) * ky + 0.5f );
+        int y1 = (int)floorf( ( R_SCREEN_HEIGHT - state->scissor[1] ) * ky + 0.5f );
+
+        glScissor( x0, y0, x1 - x0, y1 - y0 );
+    }
+    r_current->dirty = 1;
+    if ( r_snap && state->rect ) {
+        glUniform2f( r_uniforms.snap, (float)r_width, (float)r_height );
+    } else {
+        glUniform2f( r_uniforms.snap, 0.0f, 0.0f );
+    }
 
     glUniform1i( r_uniforms.mode, state->mode );
     glUniform1i( r_uniforms.cycles, state->cycles );
@@ -534,51 +717,54 @@ void R_DeleteTexture( rTexture_t *texture ) {
 
 /* ===== The window ===== */
 
+/* t in the window's back buffer: its largest 4:3 rectangle, centred, black around it; the window's size into
+*ww, *wh */
+static void R_DrawWindow( rTarget_t *t, int *ww, int *wh ) {
+    int w, h, x, y;
+
+    SDL_GetWindowSizeInPixels( r_window, ww, wh );
+    R_Fit( *ww, *wh, &w, &h );
+    if ( r_scale == 0 && w > 0 && h > 0 && ( w != r_width || h != r_height ) ) {
+        R_ResizeTargets( w, h );
+    }
+    x = ( *ww - w ) / 2;
+    y = ( *wh - h ) / 2;
+    R_Resolve( t );
+    glBindFramebuffer( GL_DRAW_FRAMEBUFFER, 0 );
+    glDisable( GL_SCISSOR_TEST );
+    glViewport( 0, 0, *ww, *wh );
+    glClearColor( 0, 0, 0, 1 );
+    glClear( GL_COLOR_BUFFER_BIT );
+    glBindFramebuffer( GL_READ_FRAMEBUFFER, t->resolveFbo );
+    glBlitFramebuffer( 0, 0, r_width, r_height, x, y, x + w, y + h, GL_COLOR_BUFFER_BIT,
+                       w == r_width && h == r_height ? GL_NEAREST : GL_LINEAR );
+}
+
+/* back to the target being drawn */
+static void R_Rebind( void ) {
+    glBindFramebuffer( GL_FRAMEBUFFER, r_current != NULL ? r_current->fbo : 0 );
+    if ( r_current != NULL ) {
+        glViewport( 0, 0, r_width, r_height );
+    }
+}
+
 void R_Present( const void *id ) {
     rTarget_t *t = R_FindTarget( id, 0 );
-    int ww, wh, w, h, x, y;
+    int ww, wh;
 
     if ( t == NULL ) {
         return;
     }
-    SDL_GetWindowSizeInPixels( r_window, &ww, &wh );
-    /* the largest 4:3 rectangle in the window, centred */
-    if ( ww * R_SCREEN_HEIGHT > wh * R_SCREEN_WIDTH ) {
-        h = wh;
-        w = wh * R_SCREEN_WIDTH / R_SCREEN_HEIGHT;
-    } else {
-        w = ww;
-        h = ww * R_SCREEN_HEIGHT / R_SCREEN_WIDTH;
-    }
-    x = ( ww - w ) / 2;
-    y = ( wh - h ) / 2;
-    glBindFramebuffer( GL_DRAW_FRAMEBUFFER, 0 );
-    glDisable( GL_SCISSOR_TEST );
-    glViewport( 0, 0, ww, wh );
-    glClearColor( 0, 0, 0, 1 );
-    glClear( GL_COLOR_BUFFER_BIT );
-    glBindFramebuffer( GL_READ_FRAMEBUFFER, t->fbo );
-    glBlitFramebuffer( 0, 0, R_SCREEN_WIDTH * r_scale, R_SCREEN_HEIGHT * r_scale, x, y, x + w, y + h,
-                       GL_COLOR_BUFFER_BIT, GL_LINEAR );
+    R_DrawWindow( t, &ww, &wh );
     SDL_GL_SwapWindow( r_window );
-    /* back to the target being drawn */
-    glBindFramebuffer( GL_FRAMEBUFFER, r_current != NULL ? r_current->fbo : 0 );
-    if ( r_current != NULL ) {
-        glViewport( 0, 0, R_SCREEN_WIDTH * r_scale, R_SCREEN_HEIGHT * r_scale );
-    }
+    R_Rebind();
 }
 
-int R_ReadTarget( const void *id, uint8_t **rgba, int *width, int *height ) {
-    rTarget_t *t = R_FindTarget( id, 0 );
-    int w = R_SCREEN_WIDTH * r_scale, h = R_SCREEN_HEIGHT * r_scale, y;
-    uint8_t *pixels, *row;
+/* reads w by h RGBA8 pixels of the framebuffer bound for reading, top row first */
+static uint8_t *R_ReadPixels( int w, int h ) {
+    uint8_t *pixels = malloc( (size_t)w * h * 4 ), *row = malloc( (size_t)w * 4 );
+    int y;
 
-    if ( t == NULL ) {
-        return 0;
-    }
-    pixels = malloc( (size_t)w * h * 4 );
-    row = malloc( (size_t)w * 4 );
-    glBindFramebuffer( GL_READ_FRAMEBUFFER, t->fbo );
     glPixelStorei( GL_PACK_ALIGNMENT, 1 );
     glReadPixels( 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels );
     /* GL's rows run from the bottom */
@@ -588,9 +774,34 @@ int R_ReadTarget( const void *id, uint8_t **rgba, int *width, int *height ) {
         memcpy( pixels + (size_t)( h - 1 - y ) * w * 4, row, (size_t)w * 4 );
     }
     free( row );
-    glBindFramebuffer( GL_FRAMEBUFFER, r_current != NULL ? r_current->fbo : 0 );
-    *rgba = pixels;
-    *width = w;
-    *height = h;
+    return pixels;
+}
+
+int R_ReadWindow( const void *id, uint8_t **rgba, int *width, int *height ) {
+    rTarget_t *t = R_FindTarget( id, 0 );
+
+    if ( t == NULL ) {
+        return 0;
+    }
+    R_DrawWindow( t, width, height );
+    glBindFramebuffer( GL_READ_FRAMEBUFFER, 0 );
+    glReadBuffer( GL_BACK );
+    *rgba = R_ReadPixels( *width, *height );
+    R_Rebind();
+    return 1;
+}
+
+int R_ReadTarget( const void *id, uint8_t **rgba, int *width, int *height ) {
+    rTarget_t *t = R_FindTarget( id, 0 );
+
+    if ( t == NULL ) {
+        return 0;
+    }
+    R_Resolve( t );
+    glBindFramebuffer( GL_READ_FRAMEBUFFER, t->resolveFbo );
+    *rgba = R_ReadPixels( r_width, r_height );
+    R_Rebind();
+    *width = r_width;
+    *height = r_height;
     return 1;
 }

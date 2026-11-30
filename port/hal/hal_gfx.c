@@ -24,6 +24,7 @@ exit.
 
 #include "port/prelude.h"
 #include "port/renderer.h"
+#include "port/settings.h"
 #include "boot.h"
 #include "ground.h"
 
@@ -83,6 +84,8 @@ static u32 *hal_shotFrames;
 static s32 hal_numShots;
 static const char *hal_shotDir;
 static FILE *hal_frameHashes;       /* SB64_FRAMEHASH: one line per frame shown */
+static void *hal_shownFb;           /* the framebuffer the VI shows */
+static s32 hal_shotWindow;          /* SB64_SHOT_WINDOW: captures of the window (bars included), not the target */
 
 static void Hal_Skip( u8 op, const char *why ) {
     if ( hal_skipped[op]++ == 0 ) {
@@ -514,14 +517,16 @@ static void Hal_Vertex( rVertex_t *v, float x, float y, float u, float t ) {
 static void Hal_QuadFlip( const rState_t *s, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
                           float v1, s32 flip ) {
     rVertex_t q[6];
+    rState_t rect = *s;
 
+    rect.rect = TRUE;
     Hal_Vertex( &q[0], x0, y0, u0, v0 );
     Hal_Vertex( &q[1], x1, y0, flip ? u0 : u1, flip ? v1 : v0 );
     Hal_Vertex( &q[2], x0, y1, flip ? u1 : u0, flip ? v0 : v1 );
     q[3] = q[1];
     Hal_Vertex( &q[4], x1, y1, u1, v1 );
     q[5] = q[2];
-    R_DrawTriangles( s, q, 6 );
+    R_DrawTriangles( &rect, q, 6 );
 }
 
 static void Hal_Quad( const rState_t *s, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
@@ -1521,7 +1526,7 @@ static void Hal_Capture( u32 frame ) {
             int w, h;
             char path[1024];
 
-            if ( !R_ReadTarget( hal_gs.colorImage, &rgba, &w, &h ) ) {
+            if ( !( hal_shotWindow ? R_ReadWindow : R_ReadTarget )( hal_gs.colorImage, &rgba, &w, &h ) ) {
                 return;
             }
             snprintf( path, sizeof( path ), "%s/frame%05u.png", hal_shotDir, frame );
@@ -1537,21 +1542,26 @@ static void Hal_Capture( u32 frame ) {
 }
 
 void hal_gfx_init( void ) {
-    const char *scale = getenv( "SB64_SCALE" );
     const char *shots = getenv( "SB64_SHOT" );
     const char *vsync = getenv( "SB64_VSYNC" );
     s32 hidden = getenv( "SB64_HIDDEN" ) != NULL;
     s32 fast = getenv( "SB64_FAST" ) != NULL;
-    s32 n = scale != NULL ? (s32)strtol( scale, NULL, 10 ) : 2;
+    rConfig_t config;
 
-    if ( n < 1 || n > 8 ) {
-        n = 2;
-    }
-    R_Init( n, hidden, vsync != NULL ? (s32)strtol( vsync, NULL, 10 ) : !fast && !hidden );
+    /* the settings (settings.cfg; SB64_SCALE overrides the resolution) */
+    config.scale = port_settings.resolution;
+    config.windowWidth = port_settings.windowWidth;
+    config.windowHeight = port_settings.windowHeight;
+    config.fullscreen = port_settings.fullscreen;
+    config.msaa = port_settings.msaa;
+    config.hidden = hidden;
+    config.vsync = vsync != NULL ? (s32)strtol( vsync, NULL, 10 ) : !fast && !hidden;
+    R_Init( &config );
     if ( getenv( "SB64_GFXDUMP" ) != NULL ) {
         hal_dumpFrame = (u32)strtoul( getenv( "SB64_GFXDUMP" ), NULL, 10 );
     }
     hal_shotDir = getenv( "SB64_SHOT_DIR" ) != NULL ? getenv( "SB64_SHOT_DIR" ) : ".";
+    hal_shotWindow = getenv( "SB64_SHOT_WINDOW" ) != NULL;
     if ( shots != NULL ) {
         const char *p = shots;
 
@@ -1610,9 +1620,12 @@ static void Hal_HashFrame( void *fb ) {
 }
 
 /* the VI shows framebuffer fb from this retrace on */
-void hal_gfx_present( void *fb ) {
+void hal_gfx_present( void *fb, s32 show ) {
     if ( fb != NULL ) {
-        R_Present( fb );
+        hal_shownFb = fb;
+        if ( show ) {
+            R_Present( fb );
+        }
         hal_presents++;
         if ( hal_frameHashes != NULL ) {
             Hal_HashFrame( fb );
@@ -1622,6 +1635,53 @@ void hal_gfx_present( void *fb ) {
                      hal_presents / ( ( Hal_GfxNow() - hal_startNs ) / 1e9 ) );
         }
     }
+}
+
+void hal_gfx_redraw( void ) {
+    if ( hal_shownFb != NULL ) {
+        R_Present( hal_shownFb );
+    }
+}
+
+/* the screenshot key: the frame the VI shows, at the internal resolution, as
+   <preference directory>/screenshots/sb64-YYYYMMDD-HHMMSS-mmm.png */
+void hal_gfx_screenshot( void ) {
+    char dir[1024], path[1200], stamp[32];
+    uint8_t *rgba;
+    int w, h;
+    struct timespec ts;
+    struct tm tm;
+
+    if ( hal_shownFb == NULL || !R_ReadTarget( hal_shownFb, &rgba, &w, &h ) ) {
+        return;
+    }
+    if ( !Cfg_PrefDir( "screenshots", dir, sizeof( dir ) ) ) {
+        fprintf( stderr, "hal_gfx: no screenshot directory\n" );
+        free( rgba );
+        return;
+    }
+    clock_gettime( CLOCK_REALTIME, &ts );
+    localtime_r( &ts.tv_sec, &tm );
+    strftime( stamp, sizeof( stamp ), "%Y%m%d-%H%M%S", &tm );
+    snprintf( path, sizeof( path ), "%s/sb64-%s-%03ld.png", dir, stamp, ts.tv_nsec / 1000000 );
+    if ( Hal_WritePng( path, rgba, w, h ) ) {
+        fprintf( stderr, "hal_gfx: screenshot %s (%dx%d)\n", path, w, h );
+    } else {
+        fprintf( stderr, "hal_gfx: cannot write %s\n", path );
+    }
+    free( rgba );
+}
+
+void hal_gfx_toggle_fullscreen( void ) {
+    R_ToggleFullscreen();
+}
+
+void hal_gfx_set_title( const char *suffix ) {
+    char title[128];
+
+    snprintf( title, sizeof( title ), "Super Bowling 64%s%s", suffix != NULL ? " - " : "",
+              suffix != NULL ? suffix : "" );
+    R_SetTitle( title );
 }
 
 void hal_gfx_shutdown( void ) {

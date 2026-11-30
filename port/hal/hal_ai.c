@@ -38,6 +38,8 @@ under SB64_TRACE every 300 frames) the port prints the frames queued and the ran
 static SDL_AudioStream *ai_stream;          /* NULL: the virtual clock */
 static SDL_AtomicInt ai_starved;            /* device periods the stream could not fill, once it had a frame */
 static SDL_AtomicInt ai_started;            /* the first frame was queued */
+static SDL_AtomicInt ai_muted;              /* fast forward: the stream is left empty on purpose */
+static s32 ai_virtual;                      /* fast forward: the virtual clock, though there is a device */
 static s32 ai_wanted = TRUE;                /* SB64_AUDIO, and not SB64_FAST */
 static f32 ai_volume = 1.0f;                /* SB64_VOLUME, in percent: the device's gain (not the recording's) */
 static u32 ai_rate;
@@ -92,7 +94,7 @@ static void Ai_WriteWavHeader( void ) {
 
 /* SDL's request for more of the stream (its audio thread): counts the periods it could not fill */
 static void SDLCALL Ai_StreamRequest( void *userdata, SDL_AudioStream *stream, int additional, int total ) {
-    if ( additional > 0 && SDL_GetAtomicInt( &ai_started ) ) {
+    if ( additional > 0 && SDL_GetAtomicInt( &ai_started ) && !SDL_GetAtomicInt( &ai_muted ) ) {
         SDL_AddAtomicInt( &ai_starved, 1 );
     }
 }
@@ -143,7 +145,7 @@ static void Ai_AdvanceClock( void ) {
 
 /* sample frames still to play */
 static u32 Ai_Pending( void ) {
-    if ( ai_stream != NULL ) {
+    if ( ai_stream != NULL && !ai_virtual ) {
         int bytes = SDL_GetAudioStreamQueued( ai_stream );
 
         return bytes > 0 ? (u32)bytes / AI_FRAME_BYTES : 0;
@@ -176,7 +178,7 @@ s32 osAiSetNextBuffer( void *bufPtr, u32 size ) {
     ai_frames++;
     ai_lastFrame = size / AI_FRAME_BYTES;
     ai_queued += ai_lastFrame;
-    if ( ai_stream != NULL ) {
+    if ( ai_stream != NULL && !ai_virtual ) {
         if ( !SDL_GetAtomicInt( &ai_started ) ) {
             /* the device starts with the margin's worth of silence queued, so it does not starve while the game
                fills the queue up to its target */
@@ -247,6 +249,58 @@ u32 osAiGetStatus( void ) {
         return AI_STATUS_FIFO_FULL;
     }
     return 0;
+}
+
+/* ===== Pause and fast forward ===== */
+
+void hal_audio_pause( s32 paused ) {
+    if ( ai_stream == NULL ) {
+        return;         /* the virtual clock stops with the retraces */
+    }
+    if ( paused ) {
+        SDL_PauseAudioStreamDevice( ai_stream );
+    } else {
+        SDL_ResumeAudioStreamDevice( ai_stream );
+    }
+    hal_log( "hal_ai: %s with %u samples queued, %d underruns\n", paused ? "paused" : "resumed", Ai_Pending(),
+             SDL_GetAtomicInt( &ai_starved ) );
+}
+
+/*
+Fast forward runs the retraces faster than real time, so the device can't play the frames as they come. The
+frames are muted rather than played in part (one in N at the normal pitch would click at every seam, 30 times a
+second): the stream is emptied, and the virtual clock takes over from the queue the device had, so osAiGetLength
+goes on from the same length and the game makes the frames it makes at normal speed (the WAV recording keeps
+them all). When fast forward ends, the device's queue starts again with as much silence as the virtual queue holds,
+so the game sees the length go on unbroken and the device does not starve.
+*/
+void hal_audio_fast_forward( s32 on ) {
+    u32 pending;
+
+    if ( ai_stream == NULL || on == ai_virtual ) {
+        return;
+    }
+    pending = Ai_Pending();
+    if ( on ) {
+        SDL_SetAtomicInt( &ai_muted, 1 );
+        SDL_ClearAudioStream( ai_stream );
+        ai_played = ai_queued - ( pending < ai_queued ? pending : ai_queued );
+        ai_clockRetrace = hal_retrace_count();
+        ai_clockRemainder = 0;
+        ai_virtual = TRUE;
+    } else {
+        s16 *silence = calloc( pending ? pending : 1, AI_FRAME_BYTES );
+
+        ai_virtual = FALSE;
+        if ( silence != NULL ) {
+            SDL_PutAudioStreamData( ai_stream, silence, (int)( pending * AI_FRAME_BYTES ) );
+            free( silence );
+        }
+        SDL_SetAtomicInt( &ai_muted, 0 );
+    }
+    hal_log( "hal_ai: fast forward %s at retrace %u with %u samples queued (osAiGetLength %u), %d underruns\n",
+             on ? "on" : "off", hal_retrace_count(), pending, pending > ai_margin ? pending - ai_margin : 0,
+             SDL_GetAtomicInt( &ai_starved ) );
 }
 
 /* ===== Start and end ===== */

@@ -26,6 +26,9 @@ default). NAME is one of:
   vpad.attach vpad.detach                          plug or unplug a virtual SDL gamepad (hotplug)
   vpad.NAME  vpad.AXIS-32768                       hold a button or axis of the virtual gamepad (in_sdl.c names)
   pak.swap                                         port P's pak swap (at START; FRAMES is ignored)
+  focus.lost                                       the window loses the focus at START and gets it back FRAMES
+                                                   polls later: retraces, or 60ths of a second while the game is
+                                                   paused (pause_on_focus_loss), when retraces stop
 */
 
 #include <stdio.h>
@@ -34,6 +37,7 @@ default). NAME is one of:
 
 #include "port/prelude.h"
 #include "port/inputdev.h"
+#include "port/settings.h"
 
 /* this file's string calls are the host's (prelude.h renames them for the game) */
 #undef memset
@@ -62,7 +66,8 @@ typedef enum {
     HAL_PRESS_VPAD_ATTACH,
     HAL_PRESS_VPAD_DETACH,
     HAL_PRESS_VPAD_SET,     /* a virtual gamepad input */
-    HAL_PRESS_PAK_SWAP      /* port's pak swap */
+    HAL_PRESS_PAK_SWAP,     /* port's pak swap */
+    HAL_PRESS_FOCUS_LOST    /* the window's focus, lost for a while */
 } halPressKind_t;
 
 typedef struct {
@@ -139,6 +144,8 @@ static void Hal_ParseEntry( char *entry, u32 *lastStart ) {
         press.kind = HAL_PRESS_VPAD_DETACH;
     } else if ( strcmp( name, "pak.swap" ) == 0 ) {
         press.kind = HAL_PRESS_PAK_SWAP;
+    } else if ( strcmp( name, "focus.lost" ) == 0 ) {
+        press.kind = HAL_PRESS_FOCUS_LOST;
     } else if ( strncmp( name, "vpad.", 5 ) == 0 ) {
         press.kind = HAL_PRESS_VPAD_SET;
         name += 5;
@@ -230,10 +237,18 @@ static void Hal_ReadScript( void ) {
     hal_log( "hal_input: %d scripted entries\n", hal_numPresses );
 }
 
-/* the key and virtual gamepad entries that start or end at this retrace go to the devices */
+static u32 hal_focusPolls;              /* polls until a focus.lost entry gives the focus back */
+
+/* the key and virtual gamepad entries that start or end at this retrace go to the devices (once a retrace: the
+   input is polled more often while the game is paused) */
 static void Hal_RunScript( u32 now ) {
+    static u32 last = ~0u;
     s32 i;
 
+    if ( now == last ) {
+        return;
+    }
+    last = now;
     for ( i = 0; i < hal_numPresses; i++ ) {
         halPress_t *press = &hal_presses[i];
         s32 ok = 1;
@@ -259,6 +274,13 @@ static void Hal_RunScript( u32 now ) {
         case HAL_PRESS_PAK_SWAP:
             if ( now == press->start ) {
                 Hal_PakSwap( press->port );
+            }
+            break;
+        case HAL_PRESS_FOCUS_LOST:
+            if ( now == press->start ) {
+                hal_log( "hal_input: focus lost at retrace %u, for %u polls\n", now, press->end - press->start );
+                IN_InjectFocus( FALSE );
+                hal_focusPolls = press->end - press->start;
             }
             break;
         default:
@@ -313,13 +335,31 @@ s32 hal_input_poll( void ) {
     s32 open, port;
 
     Hal_RunScript( hal_retrace_count() );
+    if ( hal_focusPolls != 0 && --hal_focusPolls == 0 ) {
+        hal_log( "hal_input: focus back at retrace %u\n", hal_retrace_count() );
+        IN_InjectFocus( TRUE );
+    }
     open = IN_Poll();
     for ( port = 0; port < MAXCONTROLLERS; port++ ) {
         if ( IN_TakePakSwap( port ) ) {
             Hal_PakSwap( port );
         }
     }
+    if ( IN_TakeHotkey( IN_HOT_SCREENSHOT ) ) {
+        hal_gfx_screenshot();
+    }
+    if ( IN_TakeHotkey( IN_HOT_FULLSCREEN ) ) {
+        hal_gfx_toggle_fullscreen();
+    }
     return open;
+}
+
+s32 hal_input_paused( void ) {
+    return port_settings.pauseOnFocusLoss && !IN_Focused();
+}
+
+s32 hal_input_fast_forward( void ) {
+    return IN_HotkeyHeld( IN_HOT_FAST_FORWARD );
 }
 
 /* ===== Controllers ===== */

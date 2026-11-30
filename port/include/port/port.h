@@ -75,7 +75,13 @@ void ( *Port_LoadOverlay( s32 scene ) )( void );
 /* hal_gfx.c: the renderer (SB64_SCALE, SB64_HIDDEN, SB64_VSYNC, SB64_SHOT, SB64_SHOT_DIR) */
 void hal_gfx_init( void );
 void hal_gfx_run( OSTask *task );           /* draws a graphics task's display list */
-void hal_gfx_present( void *fb );           /* shows framebuffer fb (the VI's current one) */
+/* framebuffer fb is the VI's current one from now on; show: put it in the window (FALSE: a frame skipped while
+   fast forwarding; it is still counted, hashed and captured) */
+void hal_gfx_present( void *fb, s32 show );
+void hal_gfx_redraw( void );                /* shows the VI's current framebuffer again (while paused) */
+void hal_gfx_screenshot( void );            /* the screenshot key: a PNG of the frame shown */
+void hal_gfx_toggle_fullscreen( void );     /* the fullscreen key */
+void hal_gfx_set_title( const char *suffix );   /* the window's title, with suffix (NULL: none) */
 void hal_gfx_shutdown( void );
 /* Draw_CiImage's native path: puts one command for the whole image in the list at *gdl (its palette already
    loaded); FALSE, with nothing put, where the image keeps its strips (a negative corner, narrow strips) */
@@ -89,6 +95,8 @@ s32 hal_gfx_ci4_tile( Gfx **gdl, s32 x, s32 y, const u8 *image, s32 imageWidth, 
 /* hal_input.c: the controllers (SB64_PRESS, the input config file) */
 void hal_input_init( void );
 s32 hal_input_poll( void );                 /* the window's and the devices' events; FALSE once it was closed */
+s32 hal_input_paused( void );               /* pause_on_focus_loss, and the window has no focus */
+s32 hal_input_fast_forward( void );         /* the fast forward key is held */
 void hal_input_shutdown( void );
 /* the paks in port's controller (0-based), a mask of HAL_PAK_CONTROLLER and HAL_PAK_RUMBLE (both with pak_mode =
    both), and a count that changes whenever that changes (a swap, a gamepad plugged in or out) */
@@ -106,6 +114,10 @@ s32 hal_pak_save_motor_init( OSMesgQueue *mq, OSPfs *pfs, int channel );
    osAiSetFrequency */
 void hal_audio_init( void );
 void hal_audio_shutdown( void );            /* closes the device and completes the WAV recording */
+void hal_audio_pause( s32 paused );         /* stops the device where it is, or resumes it */
+/* fast forward: the device is muted and the queue drains on the virtual clock (the game's retraces), so the game
+   makes the frames it would at normal speed; when it ends the device takes the queue over again */
+void hal_audio_fast_forward( s32 on );
 
 void hal_os_run( void );                    /* runs the threads that main started, for ever */
 void hal_rom_init( const char *path );      /* maps the ROM, verifying its SHA-1; exits on failure */

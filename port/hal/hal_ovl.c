@@ -11,6 +11,12 @@ The copies are byte loops without sanitizer instrumentation: the sections hold A
 SB64_SCENE=n (SCENE_*, overlay.h) starts scene n in place of the opening, the first scene Game_Thread loads. This is
 a port-only way into the development scenes that the retail game never selects (cacode 1, pvcode 2, whose R starts
 the floor grid editor, mgcode 5).
+
+skip_intro (settings.cfg) starts the opening at the title (OP_Frame's mode 1) in place of its two logo screens
+(modes 0xA and 0): OP_Init still runs first and still chooses the Controller Pak menu (Start held at power-on)
+or the no-controller screen, which skip_intro leaves as they are. The logos initialise nothing: the settings are
+loaded from the Controller Pak after the title, when Start leaves it (OP_CheckSettings, mode 2), and the title
+starts its own music.
 */
 
 #include <stdlib.h>
@@ -18,6 +24,8 @@ the floor grid editor, mgcode 5).
 #include "port/prelude.h"
 #include "overlay.h"
 #include "game.h"
+#include "opcode/opcode.h"
+#include "port/settings.h"
 
 #define HAL_OVERLAY( name ) \
     extern u8 __start_ovl_##name##_data[], __stop_ovl_##name##_data[]; \
@@ -81,6 +89,15 @@ __attribute__(( constructor )) static void Hal_SaveOverlays( void ) {
     }
 }
 
+/* OP_Init, then the title in place of the logos (skip_intro) */
+static void Hal_OpeningAtTitle( void ) {
+    OP_Init();
+    if ( op_nextMode == 10 ) {
+        hal_log( "hal_ovl: skip_intro: the opening starts at the title\n" );
+        op_nextMode = 1;
+    }
+}
+
 void ( *Port_LoadOverlay( s32 scene ) )( void ) {
     static s32 firstDone;
     const char *start = getenv( "SB64_SCENE" );
@@ -101,5 +118,8 @@ void ( *Port_LoadOverlay( s32 scene ) )( void ) {
     Hal_Clear( o->bss, (uintptr_t)( o->bssEnd - o->bss ) );
     hal_log( "hal_ovl: scene %d, %s (.data 0x%lX bytes, .bss 0x%lX bytes)\n", scene, o->name,
              (unsigned long)( o->dataEnd - o->data ), (unsigned long)( o->bssEnd - o->bss ) );
+    if ( scene == SCENE_OPCODE && port_settings.skipIntro ) {
+        return Hal_OpeningAtTitle;
+    }
     return o->init;
 }
