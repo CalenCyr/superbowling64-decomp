@@ -774,7 +774,7 @@ build has ASan and UBSan only on Linux (`SB64_SANITIZE`).
   ninja,sdl3}`, then `cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang
   -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -DCMAKE_BUILD_TYPE=Release && cmake --build build-port -j4`. The Windows
   build needs clang (the overlays' bss markers use `#pragma clang section`). To give the game to someone, make
-  its package ("Packages" below): `sb64.exe` and `SDL3.dll` need nothing else from MSYS2.
+  its package ("Packages" below), which holds the DLLs from MSYS2 that it needs.
 - **macOS:** `brew install cmake ninja sdl3`, then `cmake -S port -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Release &&
   cmake --build build-port -j4` (Apple clang). The executable uses Homebrew's `libSDL3.dylib`; its package carries its own copy.
 
@@ -799,7 +799,7 @@ extension or by the N64 header), so a package never carries ROM data; the player
 | platform | command | package |
 |---|---|---|
 | Linux | `package.sh linux build-port dist` | `sb64-linux-x86_64.tar.gz`: `sb64` (stripped), `README.txt`. SDL3 and OpenGL come from the system; the README names the glibc the build needs (CI's Fedora 43: 2.42) |
-| Windows | `package.sh windows build-port dist [dll-dir]` | `sb64-windows-x86_64.zip`: `sb64.exe`, `SDL3.dll`, `README.txt` (CRLF). Every DLL an executable or DLL of the package imports that isn't Windows' own is copied from the build folder or `dll-dir` (default: the folder of the `clang` in `PATH`, MSYS2's `/ucrt64/bin`); an import found nowhere fails. With MSYS2's UCRT64 clang, only `SDL3.dll` is needed |
+| Windows | `package.sh windows build-port dist [dll-dir]` | `sb64-windows-x86_64.zip`: `sb64.exe`, `SDL3.dll`, `README.txt` (CRLF), and what they import that Windows lacks. Every DLL an executable or DLL of the package imports that isn't Windows' own is copied from the build folder or `dll-dir` (default: the folder of the `clang` in `PATH`, MSYS2's `/ucrt64/bin`); an import found nowhere fails. With MSYS2's UCRT64 clang the package adds `libiconv-2.dll`, which MSYS2's `SDL3.dll` imports (the Fedora cross build's SDL3 needs nothing) |
 | macOS | `package.sh macos build-port dist` | `sb64-macos-<arch>.zip`: `SB64.app` (`Info.plist` with `io.github.sb64port.sb64`, `LSMinimumSystemVersion` the later of the executable's and SDL3's, `NSHighResolutionCapable`), Homebrew's `libSDL3.0.dylib` in `Contents/Frameworks` with its install name and the executable's reference rewritten to `@rpath` and the one rpath `@executable_path/../Frameworks`, signed ad hoc (`codesign -s -`), and `README.txt` (the ROM beside `SB64.app` or in `~/Library/Application Support/sb64/`; Control-click > Open the first time) |
 | macOS, both architectures | `package.sh macos-universal sb64-macos-arm64.zip sb64-macos-x86_64.zip dist` | `sb64-macos-universal.zip`: the two apps' executable and SDL3 joined by `lipo`, signed again |
 

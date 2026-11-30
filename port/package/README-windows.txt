@@ -18,5 +18,4 @@ Files the game writes (its data folder)
 
 @KEYS@
 
-Requirements: 64-bit Windows 10 or later and an OpenGL 3.3 driver. Everything else is in this folder
-(sb64.exe, SDL3.dll).
+Requirements: 64-bit Windows 10 or later and an OpenGL 3.3 driver. Everything else is in this folder.
