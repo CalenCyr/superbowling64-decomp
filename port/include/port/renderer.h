@@ -91,14 +91,15 @@ typedef struct {
     int depthTest, depthWrite;
     int decal;                      /* depth pulled towards the viewer (coplanar decals) */
     rCull_t cull;
-    int fogShade;                   /* the vertices' shade alpha is the fog factor times w: divided per pixel */
+    int fogShade;                   /* the vertices' shade alpha is the fog factor: interpolated linearly on the
+                                       screen, without perspective */
     int scissor[4];                 /* x0, y0, x1, y1 in screen pixels, x1 and y1 exclusive */
 } rState_t;
 
 typedef struct {
     float pos[4];                   /* clip space */
     float uv[2];                    /* texture coordinates, 1.0 = the texture's size */
-    float shade[4];                 /* with rState_t.fogShade, shade[3] is the fog factor times w */
+    float shade[4];                 /* with rState_t.fogShade, shade[3] is the fog factor */
 } rVertex_t;
 
 /* opens the window (scale times 320x240; hidden: no window shown) and the context; 0 on failure */

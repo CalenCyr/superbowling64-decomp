@@ -104,10 +104,12 @@ static const char *r_vertexShader =
     "in vec4 aShade;\n"
     "out vec2 vUv;\n"
     "out vec4 vShade;\n"
+    "noperspective out float vFog;\n"
     "void main() {\n"
     "    gl_Position = aPos;\n"
     "    vUv = aUv;\n"
     "    vShade = aShade;\n"
+    "    vFog = aShade.a;\n"
     "}\n";
 
 /* the selectors follow rCombinerInput_t */
@@ -115,6 +117,7 @@ static const char *r_fragmentShader =
     "#version 330 core\n"
     "in vec2 vUv;\n"
     "in vec4 vShade;\n"
+    "noperspective in float vFog;\n"
     "out vec4 outColor;\n"
     "uniform sampler2D uTex0, uTex1;\n"
     "uniform int uMode, uCycles;\n"
@@ -170,7 +173,7 @@ static const char *r_fragmentShader =
     "    vec4 c;\n"
     "    shade = vShade;\n"
     "    if ( uFogShade != 0 ) {\n"
-    "        shade.a = clamp( vShade.a * gl_FragCoord.w, 0.0, 1.0 );\n"
+    "        shade.a = vFog;\n"
     "    }\n"
     "    t0 = texture( uTex0, vUv );\n"
     "    t1 = texture( uTex1, vUv );\n"

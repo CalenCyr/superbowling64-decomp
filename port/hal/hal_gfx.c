@@ -961,9 +961,15 @@ static void Hal_Vertices( const Vtx *v, s32 n, s32 v0 ) {
             }
         }
         if ( hal_gs.geometry & G_FOG ) {
-            /* the fog factor z / w * fogMul + fogOffset, times w: linear in clip space, so that it survives
-               clipping; the renderer divides by w per pixel (rState_t.fogShade) and clamps to 0..255 */
-            out->shade[3] = ( c[2] * hal_geo.fogMul + c[3] * hal_geo.fogOffset ) / 255.0f;
+            /* the fog factor of the vertex: gSPFogPosition( min, max ) sends fogMul = 128000 / ( max - min ) and
+               fogOffset = ( 500 - min ) * 256 / ( max - min ), so z / w * fogMul + fogOffset is 0 at min and 256 at
+               max, where min and max run from 0 at the near plane to 1000 at the far plane; it is clamped to the
+               shade alpha's 0..255 here, at the vertex, and interpolated over the screen (rState_t.fogShade). A
+               vertex behind the eye takes the near plane's */
+            float depth = c[3] > 0.0f ? c[2] / c[3] : -1.0f;
+            float fog = depth * hal_geo.fogMul + hal_geo.fogOffset;
+
+            out->shade[3] = ( fog < 0.0f ? 0.0f : fog > 255.0f ? 255.0f : fog ) / 255.0f;
         }
     }
 }
