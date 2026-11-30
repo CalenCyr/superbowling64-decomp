@@ -1871,8 +1871,8 @@ static void Hal_HashFrame( const void *fb, const char *tag ) {
     free( rgba );
 }
 
-/* SB64_SHOW_SHOT: target id as the window shows it at this retrace, as show<retrace><r|i>.png in SB64_SHOT_DIR (r: a
-   game frame, i: an in-between frame) */
+/* SB64_SHOW_SHOT: target id as the window shows it at this retrace, as show<retrace>-<window frame><r|i>.png in
+   SB64_SHOT_DIR (r: a game frame, i: an in-between frame) */
 static void Hal_ShowShot( const void *id, char kind ) {
     u32 retrace = hal_retrace_count();
     uint8_t *rgba;
@@ -1888,7 +1888,7 @@ static void Hal_ShowShot( const void *id, char kind ) {
     if ( i == hal_numShowShots || !R_ReadTarget( id, &rgba, &w, &h ) ) {
         return;
     }
-    snprintf( path, sizeof( path ), "%s/show%05u%c.png", hal_shotDir, retrace, kind );
+    snprintf( path, sizeof( path ), "%s/show%05u-%06u%c.png", hal_shotDir, retrace, hal_windowFrames, kind );
     if ( !Hal_WritePng( path, rgba, w, h ) ) {
         fprintf( stderr, "hal_gfx: cannot write %s\n", path );
     }
@@ -1936,14 +1936,14 @@ void hal_gfx_present( void *fb, s32 show ) {
     }
 }
 
-/* frame interpolation: the retrace after a frame was shown shows the frame between it and the next task's */
-void hal_gfx_between( s32 show ) {
+/* frame interpolation: the frame t (0..1) of the way between the frame shown and the next task's; FALSE when there
+   is none to show */
+s32 hal_gfx_between( float t, s32 show ) {
     const void *id;
-
     s64 start = Hal_GfxNow();
 
-    if ( !interp_on || ( id = Interp_DrawBetween( 0.5f ) ) == NULL ) {
-        return;
+    if ( !interp_on || ( id = Interp_DrawBetween( t ) ) == NULL ) {
+        return FALSE;
     }
     hal_betweenNs += Hal_GfxNow() - start;
     hal_betweens++;
@@ -1959,6 +1959,7 @@ void hal_gfx_between( s32 show ) {
     if ( hal_numShowShots != 0 ) {
         Hal_ShowShot( id, 'i' );
     }
+    return TRUE;
 }
 
 void hal_gfx_redraw( void ) {

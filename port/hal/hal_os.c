@@ -37,6 +37,7 @@ scheduler loop is the idle thread.
 #define HAL_MAX_THREADS     16
 #define HAL_STACK_SIZE      ( 1 << 20 )
 #define HAL_RETRACE_NS      ( 1000000000LL / 60 )
+#define HAL_INTERP_MIN_NS   ( 1000000000LL / 360 )  /* frame_interpolation = display: frames 1/360 s apart at least */
 
 typedef struct {
     OSThread *thread;
@@ -362,6 +363,9 @@ void *osViGetNextFramebuffer( void ) {
 static s32 hal_fastForward;
 static s64 hal_lastShown;
 static u32 hal_sinceShown;                  /* retraces since a frame was shown */
+static s64 hal_shownAt;                     /* when the last game frame was shown */
+static s64 hal_betweenAt;                   /* when the last in-between frame was shown */
+static s32 hal_interpDisplay;               /* frame_interpolation = display, in a window with vsync */
 static s64 Hal_Now( void );
 
 static void Hal_Retrace( void ) {
@@ -385,9 +389,10 @@ static void Hal_Retrace( void ) {
         }
         hal_gfx_present( hal_viCurrentFb, show );
         hal_sinceShown = 0;
-    } else if ( ++hal_sinceShown == 1 && !hal_fastForward ) {
-        /* frame_interpolation: the retrace between two of the game's frames */
-        hal_gfx_between( TRUE );
+        hal_shownAt = Hal_Now();
+    } else if ( ++hal_sinceShown == 1 && !hal_fastForward && !hal_interpDisplay ) {
+        /* frame_interpolation = 1: the retrace between two of the game's frames */
+        hal_gfx_between( 0.5f, TRUE );
     }
     if ( hal_viEvent.queue != NULL && hal_retraces % hal_viRetraceCount == 0 ) {
         osSendMesg( hal_viEvent.queue, hal_viEvent.msg, OS_MESG_NOBLOCK );
@@ -485,6 +490,9 @@ void hal_os_run( void ) {
 
     hal_startTime = Hal_Now();
     nextRetrace = hal_startTime + HAL_RETRACE_NS;
+    /* frame_interpolation = display needs real time and a window (else it is 1); without vsync its frames come at
+       most every HAL_INTERP_MIN_NS */
+    hal_interpDisplay = port_settings.frameInterpolation == SET_INTERP_DISPLAY && !fast && getenv( "SB64_HIDDEN" ) == NULL;
     if ( seconds != NULL ) {
         limit = (s64)( atof( seconds ) * 60 );
     }
@@ -532,8 +540,28 @@ void hal_os_run( void ) {
         t = Hal_Dequeue( &hal_readyQueue );
         if ( t == NULL ) {
             struct timespec ts;
-            ts.tv_sec = nextRetrace / 1000000000LL;
-            ts.tv_nsec = nextRetrace % 1000000000LL;
+            s64 wake = nextRetrace;
+
+            if ( hal_interpDisplay && !hal_fastForward && hal_sinceShown < 2 ) {
+                /* frame_interpolation = display: between retraces, a frame at the time it is drawn (the buffer swap
+                   waits for the display's refresh), but none sooner than HAL_INTERP_MIN_NS after the last */
+                s64 now = Hal_Now();
+
+                if ( now - hal_betweenAt >= HAL_INTERP_MIN_NS && nextRetrace - now > HAL_INTERP_MIN_NS / 2 ) {
+                    /* none to show (the next frame is not drawn yet, or 2D): another try after the interval */
+                    s32 shown = hal_gfx_between( (float)( now - hal_shownAt ) / ( 2 * HAL_RETRACE_NS ), TRUE );
+
+                    hal_betweenAt = now;
+                    if ( shown ) {
+                        continue;
+                    }
+                }
+                if ( hal_betweenAt + HAL_INTERP_MIN_NS < wake ) {
+                    wake = hal_betweenAt + HAL_INTERP_MIN_NS;
+                }
+            }
+            ts.tv_sec = wake / 1000000000LL;
+            ts.tv_nsec = wake % 1000000000LL;
             clock_nanosleep( CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL );
             continue;
         }

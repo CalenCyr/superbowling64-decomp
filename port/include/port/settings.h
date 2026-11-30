@@ -16,6 +16,11 @@ backends both read it.
 /* aspect: the shape of the screen; wider than 4:3, the 3D views see more at the sides (docs/porting.md, "Settings") */
 #define SET_ASPECT_WINDOW   0.0f        /* the window's own shape */
 
+/* frame_interpolation: frames drawn between the game's 30 a second (docs/porting.md, "Frame interpolation") */
+#define SET_INTERP_OFF      0           /* the game's frames only */
+#define SET_INTERP_60       1           /* one between each two: 60 a second */
+#define SET_INTERP_DISPLAY  2           /* as many as the display's refresh shows (vsync) */
+
 typedef struct {
     int resolution;                     /* 1-4: 320x240 times that; SET_RES_WINDOW (default 2, or SB64_SCALE) */
     int windowWidth, windowHeight;      /* the window's first size (default 320x240 times the resolution, or
@@ -29,8 +34,9 @@ typedef struct {
                                            21/9; SET_ASPECT_WINDOW: the window's */
     int hudView;                        /* hud_anchor = view: a split-screen view's HUD keeps its place in the
                                            view as it widens (default 0, center: in the 4:3 screen) */
-    int frameInterpolation;             /* frame_interpolation = 1: 60 frames a second, the retraces between the
-                                           game's frames show frames interpolated between them (default 0) */
+    int frameInterpolation;             /* frame_interpolation: SET_INTERP_OFF (default), SET_INTERP_60 (the
+                                           retraces between the game's frames show frames interpolated between
+                                           them) or SET_INTERP_DISPLAY (frames at the display's refresh) */
 } portSettings_t;
 
 extern portSettings_t port_settings;

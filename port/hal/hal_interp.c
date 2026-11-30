@@ -1,8 +1,11 @@
 /*
-hal_interp.c -- frame interpolation (frame_interpolation = 1): in-between frames from the last two graphics tasks
+hal_interp.c -- frame interpolation (frame_interpolation = 1 or display): in-between frames from the last two
+graphics tasks
 
 The game's logic runs at 30 frames a second and the scheduler shows a new framebuffer every second retrace. With
-the setting on, the retrace between two shown frames shows a frame drawn between them: the renderer's calls of the
+the setting at 1, the retrace between two shown frames shows a frame drawn between them (with display, the
+scheduler loop draws them at the display's refresh, at the fraction of the way the clock has come between the two
+frames, hal_os.c): the renderer's calls of the
 task that will be shown next (B), replayed into a target of their own, with each 3D vertex moved to where the
 matrices blended between the task shown (A) and B put it. The game's clock, logic and lists are untouched; the
 real frames are drawn and shown exactly as without the setting. See docs/porting.md, "Frame interpolation".
@@ -91,6 +94,7 @@ static interpRec_t *interp_rec;             /* the task being recorded */
 static unsigned interp_tasks;
 static unsigned interp_shownTask;           /* the task of the frame shown (0: none yet) */
 static const void *interp_shownFb;
+static unsigned interp_no3dTask;            /* the last next task found without 3D to blend */
 static char interp_target;                  /* the in-between target's id */
 static rVertex_t *interp_out;               /* a draw's vertices, moved */
 static int interp_capOut;
@@ -671,6 +675,10 @@ const void *Interp_DrawBetween( float t ) {
         interp_stats.noNext++;
         return NULL;
     }
+    if ( b->task == interp_no3dTask ) {
+        /* asked again (frame_interpolation = display): still nothing to blend */
+        return NULL;
+    }
     interp_blends = Interp_Grow( interp_blends, &interp_capBlends, b->numXforms + 1, sizeof( interpBlend_t ) );
     memset( interp_blends, 0, (size_t)b->numXforms * sizeof( interpBlend_t ) );
     /* does any 3D transform blend at all? (2D screens: the frame shown stays) */
@@ -684,6 +692,7 @@ const void *Interp_DrawBetween( float t ) {
         memset( interp_measure, 0, sizeof( interp_measure ) );
     }
     if ( !matched ) {
+        interp_no3dTask = b->task;
         interp_stats.noMatch++;
         return NULL;
     }

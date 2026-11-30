@@ -78,9 +78,9 @@ void hal_gfx_run( OSTask *task );           /* draws a graphics task's display l
 /* framebuffer fb is the VI's current one from now on; show: put it in the window (FALSE: a frame skipped while
    fast forwarding; it is still counted, hashed and captured) */
 void hal_gfx_present( void *fb, s32 show );
-/* frame interpolation (frame_interpolation = 1): at the retrace after a frame was shown, shows the frame between
-   it and the next one if that one is drawn (show: in the window; it is hashed and captured either way) */
-void hal_gfx_between( s32 show );
+/* frame interpolation (frame_interpolation): shows the frame t (0..1) of the way between the frame shown and the
+   next one, if that one is drawn (show: in the window; it is hashed and captured either way); FALSE if none */
+s32 hal_gfx_between( float t, s32 show );
 void hal_gfx_redraw( void );                /* shows the VI's current framebuffer again (while paused) */
 void hal_gfx_screenshot( void );            /* the screenshot key: a PNG of the frame shown */
 void hal_gfx_toggle_fullscreen( void );     /* the fullscreen key */

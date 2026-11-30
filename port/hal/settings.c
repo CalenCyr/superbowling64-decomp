@@ -182,7 +182,13 @@ static void Settings_Line( const char *name, const char *value, const char *wher
             fprintf( stderr, "sb64: %s: hud_anchor: \"%s\" is not center or view\n", where, value );
         }
     } else if ( strcmp( name, "frame_interpolation" ) == 0 ) {
-        Settings_Bool( name, value, where, &s->frameInterpolation );
+        if ( SDL_strcasecmp( value, "display" ) == 0 ) {
+            s->frameInterpolation = SET_INTERP_DISPLAY;
+        } else if ( strcmp( value, "0" ) == 0 || strcmp( value, "1" ) == 0 ) {
+            s->frameInterpolation = value[0] == '1' ? SET_INTERP_60 : SET_INTERP_OFF;
+        } else {
+            fprintf( stderr, "sb64: %s: frame_interpolation: \"%s\" is not 0, 1 or display\n", where, value );
+        }
     } else {
         fprintf( stderr, "sb64: %s: unknown setting \"%s\"\n", where, name );
     }
