@@ -399,14 +399,15 @@ leave the matching build's bytes unchanged (`make gate`).
    - **Textures.** `G_LOADBLOCK`, `G_LOADTILE` and `G_LOADTLUT` record which host image (with its row length) or
      palette the game loaded for a texture-memory address; nothing is copied. A tile naming that address, with its
      format, size, line and palette, selects the texels, which are decoded to RGBA8 (CI4 and CI8 through RGBA16 or
-     IA16 palettes, I4, I8, RGBA16, IA16; 16-bit texels and palettes are host order after the stage 2 converters)
+     IA16 palettes, I4, I8, IA4, IA8, IA16, RGBA16, RGBA32; 16-bit texels and palettes are host order after the stage 2 converters)
      and cached by source, palette, format, size and a hash of their bytes, since the game rewrites palettes and
      texels in place. Unused textures are dropped after 120 tasks. A tile's coordinates start at its upper-left
      corner (`G_SETTILESIZE`), and a mask smaller than the tile wraps them every `1 << mask` texels even when the
      tile clamps: such a texture is decoded as that one period and repeats, in S and T alike. `Txt_DrawGlyphs`
      relies on it: it loads each glyph as an 8 x 16 sub-tile and draws it in copy mode from s, t = 0, 0, which the
      masks wrap onto the glyph's first texel.
-   - **Rectangles.** `G_FILLRECT` and `G_TEXRECT` (with its two `G_RDPHALF` words) become screen quads; in fill and
+   - **Rectangles.** `G_FILLRECT`, `G_TEXRECT` and `G_TEXRECTFLIP` (S down and T across; each with its two
+     `G_RDPHALF` words) become screen quads; in fill and
      copy modes the lower-right corner is inclusive and copy mode steps 4 texels a pixel. Copy mode draws texel 0
      as it is and drops alpha 0 under `G_AC_THRESHOLD`; fill mode draws the fill colour's first RGBA5551 pixel. A
      texture rectangle whose combiner reads no texel (the opening's fades) draws without a texture.
@@ -430,9 +431,22 @@ leave the matching build's bytes unchanged (`make gate`).
    - **Ignored on purpose:** syncs, `gSPSegment( 0, 0 )` (addresses are host pointers), `G_LOAD_UCODE` (the
      microcodes differ in what the game draws, not in the commands here), clip ratio, perspective normalization.
    - **Not implemented** (reported once each under `SB64_TRACE`, counted at exit, and skipped): every other
-     command, among them `G_TEXRECTFLIP`, `G_SETCONVERT`, other
-     `G_MOVEWORD`/`G_MOVEMEM` targets, and the texture formats not listed above. The opening, the title and the
-     title's demo games hit none of them.
+     command, among them `G_SETCONVERT` (YUV textures), `G_MOVEWORD` targets other than the number of lights, fog,
+     segment 0, clip ratio and perspective normalization, `G_MOVEMEM` targets other than the viewport and the lights
+     (with the LookAt), and the texture formats not listed above (YUV, I16 render tiles).
+   - **What the game sends** (measured over the scripted replay of the opening, game select, a game and the
+     results, a game on each of the eight lanes, and the development scenes cacode, pvcode with the grid editor and
+     mgcode): the geometry commands `G_VTX`, `G_MODIFYVTX` (ST only), `G_TRI1`, `G_TRI2`, `G_LINE3D`, `G_TEXTURE`,
+     `G_GEOMETRYMODE`, `G_MTX`, `G_DL`, `G_ENDDL`, `G_LOAD_UCODE`, `G_MOVEWORD` (lights, clip ratio, segment 0, fog,
+     perspective normalization) and `G_MOVEMEM` (viewport, lights); the RDP's `G_TEXRECT`, `G_FILLRECT`, the syncs,
+     `G_SETSCISSOR`, the other modes, the combiner, the colours, the images, `G_SETTILE`, `G_SETTILESIZE`,
+     `G_LOADBLOCK`, `G_LOADTLUT` and `G_RDPHALF_1`; the textures CI4, CI8, I4, I8 and RGBA16; and the two port
+     commands. It sends no `G_LOADTILE` (its one user, `Txt_DrawGlyphs`, is a port command), no
+     `G_TEXRECTFLIP`, `G_SETCONVERT`, IA or RGBA32 texture, and no `G_TEXTURE_GEN`: no material in the ROM has
+     `MAT_TEXGEN`, so the texture generation above is not exercised. `G_MODIFYVTX`'s ST is taken as it is, without
+     `G_TEXTURE`'s scale: the meshes' ST commands carry half the texture coordinates of the vertices they rewrite,
+     which the game draws at a scale of one half (vertex 21 of mesh 0xB9: 227, -1223 in the vertex, 113, -611 in the
+     command).
 
    Options: `SB64_SCALE=n` (render scale, default 2: a 640x480 window), `SB64_HIDDEN=1` (no window shown; for
    headless captures), `SB64_VSYNC=0|1` (default on, off with `SB64_FAST` or `SB64_HIDDEN`),

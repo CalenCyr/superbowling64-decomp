@@ -207,7 +207,9 @@ static rTexture_t *Hal_GetTexture( s32 t, s32 *outWidth, s32 *outHeight ) {
     if ( tile->maskt != 0 && ( 1 << tile->maskt ) < height ) {
         height = 1 << tile->maskt;
     }
-    stride = load->stride != 0 ? load->stride : tile->line * 8u;
+    /* a block's rows are the tile's line apart; a 32-bit tile's line counts half its row, which texture memory
+       splits between its two banks */
+    stride = load->stride != 0 ? load->stride : tile->line * ( tile->siz == G_IM_SIZ_32b ? 16u : 8u );
     if ( width <= 0 || height <= 0 || width > 1024 || height > 1024 ) {
         return NULL;
     }
@@ -270,6 +272,21 @@ static rTexture_t *Hal_GetTexture( s32 t, s32 *outWidth, s32 *outHeight ) {
                 break;
             case G_IM_FMT_IA << 4 | G_IM_SIZ_16b:
                 Hal_Ia16( out, ( (const u16 *)row )[x] );
+                break;
+            case G_IM_FMT_IA << 4 | G_IM_SIZ_4b:
+                /* 3 bits of intensity, 1 of alpha */
+                v = x & 1 ? row[x >> 1] & 0xF : row[x >> 1] >> 4;
+                out[0] = out[1] = out[2] = ( v >> 1 ) * 0x49 >> 1;
+                out[3] = v & 1 ? 0xFF : 0;
+                break;
+            case G_IM_FMT_IA << 4 | G_IM_SIZ_8b:
+                /* 4 bits of intensity, 4 of alpha */
+                out[0] = out[1] = out[2] = ( row[x] >> 4 ) * 0x11;
+                out[3] = ( row[x] & 0xF ) * 0x11;
+                break;
+            case G_IM_FMT_RGBA << 4 | G_IM_SIZ_32b:
+                /* bytes R, G, B, A, as stored */
+                __builtin_memcpy( out, row + x * 4, 4 );
                 break;
             default:
                 if ( hal_skipped[G_SETTILE] == 0 ) {
@@ -492,18 +509,24 @@ static void Hal_Vertex( rVertex_t *v, float x, float y, float u, float t ) {
     v->shade[0] = v->shade[1] = v->shade[2] = v->shade[3] = 0.0f;
 }
 
-/* a screen-space quad from (x0, y0) to (x1, y1), its texture coordinates from (u0, v0) to (u1, v1) */
-static void Hal_Quad( const rState_t *s, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
-                      float v1 ) {
+/* a screen-space quad from (x0, y0) to (x1, y1), its texture coordinates from (u0, v0) to (u1, v1); flipped, u
+   runs down the quad and v across it */
+static void Hal_QuadFlip( const rState_t *s, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
+                          float v1, s32 flip ) {
     rVertex_t q[6];
 
     Hal_Vertex( &q[0], x0, y0, u0, v0 );
-    Hal_Vertex( &q[1], x1, y0, u1, v0 );
-    Hal_Vertex( &q[2], x0, y1, u0, v1 );
+    Hal_Vertex( &q[1], x1, y0, flip ? u0 : u1, flip ? v1 : v0 );
+    Hal_Vertex( &q[2], x0, y1, flip ? u1 : u0, flip ? v0 : v1 );
     q[3] = q[1];
     Hal_Vertex( &q[4], x1, y1, u1, v1 );
     q[5] = q[2];
     R_DrawTriangles( s, q, 6 );
+}
+
+static void Hal_Quad( const rState_t *s, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
+                      float v1 ) {
+    Hal_QuadFlip( s, x0, y0, x1, y1, u0, v0, u1, v1, FALSE );
 }
 
 /* G_FILLRECT: in fill and copy modes the lower-right corner is inclusive */
@@ -528,8 +551,9 @@ static void Hal_FillRect( u32 w0, u32 w1 ) {
     Hal_Quad( &s, x0, y0, x1, y1, 0, 0, 0, 0 );
 }
 
-/* G_TEXRECT, with its two RDPHALF commands */
-static void Hal_TexRect( const Gfx *cmd ) {
+/* G_TEXRECT and G_TEXRECTFLIP (flip: S steps down the rectangle by dsdx and T across it by dtdy), with their two
+   RDPHALF commands */
+static void Hal_TexRect( const Gfx *cmd, s32 flip ) {
     u32 w0 = cmd[0].words.w0, w1 = cmd[0].words.w1;
     u32 h1 = cmd[1].words.w1, h2 = cmd[2].words.w1;
     float xh = ( w0 >> 12 & 0xFFF ) / 4.0f, yh = ( w0 & 0xFFF ) / 4.0f;
@@ -576,12 +600,12 @@ static void Hal_TexRect( const Gfx *cmd ) {
     s.linear[0] = s.linear[1] = cycle != G_CYC_COPY && ( hal_gs.modeH >> G_MDSFT_TEXTFILT & 3 ) != 0;
     s.wrapS[0] = s.wrapS[1] = Hal_TileWrap( tile->cms, tile->masks, tile->lrs - tile->uls );
     s.wrapT[0] = s.wrapT[1] = Hal_TileWrap( tile->cmt, tile->maskt, tile->lrt - tile->ult );
-    s1 = s0 + ( xh - xl ) * dsdx;
-    t1 = t0 + ( yh - yl ) * dtdy;
+    s1 = s0 + ( flip ? yh - yl : xh - xl ) * dsdx;
+    t1 = t0 + ( flip ? xh - xl : yh - yl ) * dtdy;
     ox = ( tile->uls >> 2 );
     oy = ( tile->ult >> 2 );
-    Hal_Quad( &s, xl, yl, xh, yh, ( s0 - ox ) / width, ( t0 - oy ) / height, ( s1 - ox ) / width,
-              ( t1 - oy ) / height );
+    Hal_QuadFlip( &s, xl, yl, xh, yh, ( s0 - ox ) / width, ( t0 - oy ) / height, ( s1 - ox ) / width,
+                  ( t1 - oy ) / height, flip );
 }
 
 /* ===== Native 2D: colour-indexed images and glyphs ===== */
@@ -1457,7 +1481,8 @@ static void Hal_RunList( const Gfx *dl ) {
             Hal_FillRect( w0, w1 );
             break;
         case G_TEXRECT:
-            Hal_TexRect( cmd );
+        case G_TEXRECTFLIP:
+            Hal_TexRect( cmd, op == G_TEXRECTFLIP );
             dl += 2;
             break;
         case G_RDPHALF_1:
