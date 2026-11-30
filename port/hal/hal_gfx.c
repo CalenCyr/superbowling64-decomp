@@ -1286,6 +1286,12 @@ static void Hal_BatchVertex( const float *pos, const halVertex_t *v, const halVe
     __builtin_memcpy( src->obj, v->obj, sizeof( src->obj ) );
     __builtin_memcpy( out->shade, ( hal_gs.geometry & G_SHADING_SMOOTH ) ? v->shade : flat->shade,
                       sizeof( out->shade ) );
+    if ( hal_gs.geometry & G_FOG ) {
+        /* the fog factor is the vertex's own depth, flat shading or not: a flat triangle taking its first vertex's
+           would fog each triangle of a quad evenly and differently, a seam along the diagonal (the forest lanes,
+           drawn flat, whose far and near corners fog differently); interpolated frames (hal_interp.c) do the same */
+        out->shade[3] = v->shade[3];
+    }
     if ( hal_batchState.texture[0] != NULL ) {
         out->uv[0] = ( v->s * hal_batchShift[0][0] - hal_batchTex[0][2] + half ) / hal_batchTex[0][0];
         out->uv[1] = ( v->t * hal_batchShift[0][1] - hal_batchTex[0][3] + half ) / hal_batchTex[0][1];

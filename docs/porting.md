@@ -471,7 +471,9 @@ leave the matching build's bytes unchanged (`make gate`).
      pixels wide as gbi.h's `gSPLineW3D` gives the width, at its ends' depth, clipped to the near plane, never culled. With `G_FOG` the shade alpha is the fog
      factor `z / w * fm + fo` of `gSPFogPosition`'s multiplier and offset (0 at its near position, 256 at its far
      one), computed and clamped to 0..255 at each vertex and interpolated linearly on the screen, without perspective
-     (a vertex behind the eye takes the near plane's).
+     (a vertex behind the eye takes the near plane's). Flat shading leaves the fog factor each vertex's own: a flat
+     triangle fogged by its first vertex alone made the two triangles of the demo games' long lane quads fog
+     differently, a diagonal seam through the lane.
    - **Ignored on purpose:** syncs, `gSPSegment( 0, 0 )` (addresses are host pointers), `G_LOAD_UCODE` (the
      microcodes differ in what the game draws, not in the commands here), clip ratio, perspective normalization.
    - **Not implemented** (reported once each under `SB64_TRACE`, counted at exit, and skipped): every other
