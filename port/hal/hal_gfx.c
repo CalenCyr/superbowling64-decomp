@@ -584,34 +584,43 @@ static void Hal_TexRect( const Gfx *cmd ) {
               ( t1 - oy ) / height );
 }
 
-/* ===== Native 2D: a whole colour-indexed image ===== */
+/* ===== Native 2D: colour-indexed images and glyphs ===== */
 
 /*
-G_PORT_CIIMAGE is the port's own command, two words long, which Draw_CiImage puts in the list under TARGET_NATIVE
-in place of an image's texture-memory strips (hal_gfx_ci_image): the image, its palette loaded before it as the
-strips' was (G_LOADTLUT), goes to the renderer as one quad of one texture, in the list's order and state.
+The port's own commands, two words each, which the game's 2D drawing puts in the list under TARGET_NATIVE in place
+of texture-memory loads and rectangles. Each draws one quad of one texture, in the list's order and state, through
+the palette loaded at texture-memory address 256 before it (G_LOADTLUT, still sent by the game), in copy mode.
 
+G_PORT_CIIMAGE, from Draw_CiImage (hal_gfx_ci_image): a whole CI4 or CI8 image.
   word 0: w0 = G_PORT_CIIMAGE << 24 | x << 12 | y            w1 = the pixels
   word 1: w0 = G_PORT_CIIMAGE << 24 | ci4 << 16 | height     w1 = stripWidth << 16 | restWidth
-
 The pixels are stored as Draw_CiImage draws them: the image's left stripWidth columns row after row, then its
 right restWidth columns (0 when stripWidth covers the padded width) row after row; each width is a power of two,
 and the quad covers both, padding included, as the strips do.
+
+G_PORT_CI4TILE, from Txt_DrawGlyphs (hal_gfx_ci4_tile): a width by height CI4 tile of a larger image.
+  word 0: w0 = G_PORT_CI4TILE << 24 | x << 12 | y            w1 = the tile's first texel's byte
+  word 1: w0 = G_PORT_CI4TILE << 24 | width << 12 | height   w1 = the image's row length in bytes
 */
 
-#define G_PORT_CIIMAGE  0x40        /* no microcode command has this number */
+#define G_PORT_CIIMAGE  0x40        /* no microcode command has these numbers */
+#define G_PORT_CI4TILE  0x41
+
+/* whether a quad at (x, y) of width by height can be a native command: the rectangles' negative corners are
+   clamped by the texture rectangle macros, which offset the texture coordinates of each strip on its own (by a
+   quarter texel a pixel in T), and their corners are 10.2 fields */
+static s32 Hal_NativeCorner( s32 x, s32 y, s32 width, s32 height ) {
+    return x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= 1024 && y + height <= 1024;
+}
 
 s32 hal_gfx_ci_image( Gfx **gdl, s32 ci4, s32 x, s32 y, s32 stripWidth, s32 restWidth, s32 height,
                       const void *pixels ) {
     Gfx *g = *gdl;
-
     s32 minWidth = ci4 ? 16 : 8;    /* a texture-memory word a row */
 
-    /* the strips' negative corners are clamped by gSPScisTextureRectangle, which offsets each strip's own
-       texture coordinates (by a quarter texel a pixel in T), and a strip of rows narrower than a texture-memory
-       word is read a word a row: those images keep their strips */
-    if ( x < 0 || y < 0 || x + stripWidth + restWidth > 1024 || y + height > 1024 || height <= 0 ||
-         stripWidth < minWidth || ( restWidth != 0 && restWidth < minWidth ) ) {
+    /* a strip of rows narrower than a texture-memory word is read a word a row: those images keep their strips */
+    if ( !Hal_NativeCorner( x, y, stripWidth + restWidth, height ) || stripWidth < minWidth ||
+         ( restWidth != 0 && restWidth < minWidth ) ) {
         return FALSE;
     }
     g[0].words.w0 = (u32)G_PORT_CIIMAGE << 24 | (u32)x << 12 | (u32)y;
@@ -622,13 +631,29 @@ s32 hal_gfx_ci_image( Gfx **gdl, s32 ci4, s32 x, s32 y, s32 stripWidth, s32 rest
     return TRUE;
 }
 
-/* the texture of a G_PORT_CIIMAGE: both column blocks side by side, through the palette loaded at 256 */
-static rTexture_t *Hal_CiImageTexture( s32 ci4, const u8 *pixels, s32 stripWidth, s32 restWidth, s32 height ) {
+s32 hal_gfx_ci4_tile( Gfx **gdl, s32 x, s32 y, const u8 *image, s32 imageWidth, s32 s, s32 t, s32 width,
+                      s32 height ) {
+    Gfx *g = *gdl;
+
+    /* a tile must start on a byte */
+    if ( !Hal_NativeCorner( x, y, width, height ) || ( s & 1 ) || width > 0xFFF || height > 0xFFF ) {
+        return FALSE;
+    }
+    g[0].words.w0 = (u32)G_PORT_CI4TILE << 24 | (u32)x << 12 | (u32)y;
+    g[0].words.w1 = (uintptr_t)( image + (size_t)t * ( imageWidth / 2 ) + s / 2 );
+    g[1].words.w0 = (u32)G_PORT_CI4TILE << 24 | (u32)width << 12 | (u32)height;
+    g[1].words.w1 = (uintptr_t)( imageWidth / 2 );
+    *gdl = g + 2;
+    return TRUE;
+}
+
+/* the texture of a native command: a left block of leftWidth texels a row (leftStride bytes apart) and a right
+   block of rightWidth (none when 0) side by side, height rows, through the palette loaded at 256 */
+static rTexture_t *Hal_CiTexture( s32 ci4, const u8 *left, u32 leftStride, s32 leftWidth, const u8 *right,
+                                  u32 rightStride, s32 rightWidth, s32 height ) {
     const halLoad_t *tlut = Hal_FindLoad( 256, TRUE );
     s32 ia = ( hal_gs.modeH >> G_MDSFT_TEXTLUT & 3 ) == 3;
-    s32 width = stripWidth + restWidth;
-    size_t leftBytes = ci4 ? (size_t)stripWidth * height / 2 : (size_t)stripWidth * height;
-    size_t rightBytes = ci4 ? (size_t)restWidth * height / 2 : (size_t)restWidth * height;
+    s32 width = leftWidth + rightWidth;
     const u16 *palette;
     u32 key, bucket;
     u64 hash;
@@ -640,13 +665,16 @@ static rTexture_t *Hal_CiImageTexture( s32 ci4, const u8 *pixels, s32 stripWidth
         return NULL;
     }
     palette = (const u16 *)tlut->src + ( 256 - tlut->tmem );
-    hash = Hal_Hash( 0xCBF29CE484222325ULL, pixels, leftBytes + rightBytes );
+    hash = Hal_Hash( 0xCBF29CE484222325ULL, left, (size_t)leftStride * ( height - 1 ) + ( ci4 ? leftWidth / 2 : leftWidth ) );
+    if ( rightWidth != 0 ) {
+        hash = Hal_Hash( hash, right, (size_t)rightStride * ( height - 1 ) + ( ci4 ? rightWidth / 2 : rightWidth ) );
+    }
     hash = Hal_Hash( hash, (const u8 *)palette, ( ci4 ? 16 : 256 ) * 2 );
     key = 0x10000 | G_IM_FMT_CI << 8 | ( ci4 ? G_IM_SIZ_4b : G_IM_SIZ_8b ) << 4 | ia;
-    bucket = (u32)( ( (uintptr_t)pixels >> 3 ) ^ hash ) % HAL_TEX_BUCKETS;
+    bucket = (u32)( ( (uintptr_t)left >> 3 ) ^ hash ) % HAL_TEX_BUCKETS;
     for ( tex = hal_textures[bucket]; tex != NULL; tex = tex->next ) {
-        if ( tex->src == pixels && tex->palette == palette && tex->key == key && tex->width == width &&
-             tex->height == height && tex->stride == (u32)stripWidth && tex->hash == hash ) {
+        if ( tex->src == left && tex->palette == palette && tex->key == key && tex->width == width &&
+             tex->height == height && tex->stride == ( leftStride << 16 | (u32)leftWidth ) && tex->hash == hash ) {
             tex->lastUsed = hal_tasks;
             return tex->texture;
         }
@@ -660,28 +688,20 @@ static rTexture_t *Hal_CiImageTexture( s32 ci4, const u8 *pixels, s32 stripWidth
         u8 *out = hal_texels + (size_t)y * width * 4;
 
         for ( x = 0; x < width; x++, out += 4 ) {
-            const u8 *row;
-            s32 col;
-            u32 v;
+            const u8 *row = x < leftWidth ? left + (size_t)leftStride * y : right + (size_t)rightStride * y;
+            s32 col = x < leftWidth ? x : x - leftWidth;
+            u32 v = !ci4 ? row[col] : col & 1 ? row[col >> 1] & 0xF : row[col >> 1] >> 4;
 
-            if ( x < stripWidth ) {
-                row = pixels + ( ci4 ? (size_t)stripWidth * y / 2 : (size_t)stripWidth * y );
-                col = x;
-            } else {
-                row = pixels + leftBytes + ( ci4 ? (size_t)restWidth * y / 2 : (size_t)restWidth * y );
-                col = x - stripWidth;
-            }
-            v = !ci4 ? row[col] : col & 1 ? row[col >> 1] & 0xF : row[col >> 1] >> 4;
             Hal_PaletteColour( out, palette, v, ia );
         }
     }
     tex = malloc( sizeof( *tex ) );
-    tex->src = pixels;
+    tex->src = left;
     tex->palette = palette;
     tex->key = key;
     tex->width = width;
     tex->height = height;
-    tex->stride = stripWidth;
+    tex->stride = leftStride << 16 | (u32)leftWidth;
     tex->hash = hash;
     tex->lastUsed = hal_tasks;
     tex->texture = R_CreateTexture( width, height, hal_texels );
@@ -690,32 +710,54 @@ static rTexture_t *Hal_CiImageTexture( s32 ci4, const u8 *pixels, s32 stripWidth
     return tex->texture;
 }
 
-/* G_PORT_CIIMAGE, both words: the image as one quad, its lower-right corner inclusive in copy mode as the
-   strips' rectangles are */
+/* a native command's quad of texture at (x, y), width by height pixels, one texel a pixel as copy mode draws */
+static void Hal_NativeQuad( u8 op, rTexture_t *texture, s32 x, s32 y, s32 width, s32 height ) {
+    rState_t s;
+
+    if ( texture == NULL || hal_gs.toDepth ) {
+        return;
+    }
+    if ( Hal_CycleType() != G_CYC_COPY ) {
+        Hal_Skip( op, "outside copy mode" );
+        return;
+    }
+    Hal_BuildState( &s );
+    s.texture[0] = s.texture[1] = texture;
+    s.linear[0] = s.linear[1] = FALSE;
+    s.wrapS[0] = s.wrapS[1] = s.wrapT[0] = s.wrapT[1] = R_WRAP_CLAMP;
+    Hal_Quad( &s, x, y, x + width, y + height, 0.0f, 0.0f, 1.0f, 1.0f );
+}
+
+/* G_PORT_CIIMAGE, both words */
 static void Hal_CiImage( const Gfx *cmd ) {
     u32 w0 = cmd[0].words.w0, h0 = cmd[1].words.w0;
     uintptr_t h1 = cmd[1].words.w1;
-    s32 x = w0 >> 12 & 0xFFF, y = w0 & 0xFFF;
+    const u8 *pixels = (const u8 *)cmd[0].words.w1;
     s32 ci4 = h0 >> 16 & 1, height = h0 & 0xFFFF;
     s32 stripWidth = h1 >> 16 & 0xFFFF, restWidth = h1 & 0xFFFF;
-    rState_t s;
+    u32 leftStride = ci4 ? stripWidth / 2 : stripWidth, rightStride = ci4 ? restWidth / 2 : restWidth;
 
     if ( hal_gs.toDepth ) {
         return;
     }
-    if ( Hal_CycleType() != G_CYC_COPY ) {
-        Hal_Skip( G_PORT_CIIMAGE, "outside copy mode" );
+    Hal_NativeQuad( G_PORT_CIIMAGE,
+                    Hal_CiTexture( ci4, pixels, leftStride, stripWidth, pixels + (size_t)leftStride * height,
+                                   rightStride, restWidth, height ),
+                    w0 >> 12 & 0xFFF, w0 & 0xFFF, stripWidth + restWidth, height );
+}
+
+/* G_PORT_CI4TILE, both words */
+static void Hal_Ci4Tile( const Gfx *cmd ) {
+    u32 w0 = cmd[0].words.w0, h0 = cmd[1].words.w0;
+    s32 width = h0 >> 12 & 0xFFF, height = h0 & 0xFFF;
+
+    if ( hal_gs.toDepth ) {
         return;
     }
-    Hal_BuildState( &s );
-    s.texture[0] = s.texture[1] =
-        Hal_CiImageTexture( ci4, (const u8 *)cmd[0].words.w1, stripWidth, restWidth, height );
-    if ( s.texture[0] == NULL ) {
-        return;
-    }
-    s.linear[0] = s.linear[1] = FALSE;
-    s.wrapS[0] = s.wrapS[1] = s.wrapT[0] = s.wrapT[1] = R_WRAP_CLAMP;
-    Hal_Quad( &s, x, y, x + stripWidth + restWidth, y + height, 0.0f, 0.0f, 1.0f, 1.0f );
+    Hal_NativeQuad( G_PORT_CI4TILE,
+                    Hal_CiTexture( TRUE, (const u8 *)cmd[0].words.w1, (u32)cmd[1].words.w1, width, NULL, 0, 0,
+                                   height ),
+                    w0 >> 12 & 0xFFF, w0 & 0xFFF, width, height );
 }
 
 /* ===== Geometry: matrices, vertices, lights and triangles ===== */
@@ -1304,6 +1346,10 @@ static void Hal_RunList( const Gfx *dl ) {
             break;
         case G_PORT_CIIMAGE:
             Hal_CiImage( cmd );
+            dl++;
+            break;
+        case G_PORT_CI4TILE:
+            Hal_Ci4Tile( cmd );
             dl++;
             break;
         default:

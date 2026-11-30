@@ -373,6 +373,12 @@ void Txt_DrawGlyphs( Gfx **gdl, s16 x, s16 y, u16 advance, u16 *glyphs ) {
     s32 i;
 
     for ( i = 0; *glyphs != GLYPH_END; i += advance, glyphs++ ) {
+#ifdef TARGET_NATIVE
+        /* the glyph as one native command (hal_gfx.c) in place of its tile load and rectangle */
+        if ( hal_gfx_ci4_tile( gdl, x + i, y, txt_glyphs, 64, *glyphs % 8 * 8, *glyphs / 8 * 16, 8, 16 ) ) {
+            continue;
+        }
+#endif
         gDPLoadTextureTile_4b( ( *gdl )++, txt_glyphs, G_IM_FMT_CI, 64, 0, *glyphs % 8 * 8, *glyphs / 8 * 16,
                                *glyphs % 8 * 8 + 8, *glyphs / 8 * 16 + 16, 0, G_TX_NOMIRROR | G_TX_CLAMP,
                                G_TX_NOMIRROR | G_TX_CLAMP, 3, 4, G_TX_NOLOD, G_TX_NOLOD );
