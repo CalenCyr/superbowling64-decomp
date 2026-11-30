@@ -121,14 +121,15 @@ jobs:
       DEBIAN_FRONTEND: noninteractive
     steps:
       # SDL3's build needs the headers of every backend it may load at run time (X11, Wayland, PipeWire, PulseAudio,
-      # ALSA, udev, D-Bus); it loads the libraries themselves from the host
+      # ALSA, udev, D-Bus, IBus, KMSDRM); it loads the libraries themselves from the host
       - name: Install tools
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl git file binutils clang cmake ninja-build \
             pkg-config build-essential desktop-file-utils libgl-dev libegl-dev libx11-dev libxext-dev libxrandr-dev \
-            libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libdecor-0-dev libpulse-dev libasound2-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev
+            libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev \
+            wayland-protocols libdecor-0-dev libpulse-dev libasound2-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev \
+            libdrm-dev libgbm-dev libgles-dev libibus-1.0-dev
 
       - uses: actions/checkout@v4
         with:

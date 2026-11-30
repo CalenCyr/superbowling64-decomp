@@ -323,7 +323,8 @@ leave the matching build's bytes unchanged (`make gate`).
 - **SDL3 from the system.** CMake finds SDL3 through pkg-config on Linux (Fedora: `SDL3-devel`, plus
   `mesa-libGL-devel`), and through SDL3's CMake package elsewhere (MSYS2's or Fedora's mingw64 `SDL3`, Homebrew's
   `sdl3`), with CMake's OpenGL module (`opengl32`, the OpenGL framework);
-  nothing is vendored.
+  nothing is vendored. The packages carry the SDL3 they were built against (Homebrew's in the `.app`, MSYS2's DLL,
+  and in the Linux AppImage one built in CI from a pinned SDL release), never a copy in this repository.
 - **In this repository.** The port lives in `port/` and builds the shared `src/` and `include/`; `make gate` keeps
   checking that no `TARGET_NATIVE` change moves a byte of the matching build.
 - **Data converted once, at load.** Images and other files are converted to native byte order and pointers when
@@ -361,13 +362,40 @@ leave the matching build's bytes unchanged (`make gate`).
 - **A portable data folder.** `settings.cfg`, `input.cfg`, `saves/` and `screenshots/` go in the game's own folder,
   the executable's directory (for a macOS `.app` bundle, the folder that holds the `.app`), when a file can be
   created and removed there; otherwise in the per-user folder: `~/.local/share/sb64/` on Linux, SDL's preference
-  directory on Windows (`%APPDATA%\sb64\`) and macOS (`~/Library/Application Support/sb64/`). This holds on every
-  platform, Linux included; `SB64_SETTINGS`, `SB64_INPUT` and `SB64_SAVES` still win. The port prints the folder it
+  directory on Windows (`%APPDATA%\sb64\`) and macOS (`~/Library/Application Support/sb64/`). For a Linux AppImage
+  the game's folder is the one holding the `.AppImage` file (`$APPIMAGE`; the image itself is mounted read-only, or
+  extracted to a temporary folder, at `$APPDIR`), so the portable rule and the ROM lookup beside the game apply to
+  that folder. This holds on every platform, Linux included; `SB64_SETTINGS`, `SB64_INPUT` and `SB64_SAVES` still win. The port prints the folder it
   chose at startup (`sb64: data folder <path> (portable)`, or `(per-user, game folder not writable)`) and never
   copies files between the two.
 - **Platform defaults kept as built:** the libultra threads stay `ucontext` coroutines on macOS (deprecated there,
   working on arm64 and x86_64; an assembly switch only if a macOS release breaks it); sanitizers stay on by default in
   Debug only on Linux; Windows builds need clang (the overlay bss markers use `#pragma clang section`).
+- **A packaged build logs to `sb64.log`** (user ruling, all platforms). With `-DSB64_PACKAGE=ON` every message the
+  port prints (the data folder line, `wrote ... with the defaults`, errors, and `SB64_TRACE`'s log) goes to
+  `sb64.log` in the data folder as well as to stderr, truncated at each start and flushed after each message
+  (`hal_log.c`), with SDL's own log; a Windows GUI program, a macOS `.app` and a game started from a Linux file
+  manager have no terminal. Every fatal error (`hal_fatal`: the ROM, SDL, GL; `hal_panic`: an internal error, which
+  aborts) is also shown in a message box that names the log, unless `SB64_HIDDEN` is set. Builds without
+  `SB64_PACKAGE` write no log.
+- **The Windows package hides the console** (user ruling). A packaged Windows build is a GUI-subsystem program
+  (`-mwindows`; `main` stays the entry point, as mingw-w64's startup calls it for both subsystems), so no console
+  window opens with the game. Started from a terminal (`cmd`, PowerShell) with no standard error of its own, it
+  attaches to that console (`AttachConsole(ATTACH_PARENT_PROCESS)`) and prints there too; a standard error the parent
+  gives it (a pipe, a file, an MSYS2 shell) is kept. Builds without `SB64_PACKAGE` stay console programs.
+- **Linux is packaged as an AppImage** (user ruling), for any current distribution and the Steam Deck (SteamOS 3,
+  run as a non-Steam game, in Game Mode under gamescope too). It is built in CI on Ubuntu 22.04 (glibc 2.35) with
+  SDL3 built from a pinned release (3.4.20, checked by SHA-256) with the headers of every backend it may load (X11,
+  Wayland, PipeWire, PulseAudio, ALSA, udev, D-Bus, IBus, KMSDRM), and holds the game and that `libSDL3.so.0`; glibc, the GL
+  driver and the libraries SDL loads at run time come from the host (never libGL, libEGL, libdrm, libstdc++ or
+  glibc). appimagetool (1.9.1) and the type-2 runtime (20251108) are pinned and checked by SHA-256. The tar.gz of
+  the system-SDL3 build (`package.sh linux`) is still made and smoke-tested on Fedora but no longer uploaded: it
+  needs the newest glibc and a system SDL3, which the AppImage doesn't. Gamepads under Steam Input reach SDL as
+  Steam's virtual controllers, and Steam hides the physical ones (`SDL_GAMECONTROLLER_IGNORE_DEVICES`); the port
+  opens every gamepad SDL reports, up to four, with no filter of its own.
+- **macOS 15.0 as the minimum is accepted** (user ruling): the `.app`'s `LSMinimumSystemVersion` is what the
+  executable and Homebrew's SDL3 need, 15.0 on CI's `macos-15` runners.
+- **The bundle identifier `io.github.sb64port.sb64` is kept** (user ruling).
 - **Linux builds position-independent,** like Windows and macOS (no `-no-pie`/`-fno-pie`): the game's globals and
   heap sit above 4 GB on every platform, so a pointer cut to 32 bits shows on Linux too. Frame hashes matched the
   non-PIE build.
@@ -756,10 +784,11 @@ leave the matching build's bytes unchanged (`make gate`).
 ## Platforms (implemented)
 
 The port builds with clang on Linux (x86_64), Windows (x86_64, mingw-w64) and macOS (arm64 and x86_64).
-`.github/workflows/build.yml` builds a Release executable on each (jobs `port-linux`, `port-windows`, and
-`port-macos` on `macos-15` and `macos-15-intel`), packages it (below), runs the attract mode headless for 60 seconds
-of retraces from an unpacked copy of the package with the baserom beside the game, deletes the ROM, and uploads the
-package as an artifact; no ROM data is ever uploaded. A Release build is `-DCMAKE_BUILD_TYPE=Release`; a Debug
+`.github/workflows/build.yml` builds a Release executable on each (jobs `port-linux` on Fedora with its SDL3,
+`port-linux-appimage` on Ubuntu 22.04 with SDL3 built from source, `port-windows`, and `port-macos` on `macos-15` and
+`macos-15-intel`), packages it (below), runs the attract mode headless for 60 seconds of retraces from an unpacked
+copy of the package with the baserom beside the game (the AppImage in `port-linux-appimage-test`, on Fedora 43 and
+Arch Linux), deletes the ROM, and uploads the package as an artifact; no ROM data is ever uploaded. A Release build is `-DCMAKE_BUILD_TYPE=Release`; a Debug
 build has ASan and UBSan only on Linux (`SB64_SANITIZE`).
 
 - **Linux:** stage 1 above (Fedora: `clang cmake ninja-build SDL3-devel mesa-libGL-devel`).
@@ -781,7 +810,7 @@ build has ASan and UBSan only on Linux (`SB64_SANITIZE`).
 Running is the same everywhere: `sb64 [path/to/rom.z64]`, or `SB64_ROM`, or the first `rom.z64` of the source tree
 the port was built from (not in a packaged build), the game's folder (beside the executable; on macOS beside the
 `.app`), the data folder, and the current directory; a ROM that can't be opened or has the wrong SHA-1 is reported on
-stderr and, unless `SB64_HIDDEN` is set, in a message box; the environment variables above work on every platform (on Windows, `set SB64_HIDDEN=1` in
+stderr (and a packaged build's `sb64.log`) and, unless `SB64_HIDDEN` is set, in a message box; the environment variables above work on every platform (on Windows, `set SB64_HIDDEN=1` in
 `cmd`, or `$env:SB64_HIDDEN=1` in PowerShell). Settings, bindings, saves and screenshots go in the data folder
 ("Decisions"): the executable's folder when it is writable (a portable install), else `~/.local/share/sb64/`
 (Linux), `%APPDATA%\sb64\` (Windows) or `~/Library/Application Support/sb64/` (macOS). Text written by the port
@@ -798,12 +827,13 @@ extension or by the N64 header), so a package never carries ROM data; the player
 
 | platform | command | package |
 |---|---|---|
-| Linux | `package.sh linux build-port dist` | `sb64-linux-x86_64.tar.gz`: `sb64` (stripped), `README.txt`. SDL3 and OpenGL come from the system; the README names the glibc the build needs (CI's Fedora 43: 2.42) |
+| Linux | `package.sh appimage build-port dist` | `sb64-linux-x86_64/sb64-linux-x86_64.AppImage` and `README.txt` (`README-appimage.txt`). The AppImage holds `usr/bin/sb64` (stripped; a Linux `SB64_PACKAGE` build has the one run path `$ORIGIN/../lib`), the `libSDL3.so.0` that `pkg-config` gave the build, a desktop entry (`Categories=Game;SportsGame;`) and the port's icon (`sb64.svg`, a plain bowling pin); `AppRun` is a link to the game. Any other library either file needs fails unless it is glibc's or the GL driver's. appimagetool and its runtime are downloaded once into `SB64_APPIMAGE_TOOLS` (default `<out-dir>/.appimage-tools`) and checked by SHA-256; appimagetool runs extracted, so no FUSE is needed to build. The README names the glibc the files need (CI: 2.35) |
+| Linux, system SDL3 | `package.sh linux build-port dist` | `sb64-linux-x86_64.tar.gz`: `sb64` (stripped), `README.txt`. SDL3 and OpenGL come from the system; the README names the glibc the build needs (CI's Fedora 43: 2.42). Not uploaded by CI |
 | Windows | `package.sh windows build-port dist [dll-dir]` | `sb64-windows-x86_64.zip`: `sb64.exe`, `SDL3.dll`, `README.txt` (CRLF), and what they import that Windows lacks. Every DLL an executable or DLL of the package imports that isn't Windows' own is copied from the build folder or `dll-dir` (default: the folder of the `clang` in `PATH`, MSYS2's `/ucrt64/bin`); an import found nowhere fails. With MSYS2's UCRT64 clang the package adds `libiconv-2.dll`, which MSYS2's `SDL3.dll` imports (the Fedora cross build's SDL3 needs nothing) |
 | macOS | `package.sh macos build-port dist` | `sb64-macos-<arch>.zip`: `SB64.app` (`Info.plist` with `io.github.sb64port.sb64`, `LSMinimumSystemVersion` the later of the executable's and SDL3's, `NSHighResolutionCapable`), Homebrew's `libSDL3.0.dylib` in `Contents/Frameworks` with its install name and the executable's reference rewritten to `@rpath` and the one rpath `@executable_path/../Frameworks`, signed ad hoc (`codesign -s -`), and `README.txt` (the ROM beside `SB64.app` or in `~/Library/Application Support/sb64/`; Control-click > Open the first time) |
 | macOS, both architectures | `package.sh macos-universal sb64-macos-arm64.zip sb64-macos-x86_64.zip dist` | `sb64-macos-universal.zip`: the two apps' executable and SDL3 joined by `lipo`, signed again |
 
-CI uploads each archive as the artifact of its name (`sb64-linux-x86_64`, `sb64-windows-x86_64`,
+CI uploads each package as the artifact of its name (`sb64-linux-x86_64.AppImage`, `sb64-windows-x86_64`,
 `sb64-macos-arm64`, `sb64-macos-x86_64`, and `sb64-macos-universal` from the job `port-macos-universal`); GitHub
 wraps each in a zip of its own, so a download is unzipped once to reach the package. The Linux, Windows and
 per-architecture macOS jobs run the smoke test from the unpacked package with the ROM beside the game and no
@@ -812,6 +842,19 @@ package's self-containment and its ROM lookup; the universal app is started with
 missing. On macOS a downloaded app is quarantined: Gatekeeper's first-run Open (or `xattr -dr
 com.apple.quarantine SB64.app`) also stops App Translocation, which would otherwise run the app from a temporary
 copy where the ROM beside it isn't found (the data folder's `rom.z64` is found either way).
+
+The Linux artifact `sb64-linux-x86_64.AppImage` holds the AppImage and its `README.txt`. The test job runs it in
+containers, which have no FUSE, with `APPIMAGE_EXTRACT_AND_RUN=1` (the runtime extracts the image to a temporary
+folder and runs it from there; `--appimage-extract-and-run` is the same as an argument), and checks that the data
+folder chosen is the AppImage's own. The smoke tests of every package also check that `sb64.log` was written in
+the game's folder, and the Windows job that `sb64.exe` is a GUI program. Using the AppImage:
+
+- **Desktop:** put the AppImage and `rom.z64` in a folder of their own, `chmod +x sb64-linux-x86_64.AppImage`, and run
+  it (double-click, or from a terminal). Settings, saves and `sb64.log` go beside it, or in `~/.local/share/sb64/`
+  when that folder is read-only.
+- **Steam Deck:** in Desktop Mode, the same folder (for example `~/Games/SuperBowling64/`), the file made executable
+  in Dolphin's Properties, then Steam's "Add a Non-Steam Game" with the AppImage; it then starts from Game Mode
+  too, with the Deck's controls as a gamepad through Steam Input.
 
 ## Settings (implemented)
 
