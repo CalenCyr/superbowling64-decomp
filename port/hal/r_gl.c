@@ -445,6 +445,15 @@ void R_ToggleFullscreen( void ) {
     }
 }
 
+void R_SetWindowSize( int width, int height ) {
+    int ww, wh;
+
+    SDL_SetWindowSize( r_window, width, height );
+    SDL_SyncWindow( r_window );
+    SDL_GetWindowSizeInPixels( r_window, &ww, &wh );
+    hal_log( "r_gl: the window %dx%d pixels\n", ww, wh );
+}
+
 void R_SetTitle( const char *title ) {
     SDL_SetWindowTitle( r_window, title );
 }

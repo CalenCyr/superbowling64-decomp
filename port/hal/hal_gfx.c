@@ -1676,6 +1676,10 @@ void hal_gfx_toggle_fullscreen( void ) {
     R_ToggleFullscreen();
 }
 
+void hal_gfx_set_window_size( s32 width, s32 height ) {
+    R_SetWindowSize( width, height );
+}
+
 void hal_gfx_set_title( const char *suffix ) {
     char title[128];
 

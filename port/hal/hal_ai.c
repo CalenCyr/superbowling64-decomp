@@ -272,7 +272,9 @@ frames are muted rather than played in part (one in N at the normal pitch would 
 second): the stream is emptied, and the virtual clock takes over from the queue the device had, so osAiGetLength
 goes on from the same length and the game makes the frames it makes at normal speed (the WAV recording keeps
 them all). When fast forward ends, the device's queue starts again with as much silence as the virtual queue holds,
-so the game sees the length go on unbroken and the device does not starve.
+so the game sees the length go on unbroken and the device does not starve. Either queue holds at least the margin
+at the switch (osAiGetLength reports 0 below it either way): the device's dips under it between its periods, and
+the game's frame sizing (Snd_NextFrameSize) climbs back only slowly from a queue that starts short.
 */
 void hal_audio_fast_forward( s32 on ) {
     u32 pending;
@@ -284,12 +286,22 @@ void hal_audio_fast_forward( s32 on ) {
     if ( on ) {
         SDL_SetAtomicInt( &ai_muted, 1 );
         SDL_ClearAudioStream( ai_stream );
-        ai_played = ai_queued - ( pending < ai_queued ? pending : ai_queued );
+        /* at least the device's margin, which the device's queue only dips under between its periods: the
+           reported length (the queue past the margin) stays what it was */
+        if ( pending < ai_margin ) {
+            pending = ai_margin;
+        }
+        ai_played = ai_queued - pending;
         ai_clockRetrace = hal_retrace_count();
         ai_clockRemainder = 0;
         ai_virtual = TRUE;
     } else {
-        s16 *silence = calloc( pending ? pending : 1, AI_FRAME_BYTES );
+        s16 *silence;
+
+        if ( pending < ai_margin ) {
+            pending = ai_margin;
+        }
+        silence = calloc( pending, AI_FRAME_BYTES );
 
         ai_virtual = FALSE;
         if ( silence != NULL ) {

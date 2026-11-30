@@ -81,6 +81,7 @@ void hal_gfx_present( void *fb, s32 show );
 void hal_gfx_redraw( void );                /* shows the VI's current framebuffer again (while paused) */
 void hal_gfx_screenshot( void );            /* the screenshot key: a PNG of the frame shown */
 void hal_gfx_toggle_fullscreen( void );     /* the fullscreen key */
+void hal_gfx_set_window_size( s32 width, s32 height );  /* a window.WxH entry of SB64_PRESS */
 void hal_gfx_set_title( const char *suffix );   /* the window's title, with suffix (NULL: none) */
 void hal_gfx_shutdown( void );
 /* Draw_CiImage's native path: puts one command for the whole image in the list at *gdl (its palette already

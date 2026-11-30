@@ -29,6 +29,7 @@ default). NAME is one of:
   focus.lost                                       the window loses the focus at START and gets it back FRAMES
                                                    polls later: retraces, or 60ths of a second while the game is
                                                    paused (pause_on_focus_loss), when retraces stop
+  window.WIDTHxHEIGHT                              the window resized to that many pixels (at START)
 */
 
 #include <stdio.h>
@@ -67,7 +68,8 @@ typedef enum {
     HAL_PRESS_VPAD_DETACH,
     HAL_PRESS_VPAD_SET,     /* a virtual gamepad input */
     HAL_PRESS_PAK_SWAP,     /* port's pak swap */
-    HAL_PRESS_FOCUS_LOST    /* the window's focus, lost for a while */
+    HAL_PRESS_FOCUS_LOST,   /* the window's focus, lost for a while */
+    HAL_PRESS_WINDOW        /* the window's size */
 } halPressKind_t;
 
 typedef struct {
@@ -146,6 +148,9 @@ static void Hal_ParseEntry( char *entry, u32 *lastStart ) {
         press.kind = HAL_PRESS_PAK_SWAP;
     } else if ( strcmp( name, "focus.lost" ) == 0 ) {
         press.kind = HAL_PRESS_FOCUS_LOST;
+    } else if ( strncmp( name, "window.", 7 ) == 0 ) {
+        press.kind = HAL_PRESS_WINDOW;
+        name += 7;
     } else if ( strncmp( name, "vpad.", 5 ) == 0 ) {
         press.kind = HAL_PRESS_VPAD_SET;
         name += 5;
@@ -283,12 +288,23 @@ static void Hal_RunScript( u32 now ) {
                 hal_focusPolls = press->end - press->start;
             }
             break;
+        case HAL_PRESS_WINDOW:
+            if ( now == press->start ) {
+                s32 w, h;
+
+                ok = sscanf( press->name, "%dx%d", &w, &h ) == 2 && w > 0 && h > 0;
+                if ( ok ) {
+                    hal_gfx_set_window_size( w, h );
+                }
+            }
+            break;
         default:
             break;
         }
         if ( !ok ) {
             fprintf( stderr, "sb64: SB64_PRESS: %s \"%s\" at retrace %u: unknown, or no virtual gamepad\n",
-                     press->kind == HAL_PRESS_KEY ? "key" : "vpad", press->name, now );
+                     press->kind == HAL_PRESS_KEY ? "key" : press->kind == HAL_PRESS_WINDOW ? "window" : "vpad",
+                     press->name, now );
         }
     }
 }

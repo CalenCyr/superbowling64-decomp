@@ -487,7 +487,11 @@ void hal_os_run( void ) {
         OSThread *t;
 
         Hal_PostEvents();
-        if ( fast ? hal_readyQueue == NULL : Hal_Now() >= nextRetrace ) {
+        /* SB64_FAST: a retrace whenever the threads are idle; fast forward: when they are idle and its time came,
+           so that no thread misses a retrace at the faster rate (a retrace that comes due while a thread runs
+           waits for it, as under SB64_FAST); else at its time */
+        if ( fast ? hal_readyQueue == NULL
+                  : Hal_Now() >= nextRetrace && ( !hal_fastForward || hal_readyQueue == NULL ) ) {
             Hal_Retrace();
             nextRetrace += interval;
             if ( limit != 0 && hal_retraces >= limit ) {

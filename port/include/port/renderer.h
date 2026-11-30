@@ -138,6 +138,8 @@ void R_Present( const void *id );
 /* between the window and borderless desktop fullscreen */
 void R_ToggleFullscreen( void );
 void R_SetTitle( const char *title );
+/* resizes the window (a test hook: the user resizes it with the mouse) */
+void R_SetWindowSize( int width, int height );
 /* reads target id back as RGBA8, top row first, into rgba (*width by *height); returns 0 if it has none */
 int R_ReadTarget( const void *id, uint8_t **rgba, int *width, int *height );
 /* reads the window as it shows target id (bars included), the same way */
