@@ -344,9 +344,11 @@ leave the matching build's bytes unchanged (`make gate`).
   widened view. Anchoring HUD elements to the screen edges is not offered: the panels are built from images that
   straddle their view's middle.
 - **Enhancements are opt-in settings.** Each one (resolution, fullscreen, multisampling, skipping the logos, pause
-  on focus loss, fast forward, a wide screen) is a `settings.cfg` option or a key; without the file the port keeps
-  the original look and behaviour.
+  on focus loss, fast forward, a wide screen, frame interpolation) is a `settings.cfg` option or a key; without the
+  file the port keeps the original look and behaviour.
 - **Widescreen is opt-in** (`aspect`); the original 4:3 stays the default.
+- **60 frames a second by interpolation is opt-in** (`frame_interpolation`); the original 30 stays the default, and
+  the game's logic stays at 30 frames a second either way.
 
 ## Staged plan (recommended)
 
@@ -743,6 +745,7 @@ pause_on_focus_loss = 0    # 1: everything stops while the window has no focus
 fast_forward_speed = 3     # 1 to 16: the game's speed while the fast forward key is held
 aspect = 4:3               # 4:3, 16:9, 16:10, 21:9, or window: the window's shape
 hud_anchor = center        # wide screens: center, the game's HUD in the 4:3 screen; view, with its split-screen view
+frame_interpolation = 0     # 1: 60 frames a second, a frame interpolated between each two of the game's
 ```
 
 - **Resolution and the window** (`port/hal/r_gl.c`). The window can be resized freely; the picture keeps its
@@ -806,6 +809,45 @@ hud_anchor = center        # wide screens: center, the game's HUD in the 4:3 scr
   normal speed (the WAV recording keeps them). When the key is released the device's queue starts again with as
   much silence as the virtual queue holds (at least the device's margin), so the reported length again goes on
   unbroken and the device does not starve. With `SB64_TRACE` the AI logs the queue at each switch and at a pause.
+- **Frame interpolation** (`port/hal/hal_interp.c`, hooks in `hal_gfx.c` and `hal_os.c`). The game keeps its 30
+  frames a second: its logic, timers and lists are untouched, and each of its frames is drawn and shown as without the
+  setting. With `frame_interpolation = 1` the retrace between two shown frames, which the window otherwise spends
+  showing the older one again, shows a frame drawn between them, so the window gets 60 frames a second.
+  - **What is recorded.** While a graphics task is drawn, every renderer call it makes (target, depth and margin
+    clears, triangles with their state and clip-space vertices) is kept for the last four tasks, with the value of
+    every `Mtx` the task loaded, by address, and for each 3D vertex its object-space position and its transform:
+    the addresses of the modelview, view and projection `Mtx` it was transformed by (the camera loads `projL` and
+    multiplies `viewL` into the projection; objects load their joint's `mtxL` or `mirrorL` as the modelview) and the
+    viewport mapping (the camera's viewport and corner, a wide view's shift, fog).
+  - **Matching.** A matrix is identified by its address. The game keeps two copies of each per-frame `Mtx` and
+    uses them in turn (`mtxL[sched_bufferIndex]`, `viewL`, `projL`), so a matrix of the newer task B at address a
+    is the older task A's at a, or else at a plus one `Mtx` times the difference of the tasks' list indices (which
+    of `sched_gfxFrames` the task's list is). A matrix A lacks belongs to something that appeared: it is drawn as in B.
+  - **Blending.** The in-between frame is B's calls replayed into a target of its own, with each vertex of a matched
+    transform placed by matrices blended halfway: an object's modelview by its translation and scale (linearly)
+    and its rotation (quaternion slerp); a camera by its inverse, its place and orientation in the world, so the
+    eye moves on a straight line; the projection element by element. A matrix that is not a rotation with scale
+    (shear, or a mirror on one side only) is blended element by element.
+  - **Fallbacks to the newer frame.** A camera cut (the eye moves more than 100 world units in a frame, or the
+    camera turns more than 30 degrees; measured on the scripted replay: smooth moves reach 45 units and 4
+    degrees, the cuts 177 units and more) or a changed viewport (a split screen that starts) draws that view with
+    B's camera; an object that moves more than 100 units (a teleport; the fastest measured is 25) is drawn where B
+    has it, and one that turns more than 150 degrees in a frame takes B's rotation (its translation still blends).
+    2D (rectangles, images, text), lines, fades and the HUD are always B's, never blended. A task without any
+    matched 3D transform (the menus, the title, a scene's first frame) draws no in-between frame: the window keeps
+    the frame shown, as without the setting.
+  - **Latency.** None added to the game's frames: each is shown at the retrace it is shown at without the setting.
+    The scheduler draws a frame's task before the retrace between it and the frame shown (on the scripted replay,
+    all but 4 of 9899 frames), so the in-between frame blends toward a frame already drawn; it shows B's 2D one
+    retrace (a 60th of a second) early. Where B is not drawn yet the retrace keeps the frame shown (no
+    extrapolation).
+  - Fast forward shows no in-between frames; pausing keeps the frame the window shows; wide screens, the
+    resolution and multisampling apply to the in-between target as to the framebuffers.
+  - Testing: with `SB64_FRAMEHASH` an in-between frame's line starts with `i`, so the other lines are those of a run
+    without the setting; `SB64_SHOW_SHOT=first-last[,first-last...]` writes every frame shown at those retraces
+    (both kinds) as `show<retrace>r.png` (a game frame) or `show<retrace>i.png` (in-between) in `SB64_SHOT_DIR`;
+    `SB64_INTERP_LOG` prints each in-between frame's largest camera and object move and turn; at exit the port
+    prints how many in-between frames were drawn, skipped, and drawn with each fallback.
 
 ## Risks
 

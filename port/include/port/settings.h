@@ -29,6 +29,8 @@ typedef struct {
                                            21/9; SET_ASPECT_WINDOW: the window's */
     int hudView;                        /* hud_anchor = view: a split-screen view's HUD keeps its place in the
                                            view as it widens (default 0, center: in the 4:3 screen) */
+    int frameInterpolation;             /* frame_interpolation = 1: 60 frames a second, the retraces between the
+                                           game's frames show frames interpolated between them (default 0) */
 } portSettings_t;
 
 extern portSettings_t port_settings;

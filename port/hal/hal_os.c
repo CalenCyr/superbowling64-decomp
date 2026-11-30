@@ -361,6 +361,7 @@ void *osViGetNextFramebuffer( void ) {
 /* fast forwarding: a frame is put in the window at most every 60th of a second of real time */
 static s32 hal_fastForward;
 static s64 hal_lastShown;
+static u32 hal_sinceShown;                  /* retraces since a frame was shown */
 static s64 Hal_Now( void );
 
 static void Hal_Retrace( void ) {
@@ -383,6 +384,10 @@ static void Hal_Retrace( void ) {
             }
         }
         hal_gfx_present( hal_viCurrentFb, show );
+        hal_sinceShown = 0;
+    } else if ( ++hal_sinceShown == 1 && !hal_fastForward ) {
+        /* frame_interpolation: the retrace between two of the game's frames */
+        hal_gfx_between( TRUE );
     }
     if ( hal_viEvent.queue != NULL && hal_retraces % hal_viRetraceCount == 0 ) {
         osSendMesg( hal_viEvent.queue, hal_viEvent.msg, OS_MESG_NOBLOCK );

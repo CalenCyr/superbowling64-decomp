@@ -27,6 +27,7 @@ portSettings_t port_settings = {
     3.0f,               /* fast forward: three times the speed */
     4.0f / 3.0f,        /* the original's 4:3 screen */
     0,                  /* the HUD in the centred 4:3 screen */
+    0,                  /* no frame interpolation: the game's 30 frames a second */
 };
 
 /* ===== The reader ===== */
@@ -180,6 +181,8 @@ static void Settings_Line( const char *name, const char *value, const char *wher
         } else {
             fprintf( stderr, "sb64: %s: hud_anchor: \"%s\" is not center or view\n", where, value );
         }
+    } else if ( strcmp( name, "frame_interpolation" ) == 0 ) {
+        Settings_Bool( name, value, where, &s->frameInterpolation );
     } else {
         fprintf( stderr, "sb64: %s: unknown setting \"%s\"\n", where, name );
     }

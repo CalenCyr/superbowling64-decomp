@@ -27,6 +27,7 @@ below for what draws into them.
 
 #include "port/prelude.h"
 #include "port/renderer.h"
+#include "port/interp.h"
 #include "port/settings.h"
 #include "boot.h"
 #include "ground.h"
@@ -91,6 +92,10 @@ static const char *hal_shotDir;
 static FILE *hal_frameHashes;       /* SB64_FRAMEHASH: one line per frame shown */
 static void *hal_shownFb;           /* the framebuffer the VI shows */
 static s32 hal_shotWindow;          /* SB64_SHOT_WINDOW: captures of the window (bars included), not the target */
+static u32 hal_showShots[8][2];     /* SB64_SHOW_SHOT=first-last,...: every frame shown at those retraces */
+static s32 hal_numShowShots;
+static const void *hal_windowShows; /* the target in the window (a framebuffer, or the in-between target) */
+static u32 hal_windowFrames;        /* frames put in the window (game and in-between frames) */
 
 static void Hal_Skip( u8 op, const char *why ) {
     if ( hal_skipped[op]++ == 0 ) {
@@ -653,6 +658,9 @@ static void Hal_QuadFlip( const rState_t *s, float x0, float y0, float x1, float
     Hal_Vertex( &q[4], x1, y1, u1, v1 );
     q[5] = q[2];
     R_DrawTriangles( &rect, q, 6 );
+    if ( interp_on ) {
+        Interp_Draw( &rect, q, NULL, 6 );
+    }
 }
 
 static void Hal_Quad( const rState_t *s, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
@@ -671,6 +679,9 @@ static void Hal_FillRect( u32 w0, u32 w1 ) {
     if ( hal_gs.toDepth ) {
         /* the depth buffer's clear */
         R_ClearDepth();
+        if ( interp_on ) {
+            Interp_ClearDepth();
+        }
         return;
     }
     if ( cycle == G_CYC_FILL || cycle == G_CYC_COPY ) {
@@ -952,12 +963,18 @@ typedef struct {
     float pos[4];                   /* clip space, viewport applied */
     float shade[4];
     float s, t;                     /* texture coordinates in texels, gSPTexture's scale applied */
+    float obj[3];                   /* frame interpolation: the position in object space */
+    s32 xform;                      /* and its transform (Interp_Xform) */
 } halVertex_t;
 
 static struct {
     float projection[4][4];
     float modelview[HAL_MTX_DEPTH][4][4];
     s32 depth;
+    /* frame interpolation: the Mtx addresses the matrices came from (0: a product the recorder does not follow) */
+    uintptr_t mvKey[HAL_MTX_DEPTH];
+    uintptr_t projKey, viewKey;
+    s32 projMuls;
     float mvp[4][4];
     s32 mvpValid;
     float vscale[3], vtrans[3];     /* the viewport, in screen pixels */
@@ -973,6 +990,7 @@ static rVertex_t hal_batch[HAL_BATCH];
 static s32 hal_batchCount;
 static s32 hal_batchLines;          /* the batch holds lines (G_LINE3D), not triangles */
 static rState_t hal_batchState;
+static interpSource_t hal_batchSrc[HAL_BATCH];  /* frame interpolation: where each batch vertex came from */
 static float hal_batchTex[2][4];    /* per texture: width, height, uls, ult in texels */
 static float hal_batchShift[2][2];  /* per texture: s and t factors of the tile's shifts */
 
@@ -1010,21 +1028,36 @@ static void Hal_Matrix( u32 w0, uintptr_t w1 ) {
     float m[4][4];
 
     Hal_LoadMtx( m, (const void *)w1 );
+    if ( interp_on ) {
+        Interp_Matrix( w1, m );
+    }
     if ( flags & G_MTX_PROJECTION ) {
         if ( flags & G_MTX_LOAD ) {
             __builtin_memcpy( hal_geo.projection, m, sizeof( m ) );
+            hal_geo.projKey = w1;
+            hal_geo.viewKey = 0;
+            hal_geo.projMuls = 0;
         } else {
             Hal_MtxMul( hal_geo.projection, m, hal_geo.projection );
+            /* a camera: its view times the loaded projection */
+            if ( hal_geo.projMuls++ == 0 ) {
+                hal_geo.viewKey = w1;
+            } else {
+                hal_geo.projKey = 0;
+            }
         }
     } else {
         if ( ( flags & G_MTX_PUSH ) && hal_geo.depth < HAL_MTX_DEPTH - 1 ) {
             __builtin_memcpy( hal_geo.modelview[hal_geo.depth + 1], hal_geo.modelview[hal_geo.depth], sizeof( m ) );
+            hal_geo.mvKey[hal_geo.depth + 1] = hal_geo.mvKey[hal_geo.depth];
             hal_geo.depth++;
         }
         if ( flags & G_MTX_LOAD ) {
             __builtin_memcpy( hal_geo.modelview[hal_geo.depth], m, sizeof( m ) );
+            hal_geo.mvKey[hal_geo.depth] = w1;
         } else {
             Hal_MtxMul( hal_geo.modelview[hal_geo.depth], m, hal_geo.modelview[hal_geo.depth] );
+            hal_geo.mvKey[hal_geo.depth] = 0;
         }
     }
     hal_geo.mvpValid = FALSE;
@@ -1059,7 +1092,7 @@ static void Hal_LightDir( float *out, s32 i ) {
 static void Hal_Vertices( const Vtx *v, s32 n, s32 v0 ) {
     const float( *mv )[4];
     float shift = hal_margin != 0.0f ? Hal_ViewShift() : 0.0f;
-    s32 i, k;
+    s32 i, k, xform = -1;
 
     if ( v0 < 0 || n < 0 || v0 + n > HAL_VERTICES ) {
         Hal_Skip( G_VTX, "out of the vertex buffer" );
@@ -1069,6 +1102,22 @@ static void Hal_Vertices( const Vtx *v, s32 n, s32 v0 ) {
     if ( !hal_geo.mvpValid ) {
         Hal_MtxMul( hal_geo.mvp, mv, hal_geo.projection );
         hal_geo.mvpValid = TRUE;
+    }
+    if ( interp_on && hal_geo.mvKey[hal_geo.depth] != 0 && hal_geo.projKey != 0 ) {
+        /* the transform below, for the in-between frames */
+        interpXform_t x;
+
+        x.mv = hal_geo.mvKey[hal_geo.depth];
+        x.view = hal_geo.viewKey;
+        x.proj = hal_geo.projKey;
+        x.ax = hal_geo.vscale[0] / ( R_SCREEN_WIDTH / 2 );
+        x.bx = ( hal_geo.vtrans[0] + hal_gs.originX ) / ( R_SCREEN_WIDTH / 2 ) - 1.0f + shift / ( R_SCREEN_WIDTH / 2 );
+        x.ay = hal_geo.vscale[1] / ( R_SCREEN_HEIGHT / 2 );
+        x.by = 1.0f - ( hal_geo.vtrans[1] + hal_gs.originY ) / ( R_SCREEN_HEIGHT / 2 );
+        x.fog = ( hal_gs.geometry & G_FOG ) != 0;
+        x.fogMul = hal_geo.fogMul;
+        x.fogOffset = hal_geo.fogOffset;
+        xform = Interp_Xform( &x );
     }
     for ( i = 0; i < n; i++, v++ ) {
         halVertex_t *out = &hal_geo.vtx[v0 + i];
@@ -1092,6 +1141,8 @@ static void Hal_Vertices( const Vtx *v, s32 n, s32 v0 ) {
         out->pos[3] = c[3];
         out->s = v->v.tc[0] * hal_geo.texScaleS / 32.0f;
         out->t = v->v.tc[1] * hal_geo.texScaleT / 32.0f;
+        out->xform = xform;
+        __builtin_memcpy( out->obj, in, sizeof( in ) );
 
         if ( hal_gs.geometry & G_LIGHTING ) {
             float nrm[3], dir[3];
@@ -1177,6 +1228,9 @@ static rTexture_t *Hal_BatchTexture( s32 t, s32 tile ) {
 static void Hal_FlushTriangles( void ) {
     if ( hal_batchCount != 0 ) {
         R_DrawTriangles( &hal_batchState, hal_batch, hal_batchCount );
+        if ( interp_on ) {
+            Interp_Draw( &hal_batchState, hal_batch, hal_batchSrc, hal_batchCount );
+        }
         hal_batchCount = 0;
     }
 }
@@ -1215,11 +1269,15 @@ static void Hal_BeginBatch( void ) {
 
 /* a batch vertex at clip-space pos from vertex v, coloured as flat (smooth shading: v itself) */
 static void Hal_BatchVertex( const float *pos, const halVertex_t *v, const halVertex_t *flat ) {
-    rVertex_t *out = &hal_batch[hal_batchCount++];
+    rVertex_t *out = &hal_batch[hal_batchCount];
+    interpSource_t *src = &hal_batchSrc[hal_batchCount++];
     /* bilinear filtering takes texel n at coordinate n, GL at n + 0.5 */
     float half = hal_batchState.linear[0] ? 0.5f : 0.0f;
 
     __builtin_memcpy( out->pos, pos, sizeof( out->pos ) );
+    /* a line's corners are not its vertices: they stay as drawn */
+    src->xform = pos == v->pos ? v->xform : -1;
+    __builtin_memcpy( src->obj, v->obj, sizeof( src->obj ) );
     __builtin_memcpy( out->shade, ( hal_gs.geometry & G_SHADING_SMOOTH ) ? v->shade : flat->shade,
                       sizeof( out->shade ) );
     if ( hal_batchState.texture[0] != NULL ) {
@@ -1578,10 +1636,16 @@ static void Hal_RunList( const Gfx *dl ) {
             Hal_SetColorImage( (const u16 *)w1 );
             if ( !hal_gs.toDepth ) {
                 R_SetTarget( hal_gs.colorImage );
+                if ( interp_on ) {
+                    Interp_SetTarget( hal_gs.colorImage );
+                }
                 if ( hal_margin != 0.0f && hal_gs.fb >= 0 && hal_marginTask[hal_gs.fb] != hal_tasks ) {
                     /* a wide screen's margins start black in each frame */
                     hal_marginTask[hal_gs.fb] = hal_tasks;
                     R_ClearMargins();
+                    if ( interp_on ) {
+                        Interp_ClearMargins();
+                    }
                     hal_clear.valid = FALSE;
                 }
             }
@@ -1746,6 +1810,19 @@ void hal_gfx_init( void ) {
             fprintf( stderr, "hal_gfx: cannot write %s\n", getenv( "SB64_FRAMEHASH" ) );
         }
     }
+    if ( getenv( "SB64_SHOW_SHOT" ) != NULL ) {
+        const char *p = getenv( "SB64_SHOW_SHOT" );
+
+        while ( hal_numShowShots < 8 &&
+                sscanf( p, "%u-%u", &hal_showShots[hal_numShowShots][0], &hal_showShots[hal_numShowShots][1] ) == 2 ) {
+            hal_numShowShots++;
+            if ( ( p = __builtin_strchr( p, ',' ) ) == NULL ) {
+                break;
+            }
+            p++;
+        }
+    }
+    interp_on = port_settings.frameInterpolation;
     hal_startNs = Hal_GfxNow();
 }
 
@@ -1754,7 +1831,13 @@ void hal_gfx_run( OSTask *task ) {
     hal_tasks++;
     hal_margin = R_ScreenMargin();
     hal_gs.hudSide = 0;
+    if ( interp_on ) {
+        Interp_BeginTask( (const Gfx *)task->t.data_ptr == sched_gfxFrames[1].list );
+    }
     Hal_RunList( (const Gfx *)task->t.data_ptr );
+    if ( interp_on ) {
+        Interp_EndTask();
+    }
     Hal_Capture( hal_tasks );
     if ( hal_tasks % 64 == 0 ) {
         Hal_EvictTextures();
@@ -1762,15 +1845,16 @@ void hal_gfx_run( OSTask *task ) {
 }
 
 /* SB64_FRAMEHASH: the frame shown, its retrace and a hash of its pixels (FNV-1a over 64-bit words), so that two
-   runs of one SB64_FAST script can be compared frame by frame */
-static void Hal_HashFrame( void *fb ) {
+   runs of one SB64_FAST script can be compared frame by frame; an in-between frame's line starts with "i" (the
+   others are those of a run without frame interpolation) */
+static void Hal_HashFrame( const void *fb, const char *tag ) {
     uint8_t *rgba;
     int w, h;
     size_t i, n;
     u64 hash = 0xCBF29CE484222325ULL;
 
     if ( !R_ReadTarget( fb, &rgba, &w, &h ) ) {
-        fprintf( hal_frameHashes, "%u %u none\n", hal_presents, hal_retrace_count() );
+        fprintf( hal_frameHashes, "%s%u %u none\n", tag, hal_presents, hal_retrace_count() );
         return;
     }
     n = (size_t)w * h * 4 / 8;
@@ -1780,7 +1864,32 @@ static void Hal_HashFrame( void *fb ) {
         __builtin_memcpy( &v, rgba + i * 8, 8 );
         hash = ( hash ^ v ) * 0x100000001B3ULL;
     }
-    fprintf( hal_frameHashes, "%u %u %016llX\n", hal_presents, hal_retrace_count(), (unsigned long long)hash );
+    fprintf( hal_frameHashes, "%s%u %u %016llX\n", tag, hal_presents, hal_retrace_count(),
+             (unsigned long long)hash );
+    free( rgba );
+}
+
+/* SB64_SHOW_SHOT: target id as the window shows it at this retrace, as show<retrace><r|i>.png in SB64_SHOT_DIR (r: a
+   game frame, i: an in-between frame) */
+static void Hal_ShowShot( const void *id, char kind ) {
+    u32 retrace = hal_retrace_count();
+    uint8_t *rgba;
+    int w, h;
+    char path[1024];
+    s32 i;
+
+    for ( i = 0; i < hal_numShowShots; i++ ) {
+        if ( retrace >= hal_showShots[i][0] && retrace <= hal_showShots[i][1] ) {
+            break;
+        }
+    }
+    if ( i == hal_numShowShots || !R_ReadTarget( id, &rgba, &w, &h ) ) {
+        return;
+    }
+    snprintf( path, sizeof( path ), "%s/show%05u%c.png", hal_shotDir, retrace, kind );
+    if ( !Hal_WritePng( path, rgba, w, h ) ) {
+        fprintf( stderr, "hal_gfx: cannot write %s\n", path );
+    }
     free( rgba );
 }
 
@@ -1790,10 +1899,18 @@ void hal_gfx_present( void *fb, s32 show ) {
         hal_shownFb = fb;
         if ( show ) {
             R_Present( fb );
+            hal_windowShows = fb;
+            hal_windowFrames++;
         }
         hal_presents++;
+        if ( interp_on ) {
+            Interp_Shown( fb );
+        }
         if ( hal_frameHashes != NULL ) {
-            Hal_HashFrame( fb );
+            Hal_HashFrame( fb, "" );
+        }
+        if ( hal_numShowShots != 0 ) {
+            Hal_ShowShot( fb, 'r' );
         }
         if ( hal_presents % 300 == 0 ) {
             hal_log( "hal_gfx: %u frames shown, %.2f a second\n", hal_presents,
@@ -1802,9 +1919,29 @@ void hal_gfx_present( void *fb, s32 show ) {
     }
 }
 
+/* frame interpolation: the retrace after a frame was shown shows the frame between it and the next task's */
+void hal_gfx_between( s32 show ) {
+    const void *id;
+
+    if ( !interp_on || ( id = Interp_DrawBetween( 0.5f ) ) == NULL ) {
+        return;
+    }
+    if ( show ) {
+        R_Present( id );
+        hal_windowShows = id;
+        hal_windowFrames++;
+    }
+    if ( hal_frameHashes != NULL ) {
+        Hal_HashFrame( id, "i" );
+    }
+    if ( hal_numShowShots != 0 ) {
+        Hal_ShowShot( id, 'i' );
+    }
+}
+
 void hal_gfx_redraw( void ) {
-    if ( hal_shownFb != NULL ) {
-        R_Present( hal_shownFb );
+    if ( hal_windowShows != NULL ) {
+        R_Present( hal_windowShows );
     }
 }
 
@@ -1857,11 +1994,13 @@ void hal_gfx_shutdown( void ) {
     double seconds = ( Hal_GfxNow() - hal_startNs ) / 1e9;
     s32 i;
 
-    fprintf( stderr, "hal_gfx: %u tasks drawn, %u frames shown in %.1f s (%.2f a second)\n", hal_tasks,
-             hal_presents, seconds, hal_presents / seconds );
+    fprintf( stderr, "hal_gfx: %u tasks drawn, %u frames shown in %.1f s (%.2f a second), %u put in the window (%.2f a "
+             "second)\n", hal_tasks, hal_presents, seconds, hal_presents / seconds, hal_windowFrames,
+             hal_windowFrames / seconds );
     if ( hal_frameHashes != NULL ) {
         fclose( hal_frameHashes );
     }
+    Interp_Report();
     for ( i = 0; i < 256; i++ ) {
         if ( hal_skipped[i] != 0 ) {
             fprintf( stderr, "hal_gfx: command 0x%02X skipped %u times\n", i, hal_skipped[i] );
