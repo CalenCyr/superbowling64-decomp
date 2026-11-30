@@ -320,7 +320,9 @@ leave the matching build's bytes unchanged (`make gate`).
   written in stage 2, before the first frame.
 - **gu math from ultralib.** The port compiles decompals' ultralib `gu` sources (the matching build's libultra,
   open source) for the host, so matrices, `sinf`/`cosf` and `guRandom` give the N64's results.
-- **SDL3 from the system.** CMake finds SDL3 through pkg-config (Fedora: `SDL3-devel`, plus `mesa-libGL-devel`);
+- **SDL3 from the system.** CMake finds SDL3 through pkg-config on Linux (Fedora: `SDL3-devel`, plus
+  `mesa-libGL-devel`), and through SDL3's CMake package elsewhere (MSYS2's or Fedora's mingw64 `SDL3`, Homebrew's
+  `sdl3`), with CMake's OpenGL module (`opengl32`, the OpenGL framework);
   nothing is vendored.
 - **In this repository.** The port lives in `port/` and builds the shared `src/` and `include/`; `make gate` keeps
   checking that no `TARGET_NATIVE` change moves a byte of the matching build.
@@ -351,6 +353,18 @@ leave the matching build's bytes unchanged (`make gate`).
   the game's logic stays at 30 frames a second either way.
 - **Frame interpolation is one setting,** `frame_interpolation = 0 | 1 | display` (default 0): `1` draws one in-between
   frame for 60 fps, `display` draws them at the display's refresh. There is no separate `frame_rate` key.
+- **Windows, macOS and Linux from one CMake project** ("Platforms" below). The libultra threads are `ucontext`
+  coroutines on Linux and macOS and fibers on Windows; each overlay's `.data`/`.bss` bounds come from the object
+  format (ELF `__start_`/`__stop_`, PE grouped sections with markers, Mach-O `section$start$`/`section$end$`); the
+  ROM segments' bounds are constants under `TARGET_NATIVE`, since PE and Mach-O images can't address absolute
+  symbols. Sanitizers are on by default in Debug only on Linux.
+- **A portable data folder.** `settings.cfg`, `input.cfg`, `saves/` and `screenshots/` go in the game's own folder,
+  the executable's directory (for a macOS `.app` bundle, the folder that holds the `.app`), when a file can be
+  created and removed there; otherwise in the per-user folder: `~/.local/share/sb64/` on Linux, SDL's preference
+  directory on Windows (`%APPDATA%\sb64\`) and macOS (`~/Library/Application Support/sb64/`). This holds on every
+  platform, Linux included; `SB64_SETTINGS`, `SB64_INPUT` and `SB64_SAVES` still win. The port prints the folder it
+  chose at startup (`sb64: data folder <path> (portable)`, or `(per-user, game folder not writable)`) and never
+  copies files between the two.
 
 ## Staged plan (recommended)
 
@@ -362,13 +376,15 @@ leave the matching build's bytes unchanged (`make gate`).
    Build (Debug, with ASan and UBSan; clang, whose sanitizer runtime Fedora ships with compiler-rt):
    `cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang && cmake --build build-port -j4`. With gcc,
    add `-DSB64_SANITIZE=OFF` unless `libasan` and `libubsan` are installed, or use `-DCMAKE_BUILD_TYPE=Release`.
-   Run: `build-port/sb64 [rom.z64]` (default: `rom.z64` in the repository root, or `SB64_ROM`). It prints nothing
-   unless `SB64_TRACE=1` (threads, scene starts, graphics tasks); `SB64_SECONDS=n` stops after n seconds of
+   Run: `build-port/sb64 [rom.z64]` (default: `SB64_ROM`, else `rom.z64` in the repository root, beside the
+   executable, or in the current directory). Building on Windows and macOS: "Platforms" below. Besides the data
+   folder it chose (above, "Decisions"), it prints nothing unless `SB64_TRACE=1` (threads, scene starts, graphics tasks); `SB64_SECONDS=n` stops after n seconds of
    retraces, and `SB64_FAST=1` does not wait for the 60 Hz retrace.
 
-   The layout: `port/CMakeLists.txt` (flags, the generated 64-bit `gbi.h`, the overlays' sections, the ROM
-   symbols), `port/include/port/prelude.h` (forced into the game's units: renames of the C-runtime names,
-   `NO_INCLUDE_ASM`, the address macros of `native.h`), `port/data/` (the globals the matching build still defines
+   The layout: `port/CMakeLists.txt` (flags, the generated 64-bit `gbi.h`, the overlays' sections),
+   `port/cmake/mingw-w64.cmake` (the Windows cross build), `port/include/port/prelude.h` (forced into the game's
+   units: renames of the C-runtime names, `NO_INCLUDE_ASM`, the address macros and ROM segment bounds of
+   `native.h`), `port/data/` (the globals the matching build still defines
    in assembly) and `port/hal/` (`hal_os.c` threads and events, `hal_rom.c` the ROM, PI DMA and the BW64FAT and
    IDX conversions, `hal_ovl.c` the overlays, `hal_mem.c` the fixed RAM, `hal_stubs.c` the rest). The game's own
    hooks are the `TARGET_NATIVE` blocks in `include/boot.h` and `src/1060.c`.
@@ -529,9 +545,8 @@ leave the matching build's bytes unchanged (`make gate`).
    In the game: Start leaves the title; A confirms and B goes back in the menus; in a throw, the stick moves the
    aim and then the stance, A confirms each, A at the swing releases the ball.
 
-   **Config file.** `SB64_INPUT=path`, or else `input.cfg` in SDL's preference directory for the app `sb64`
-   (Linux: `~/.local/share/sb64/input.cfg`; Windows: `%APPDATA%\sb64\input.cfg`; macOS:
-   `~/Library/Application Support/sb64/input.cfg`). It is the user's file and is not in the repository; without
+   **Config file.** `SB64_INPUT=path`, or else `input.cfg` in the data folder (the game's folder, or the per-user
+   one when that is not writable: "Decisions"). It is the user's file and is not in the repository; without
    it the defaults apply. One `name = value` per line, `#` starts a comment; a binding line replaces that input's
    defaults with its comma-separated list (at most 4; `none` unbinds):
 
@@ -660,8 +675,7 @@ leave the matching build's bytes unchanged (`make gate`).
 
    - **Files.** A Controller Pak holds one note, the game's own (company `0x364B`, game code `NBWE`, the name and
      extension in `cont_note*`), and the note is a file: `NBWE-port<n>.bin` in `SB64_SAVES=dir`, or else in
-     `saves/` of SDL's preference directory for the app `sb64` (Linux: `~/.local/share/sb64/saves/`; Windows:
-     `%APPDATA%\sb64\saves\`; macOS: `~/Library/Application Support/sb64/saves/`). The file is exactly the
+     `saves/` of the data folder ("Decisions"). The file is exactly the
      note's 0x100 bytes: the game's `saveData_t` in the cartridge's big-endian layout (the checksum word, the unlock
      bits, four 0x1C-byte records of 16-bit fields, then the option bytes), so `Save_Checksum`, the sum of bytes
      0x04-0xFF, holds for the file as it is. `osPfsReadWriteFile` reads or writes the whole note and swaps its
@@ -728,12 +742,43 @@ leave the matching build's bytes unchanged (`make gate`).
    its own (`Draw_ImageScaled`), so they keep their GBI. Each step was checked with `SB64_FRAMEHASH`: the
    scripted replay's frame hashes and WAV are identical before and after it.
 
+## Platforms (implemented)
+
+The port builds with clang on Linux (x86_64), Windows (x86_64, mingw-w64) and macOS (arm64; x86_64 builds the same
+way on an Intel Mac). `.github/workflows/build.yml` builds a Release executable on each (jobs `port-linux`,
+`port-windows`, `port-macos`), runs the attract mode headless for 60 seconds of retraces with the baserom, and
+uploads the executable (with `SDL3.dll` on Windows) as an artifact; no ROM data is ever uploaded. A Release build
+is `-DCMAKE_BUILD_TYPE=Release`; a Debug build has ASan and UBSan only on Linux (`SB64_SANITIZE`).
+
+- **Linux:** stage 1 above (Fedora: `clang cmake ninja-build SDL3-devel mesa-libGL-devel`).
+- **Windows, cross-compiled from Fedora:** clang, lld and the mingw64 packages `mingw64-headers`, `mingw64-crt`,
+  `mingw64-gcc` (for `libgcc`), `mingw64-binutils` (`objcopy`) and `mingw64-SDL3`, then
+  `cmake -S port -B build-port-win -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/cmake/mingw-w64.cmake
+  -DCMAKE_BUILD_TYPE=Release && cmake --build build-port-win -j4`. The toolchain file's `SB64_MINGW_SYSROOT`
+  (default `/usr/x86_64-w64-mingw32/sys-root/mingw`) and `SB64_MINGW_OBJCOPY` point elsewhere when the mingw tree
+  lives elsewhere. The build copies `SDL3.dll` beside `sb64.exe`; Wine runs it (`wine build-port-win/sb64.exe
+  rom.z64`).
+- **Windows, native (MSYS2):** in the UCRT64 shell, `pacman -S git mingw-w64-ucrt-x86_64-{clang,lld,binutils,cmake,
+  ninja,sdl3}`, then `cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang
+  -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -DCMAKE_BUILD_TYPE=Release && cmake --build build-port -j4`. The Windows
+  build needs clang (the overlays' bss markers use `#pragma clang section`). To give the game to someone, copy
+  `sb64.exe` and `SDL3.dll` into a folder of their own; it needs nothing else from MSYS2.
+- **macOS:** `brew install cmake ninja sdl3`, then `cmake -S port -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Release &&
+  cmake --build build-port -j4` (Apple clang). The executable uses Homebrew's `libSDL3.dylib`.
+
+Running is the same everywhere: `sb64 [path/to/rom.z64]`, or `SB64_ROM`, or a `rom.z64` beside the executable or in
+the current directory; the environment variables above work on every platform (on Windows, `set SB64_HIDDEN=1` in
+`cmd`, or `$env:SB64_HIDDEN=1` in PowerShell). Settings, bindings, saves and screenshots go in the data folder
+("Decisions"): the executable's folder when it is writable (a portable install), else `~/.local/share/sb64/`
+(Linux), `%APPDATA%\sb64\` (Windows) or `~/Library/Application Support/sb64/` (macOS). Text written by the port
+(frame hashes) is the same bytes on every host: the scripted replays give identical `SB64_FRAMEHASH` files on Linux
+and on Windows (under Wine).
+
 ## Settings (implemented)
 
 The port's options beyond the original are opt-in: without a settings file the port looks and behaves as the
 stages above describe, and the scripted replays give the same frame hashes and WAV as without this section's code.
-They live in `settings.cfg`, next to `input.cfg` in SDL's preference directory for the app `sb64` (Linux:
-`~/.local/share/sb64/settings.cfg`), or in `SB64_SETTINGS=path` (for testing; a test run's files belong under the
+They live in `settings.cfg`, next to `input.cfg` in the data folder ("Decisions"), or in `SB64_SETTINGS=path` (for testing; a test run's files belong under the
 ignored `build-port/`). It is the user's file and is not in the repository. The format is `input.cfg`'s: one
 `name = value` a line, `#` starts a comment; an unknown name or a bad value is reported on stderr and skipped.
 
@@ -802,7 +847,7 @@ frame_interpolation = 0     # 1: 60 frames a second, a frame interpolated betwee
   keys are handled. When the focus comes back the retrace clock restarts from that moment, so the game sees no
   time pass and the audio queue resumes where it stopped.
 - **Screenshots** (`port/hal/hal_gfx.c`). The `screenshot` key (F12) writes the frame the VI shows, at the internal
-  resolution, as `screenshots/sb64-YYYYMMDD-HHMMSS-mmm.png` in the preference directory (`hal_png.c`'s writer).
+  resolution, as `screenshots/sb64-YYYYMMDD-HHMMSS-mmm.png` in the data folder (`hal_png.c`'s writer).
 - **Fast forward** (`port/hal/hal_os.c`, `hal_ai.c`). While the `fast_forward` key (Tab) is held, retraces come
   `fast_forward_speed` times as often, but a retrace that comes due while a thread runs waits until the threads
   are idle, as under `SB64_FAST`, so the game never misses one; a frame is put in the window at most every 60th of
