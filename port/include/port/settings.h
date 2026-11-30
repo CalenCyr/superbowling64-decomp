@@ -27,6 +27,8 @@ typedef struct {
     float fastForwardSpeed;             /* retraces a 60th of a second while fast_forward is held (default 3) */
     float aspect;                       /* the screen's width / height: 4/3 (default, the original's), 16/9, 16/10,
                                            21/9; SET_ASPECT_WINDOW: the window's */
+    int hudView;                        /* hud_anchor = view: a split-screen view's HUD keeps its place in the
+                                           view as it widens (default 0, center: in the 4:3 screen) */
 } portSettings_t;
 
 extern portSettings_t port_settings;

@@ -93,6 +93,9 @@ s32 hal_gfx_ci_image( Gfx **gdl, s32 ci4, s32 x, s32 y, s32 stripWidth, s32 rest
    and rectangle */
 s32 hal_gfx_ci4_tile( Gfx **gdl, s32 x, s32 y, const u8 *image, s32 imageWidth, s32 s, s32 t, s32 width,
                       s32 height );
+/* the game's HUD for a split-screen view from here on: side -1 the left view's, 1 the right view's, 0 none (the
+   whole screen's); with hud_anchor = view and a wide screen it moves with its view's centre (hal_gfx.c) */
+void hal_gfx_hud_view( Gfx **gdl, s32 side );
 /* hal_input.c: the controllers (SB64_PRESS, the input config file) */
 void hal_input_init( void );
 s32 hal_input_poll( void );                 /* the window's and the devices' events; FALSE once it was closed */

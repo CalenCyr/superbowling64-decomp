@@ -26,6 +26,7 @@ portSettings_t port_settings = {
     0,                  /* the game runs on without focus */
     3.0f,               /* fast forward: three times the speed */
     4.0f / 3.0f,        /* the original's 4:3 screen */
+    0,                  /* the HUD in the centred 4:3 screen */
 };
 
 /* ===== The reader ===== */
@@ -172,6 +173,12 @@ static void Settings_Line( const char *name, const char *value, const char *wher
         }
         if ( i == sizeof( aspects ) / sizeof( aspects[0] ) ) {
             fprintf( stderr, "sb64: %s: aspect: \"%s\" is not 4:3, 16:9, 16:10, 21:9 or window\n", where, value );
+        }
+    } else if ( strcmp( name, "hud_anchor" ) == 0 ) {
+        if ( SDL_strcasecmp( value, "center" ) == 0 || SDL_strcasecmp( value, "view" ) == 0 ) {
+            s->hudView = SDL_strcasecmp( value, "view" ) == 0;
+        } else {
+            fprintf( stderr, "sb64: %s: hud_anchor: \"%s\" is not center or view\n", where, value );
         }
     } else {
         fprintf( stderr, "sb64: %s: unknown setting \"%s\"\n", where, name );

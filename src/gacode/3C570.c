@@ -146,7 +146,14 @@ void GA_Frame( void ) {
         if ( game_lastTeam ) {
             GA_RunPanelFunc( ga_teamPlayers[1][ga_teamCurrent[1]] );
         } else {
+#ifdef TARGET_NATIVE
+            /* the "LIVE" sign is the right view's HUD (hal_gfx.c) */
+            hal_gfx_hud_view( &game_gfx, 1 );
+#endif
             Draw_ImageScaled( 0x926, 0xD2, 0x10, (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
+#ifdef TARGET_NATIVE
+            hal_gfx_hud_view( &game_gfx, 0 );
+#endif
         }
     }
     if ( !ga_paused && !cUpHeld ) {

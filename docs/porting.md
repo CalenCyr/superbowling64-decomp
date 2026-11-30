@@ -739,6 +739,7 @@ skip_intro = 0             # 1: the opening starts at the title
 pause_on_focus_loss = 0    # 1: everything stops while the window has no focus
 fast_forward_speed = 3     # 1 to 16: the game's speed while the fast forward key is held
 aspect = 4:3               # 4:3, 16:9, 16:10, 21:9, or window: the window's shape
+hud_anchor = center        # wide screens: center, the game's HUD in the 4:3 screen; view, with its split-screen view
 ```
 
 - **Resolution and the window** (`port/hal/r_gl.c`). The window can be resized freely; the picture keeps its
@@ -770,9 +771,17 @@ aspect = 4:3               # 4:3, 16:9, 16:10, 21:9, or window: the window's sha
   - Everything else (images, text, the HUD, 2D backgrounds) stays where the game puts it, in the centred 4:3 area.
     The margins of each framebuffer start black in each frame, so screens of 2D alone (the title, the menus, the
     results' picture) are pillarboxed in black, and a fade over them darkens or tints the bars with the picture.
-  The 2D of a split-screen view stays at its 4:3 place, so in a widened view it sits off its new centre by half
-  the margin (the "LIVE" sign, the throw gauge). At 4:3 the margins are 0 and every path above is the original
-  one: the replays give identical frame hashes and WAV.
+  - **The HUD of a split-screen view** stays at its 4:3 place by default (`hud_anchor = center`), so in a widened
+    view it sits off the view's new centre by half the margin. With `hud_anchor = view` it moves with its view's
+    centre and keeps its place in the view: under `TARGET_NATIVE` the game marks the draws of a view's HUD with a
+    port command (`hal_gfx_hud_view`: `GA_RunPanelFunc` for its lane's panels, lane 0's view on the left; the
+    "LIVE" sign of the right view in `GA_Frame`), and the HAL moves those rectangles and images by half the margin
+    towards that view's side (`Hal_HudShift`). Everything else (menus, the pause menu, the scoreboard, the title
+    over the demo) stays centred. Anchoring each element to the screen's edges instead was not done: the game's
+    panels are built from several images whose places straddle the view's middle, so a per-element anchor would
+    pull a panel apart, and the split screen's inner edge does not move.
+  At 4:3 the margins are 0 and every path above is the original one: the replays give identical frame hashes and
+  WAV.
 - **Skipping the logos** (`port/hal/hal_ovl.c`). The opening's mode machine (`OP_Frame`) starts at the title (mode
   1) in place of its two logo screens (modes 0xA and 0). `OP_Init` still runs first, so holding Start at power-on
   still opens the Controller Pak menu and a missing controller still shows its screen. The logos initialise

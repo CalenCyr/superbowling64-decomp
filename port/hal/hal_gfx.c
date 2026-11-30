@@ -65,6 +65,7 @@ static struct {
     s32 originX, originY;           /* the colour image's first pixel in it (a camera's view) */
     s32 toDepth;                    /* the colour image is the depth buffer (its clear) */
     s32 fb;                         /* the framebuffer's index in sched_framebuffers (-1: none) */
+    s32 hudSide;                    /* G_PORT_HUDVIEW: the split-screen view whose HUD is drawn (-1, 1; 0 none) */
     const void *depthImage;
     struct {
         const u8 *src;
@@ -522,7 +523,9 @@ lands in the centred 4:3 area as it did; only these draw into the margins:
   behind their images) shows black bars, and a 3D scene shows its clear colour at the sides.
 
 The margins of each framebuffer are cleared to black when a task first draws into it. Textured 2D (images, text,
-the HUD) stays where the game puts it, in the 4:3 area.
+the HUD) stays where the game puts it, in the 4:3 area; with hud_anchor = view, the HUD the game marks as a
+split-screen view's (G_PORT_HUDVIEW, hal_gfx_hud_view) moves with that view's centre instead, by half the margin
+(Hal_HudShift), so that it keeps its place in the widened view.
 */
 
 static float hal_margin;            /* R_ScreenMargin() for this task (0 at 4:3) */
@@ -568,6 +571,21 @@ static float Hal_ViewShift( void ) {
 
 static void Hal_QuadFlip( const rState_t *s, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
                           float v1, s32 flip );
+
+/* the x shift of the 2D rectangle from x0 to x1 (the colour image's columns): half the margin towards the side of
+   the view whose HUD is drawn, with hud_anchor = view (none for one across the screen, which Hal_WidenRect may
+   widen); its scissor then reaches into that side's margin */
+static float Hal_HudShift( rState_t *s, float x0, float x1 ) {
+    if ( hal_margin == 0.0f || hal_gs.hudSide == 0 || !port_settings.hudView || Hal_SpansScreen( x0, x1 ) ) {
+        return 0.0f;
+    }
+    if ( hal_gs.hudSide < 0 && s->scissor[0] <= 0 ) {
+        s->scissor[0] = -Hal_WideEdge();
+    } else if ( hal_gs.hudSide > 0 && s->scissor[2] >= R_SCREEN_WIDTH ) {
+        s->scissor[2] = R_SCREEN_WIDTH + Hal_WideEdge();
+    }
+    return hal_gs.hudSide * hal_margin / 2.0f;
+}
 
 /* the kept clear's colour into the margins of its target (a 3D view is about to draw into them) */
 static void Hal_FlushClear( void ) {
@@ -648,6 +666,7 @@ static void Hal_FillRect( u32 w0, u32 w1 ) {
     float x1 = ( w0 >> 12 & 0xFFF ) / 4.0f, y1 = ( w0 & 0xFFF ) / 4.0f;
     u32 cycle = Hal_CycleType();
     rState_t s;
+    float shift;
 
     if ( hal_gs.toDepth ) {
         /* the depth buffer's clear */
@@ -661,8 +680,9 @@ static void Hal_FillRect( u32 w0, u32 w1 ) {
         y1 = (s32)y1 + 1;
     }
     Hal_BuildState( &s );
+    shift = Hal_HudShift( &s, x0, x1 );
     Hal_WidenRect( &s, &x0, y0, &x1, y1 );
-    Hal_Quad( &s, x0, y0, x1, y1, 0, 0, 0, 0 );
+    Hal_Quad( &s, x0 + shift, y0, x1 + shift, y1, 0, 0, 0, 0 );
 }
 
 /* G_TEXRECT and G_TEXRECTFLIP (flip: S steps down the rectangle by dsdx and T across it by dtdy), with their two
@@ -679,7 +699,7 @@ static void Hal_TexRect( const Gfx *cmd, s32 flip ) {
     u32 cycle = Hal_CycleType();
     s32 width, height;
     rState_t s;
-    float s1, t1, ox, oy;
+    float s1, t1, ox, oy, shift;
 
     if ( hal_gs.toDepth ) {
         return;
@@ -696,10 +716,11 @@ static void Hal_TexRect( const Gfx *cmd, s32 flip ) {
         xh = (s32)xh + 1;
         yh = (s32)yh + 1;
     }
+    shift = Hal_HudShift( &s, xl, xh );
     if ( s.mode == R_MODE_COMBINE && !Hal_ReadsTexel( &s, 0 ) && !Hal_ReadsTexel( &s, 1 ) ) {
         /* a rectangle of the combiner's colour (the opening's fades over its logos): no texture read */
         Hal_WidenRect( &s, &xl, yl, &xh, yh );
-        Hal_Quad( &s, xl, yl, xh, yh, 0.0f, 0.0f, 0.0f, 0.0f );
+        Hal_Quad( &s, xl + shift, yl, xh + shift, yh, 0.0f, 0.0f, 0.0f, 0.0f );
         return;
     }
     if ( s.cycles == 2 ) {
@@ -719,7 +740,7 @@ static void Hal_TexRect( const Gfx *cmd, s32 flip ) {
     t1 = t0 + ( flip ? xh - xl : yh - yl ) * dtdy;
     ox = ( tile->uls >> 2 );
     oy = ( tile->ult >> 2 );
-    Hal_QuadFlip( &s, xl, yl, xh, yh, ( s0 - ox ) / width, ( t0 - oy ) / height, ( s1 - ox ) / width,
+    Hal_QuadFlip( &s, xl + shift, yl, xh + shift, yh, ( s0 - ox ) / width, ( t0 - oy ) / height, ( s1 - ox ) / width,
                   ( t1 - oy ) / height, flip );
 }
 
@@ -744,6 +765,7 @@ G_PORT_CI4TILE, from Txt_DrawGlyphs (hal_gfx_ci4_tile): a width by height CI4 ti
 
 #define G_PORT_CIIMAGE  0x40        /* no microcode command has these numbers */
 #define G_PORT_CI4TILE  0x41
+#define G_PORT_HUDVIEW  0x42        /* one word: w1 = the side of the view whose HUD follows (hal_gfx_hud_view) */
 
 /* whether a quad at (x, y) of width by height can be a native command: the rectangles' negative corners are
    clamped by the texture rectangle macros, which offset the texture coordinates of each strip on its own (by a
@@ -768,6 +790,14 @@ s32 hal_gfx_ci_image( Gfx **gdl, s32 ci4, s32 x, s32 y, s32 stripWidth, s32 rest
     g[1].words.w1 = (uintptr_t)stripWidth << 16 | (uintptr_t)restWidth;
     *gdl = g + 2;
     return TRUE;
+}
+
+void hal_gfx_hud_view( Gfx **gdl, s32 side ) {
+    Gfx *g = *gdl;
+
+    g->words.w0 = (u32)G_PORT_HUDVIEW << 24;
+    g->words.w1 = (uintptr_t)( side + 1 );
+    *gdl = g + 1;
 }
 
 s32 hal_gfx_ci4_tile( Gfx **gdl, s32 x, s32 y, const u8 *image, s32 imageWidth, s32 s, s32 t, s32 width,
@@ -852,6 +882,7 @@ static rTexture_t *Hal_CiTexture( s32 ci4, const u8 *left, u32 leftStride, s32 l
 /* a native command's quad of texture at (x, y), width by height pixels, one texel a pixel as copy mode draws */
 static void Hal_NativeQuad( u8 op, rTexture_t *texture, s32 x, s32 y, s32 width, s32 height ) {
     rState_t s;
+    float shift;
 
     if ( texture == NULL || hal_gs.toDepth ) {
         return;
@@ -864,7 +895,8 @@ static void Hal_NativeQuad( u8 op, rTexture_t *texture, s32 x, s32 y, s32 width,
     s.texture[0] = s.texture[1] = texture;
     s.linear[0] = s.linear[1] = FALSE;
     s.wrapS[0] = s.wrapS[1] = s.wrapT[0] = s.wrapT[1] = R_WRAP_CLAMP;
-    Hal_Quad( &s, x, y, x + width, y + height, 0.0f, 0.0f, 1.0f, 1.0f );
+    shift = Hal_HudShift( &s, x, x + width );
+    Hal_Quad( &s, x + shift, y, x + width + shift, y + height, 0.0f, 0.0f, 1.0f, 1.0f );
 }
 
 /* G_PORT_CIIMAGE, both words */
@@ -1628,6 +1660,9 @@ static void Hal_RunList( const Gfx *dl ) {
             Hal_Ci4Tile( cmd );
             dl++;
             break;
+        case G_PORT_HUDVIEW:
+            hal_gs.hudSide = (s32)w1 - 1;
+            break;
         default:
             Hal_Skip( op, "not implemented" );
             break;
@@ -1718,6 +1753,7 @@ void hal_gfx_init( void ) {
 void hal_gfx_run( OSTask *task ) {
     hal_tasks++;
     hal_margin = R_ScreenMargin();
+    hal_gs.hudSide = 0;
     Hal_RunList( (const Gfx *)task->t.data_ptr );
     Hal_Capture( hal_tasks );
     if ( hal_tasks % 64 == 0 ) {

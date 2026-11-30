@@ -418,7 +418,14 @@ Runs the panelFunc handler of the player's lane.
 ================
 */
 void GA_RunPanelFunc( s32 player ) {
+#ifdef TARGET_NATIVE
+    /* the panels are the HUD of their lane's view: lane 0's the left one, lane 1's the right (hal_gfx.c) */
+    hal_gfx_hud_view( &game_gfx, ga_players[player].laneIndex != 0 ? 1 : -1 );
+#endif
     ga_players[player].lane->panelFunc( player );
+#ifdef TARGET_NATIVE
+    hal_gfx_hud_view( &game_gfx, 0 );
+#endif
 }
 
 /*
