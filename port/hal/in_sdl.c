@@ -6,8 +6,8 @@ gamepad when it is plugged in (the ones already plugged in at start, in SDL's or
 frees it when it is unplugged; a port's keyboard and gamepad are merged (buttons ORed, each stick axis from the
 device that deflects it further). A port is connected while a device is bound to it.
 
-Bindings come from the input config file (SB64_INPUT, or input.cfg in SDL's preference directory, ~/.local/share/
-sb64/ on Linux; read through settings.c's Cfg_Read), whose lines override the defaults below; its format is in
+Bindings come from the input config file (SB64_INPUT, or input.cfg in the data folder, settings.c's Cfg_DataDir;
+read through its Cfg_Read), whose lines override the defaults below; its format is in
 docs/porting.md (stage 4). The keyboard's
 state is kept from its key events rather than SDL's keyboard state, so that the events SB64_PRESS injects drive it
 the same way. Besides the N64 inputs, each port may own a Controller Pak (controller_pak), and has a pak swap input

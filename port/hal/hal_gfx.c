@@ -1815,7 +1815,7 @@ void hal_gfx_init( void ) {
         }
     }
     if ( getenv( "SB64_FRAMEHASH" ) != NULL ) {
-        hal_frameHashes = fopen( getenv( "SB64_FRAMEHASH" ), "w" );
+        hal_frameHashes = fopen( getenv( "SB64_FRAMEHASH" ), "wb" );  /* binary: the same bytes on every host */
         if ( hal_frameHashes == NULL ) {
             fprintf( stderr, "hal_gfx: cannot write %s\n", getenv( "SB64_FRAMEHASH" ) );
         }
@@ -1977,7 +1977,7 @@ void hal_gfx_redraw( void ) {
 }
 
 /* the screenshot key: the frame the VI shows, at the internal resolution, as
-   <preference directory>/screenshots/sb64-YYYYMMDD-HHMMSS-mmm.png */
+   <data folder>/screenshots/sb64-YYYYMMDD-HHMMSS-mmm.png */
 void hal_gfx_screenshot( void ) {
     char dir[1024], path[1200], stamp[32];
     uint8_t *rgba;
@@ -1988,7 +1988,7 @@ void hal_gfx_screenshot( void ) {
     if ( hal_shownFb == NULL || !R_ReadTarget( hal_shownFb, &rgba, &w, &h ) ) {
         return;
     }
-    if ( !Cfg_PrefDir( "screenshots", dir, sizeof( dir ) ) ) {
+    if ( !Cfg_DataDir( "screenshots", dir, sizeof( dir ) ) ) {
         fprintf( stderr, "hal_gfx: no screenshot directory\n" );
         free( rgba );
         return;

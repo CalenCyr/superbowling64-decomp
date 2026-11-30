@@ -41,14 +41,79 @@ static void Cfg_Trim( char **s, char **end ) {
     }
 }
 
-int Cfg_PrefDir( const char *sub, char *out, int size ) {
-    char *pref = SDL_GetPrefPath( "", "sb64" );
+/* ===== The data folder ===== */
 
-    if ( pref == NULL ) {
+/* the game's folder: the executable's, or on macOS the one that holds the .app bundle (SDL_GetBasePath gives the
+   bundle's Contents/Resources/); with a trailing separator */
+static int Cfg_GameDir( char *out, int size ) {
+    const char *base = SDL_GetBasePath();
+    char *app;
+
+    if ( base == NULL ) {
         return 0;
     }
-    SDL_snprintf( out, (size_t)size, "%s%s", pref, sub != NULL ? sub : "" );
-    SDL_free( pref );
+    SDL_strlcpy( out, base, (size_t)size );
+#ifdef __APPLE__
+    if ( ( app = SDL_strstr( out, ".app/Contents/" ) ) != NULL ) {
+        app[0] = '\0';
+        if ( ( app = SDL_strrchr( out, '/' ) ) != NULL ) {
+            app[1] = '\0';
+        }
+    }
+#else
+    (void)app;
+#endif
+    return 1;
+}
+
+/* whether files can be made in dir: one is created and removed (access() can't see every reason a write fails) */
+static int Cfg_Writable( const char *dir ) {
+    char path[1100];
+    FILE *f;
+
+    SDL_snprintf( path, sizeof( path ), "%s.sb64-write-test", dir );
+    if ( ( f = fopen( path, "wb" ) ) == NULL ) {
+        return 0;
+    }
+    if ( fclose( f ) != 0 ) {
+        remove( path );
+        return 0;
+    }
+    return remove( path ) == 0;
+}
+
+/* the data folder (settings.cfg, input.cfg, saves/, screenshots/), chosen once: the game's folder when files can be
+   made there (portable), else SDL's preference directory for the app sb64 (per-user: ~/.local/share/sb64/ on
+   Linux); NULL when neither is available */
+static const char *Cfg_DataFolder( void ) {
+    static char dir[1024];
+    static int chosen;
+
+    if ( !chosen ) {
+        char *pref;
+
+        chosen = 1;
+        if ( Cfg_GameDir( dir, sizeof( dir ) ) && Cfg_Writable( dir ) ) {
+            fprintf( stderr, "sb64: data folder %s (portable)\n", dir );
+        } else if ( ( pref = SDL_GetPrefPath( "", "sb64" ) ) != NULL ) {
+            SDL_strlcpy( dir, pref, sizeof( dir ) );
+            SDL_free( pref );
+            fprintf( stderr, "sb64: data folder %s (per-user, game folder not writable)\n", dir );
+        } else {
+            dir[0] = '\0';
+            fprintf( stderr, "sb64: no data folder (%s)\n", SDL_GetError() );
+        }
+    }
+    return dir[0] != '\0' ? dir : NULL;
+}
+
+int Cfg_DataDir( const char *sub, char *out, int size ) {
+    const char *dir = Cfg_DataFolder();
+
+    if ( dir == NULL ) {
+        return 0;
+    }
+    SDL_snprintf( out, (size_t)size, "%s%s", dir, sub != NULL ? sub : "" );
     if ( sub != NULL && *sub != '\0' && !SDL_CreateDirectory( out ) ) {
         return 0;
     }
@@ -62,7 +127,7 @@ int Cfg_Read( const char *path, const char *file,
     int n = 0;
 
     if ( path == NULL ) {
-        if ( !Cfg_PrefDir( NULL, full, sizeof( full ) - 64 ) ) {
+        if ( !Cfg_DataDir( NULL, full, sizeof( full ) - 64 ) ) {
             return 0;
         }
         SDL_strlcat( full, file, sizeof( full ) );

@@ -51,8 +51,10 @@ static const char *Port_DefaultRom( void ) {
 #undef main
 int main( int argc, char **argv ) {
     const char *rom = argc > 1 ? argv[1] : getenv( "SB64_ROM" );
+    char folder[1024];
 
     hal_trace = getenv( "SB64_TRACE" ) != NULL;
+    Cfg_DataDir( NULL, folder, sizeof( folder ) );  /* chooses the data folder and prints it */
     Settings_Load();
     hal_rom_init( rom != NULL ? rom : Port_DefaultRom() );
     hal_gfx_init();

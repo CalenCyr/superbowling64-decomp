@@ -3,8 +3,8 @@ hal_pak.c -- libultra's Controller Pak calls (osPfs*), over one file per control
 
 The port's Controller Pak holds one note, the game's own (the identity in cont_noteCompany, cont_noteGameCode,
 cont_noteGameName and cont_noteExtName, NBWE), and the note is a file: <dir>/NBWE-port<n>.bin, exactly the note's
-0x100 bytes, the game's saveData_t in the cartridge's big-endian layout. <dir> is SB64_SAVES, or saves/ in SDL's
-preference directory for the app sb64 (Linux: ~/.local/share/sb64/saves/). No pak image, directory or inode
+0x100 bytes, the game's saveData_t in the cartridge's big-endian layout. <dir> is SB64_SAVES, or saves/ in the data
+folder (settings.c's Cfg_DataDir: the game's folder, or the per-user one when that is not writable). No pak image, directory or inode
 table is modelled: each call gives the game the result it would give for that pak.
 
   - The pak is in port n's controller while hal_input.c says so (hal_pak_inserted; with pak_mode = both, beside
@@ -49,6 +49,7 @@ static const char *Hal_ErrorText( void ) {
 #include "port/disk.h"
 #include "boot.h"
 #include "input.h"
+#include "port/settings.h"
 
 /* this file's string calls are the host's (prelude.h renames them for the game) */
 #undef memcmp
@@ -82,13 +83,11 @@ static const char *Hal_SaveDir( void ) {
 
     if ( dir[0] == '\0' ) {
         const char *env = getenv( "SB64_SAVES" );
-        char *pref;
 
         if ( env != NULL && env[0] != '\0' ) {
             SDL_snprintf( dir, sizeof( dir ), "%s%s", env, env[strlen( env ) - 1] == '/' ? "" : "/" );
-        } else if ( ( pref = SDL_GetPrefPath( "", "sb64" ) ) != NULL ) {
-            SDL_snprintf( dir, sizeof( dir ), "%ssaves/", pref );
-            SDL_free( pref );
+        } else if ( Cfg_DataDir( NULL, dir, (int)sizeof( dir ) - 8 ) ) {
+            SDL_strlcat( dir, "saves/", sizeof( dir ) );
         } else {
             SDL_snprintf( dir, sizeof( dir ), "saves/" );
         }
