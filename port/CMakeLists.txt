@@ -33,6 +33,9 @@ file(COPY_FILE ${GEN}/PR/gbi.h.new ${GEN}/PR/gbi.h ONLY_IF_DIFFERENT)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ULTRALIB}/include/PR/gbi.h)
 
 # ---- flags -------------------------------------------------------------------------------------------------------
+# clang 15 and later warn about K&R declarations in gnu89 (the AppImage's Ubuntu 22.04 has clang 14, without it)
+include(CheckCCompilerFlag)
+check_c_compiler_flag(-Wdeprecated-non-prototype SB64_HAVE_WDEPRECATED_NON_PROTOTYPE)
 # gnu89: the dialect of gcc 2.7.2 (K&R declarations, GNU inline). No type-based aliasing and wrapping signed
 # overflow, as on the original; no FMA; plain char stays signed. gcc: no loop bounds inferred from undefined
 # behaviour, since the game indexes declared objects past a trailing [1] array (fat_table.entries).
@@ -40,7 +43,7 @@ set(COMMON_FLAGS -std=gnu89 -fno-strict-aliasing -fwrapv -ffp-contract=off -fsig
     $<$<C_COMPILER_ID:GNU>:-fno-aggressive-loop-optimizations>
     -Wall -Wno-unused -Wno-pointer-sign -Wno-missing-braces -Wno-main -Wpointer-to-int-cast -Wint-to-pointer-cast
     $<$<C_COMPILER_ID:GNU>:-Wno-builtin-declaration-mismatch>
-    $<$<C_COMPILER_ID:Clang,AppleClang>:-Wno-deprecated-non-prototype>
+    $<$<AND:$<C_COMPILER_ID:Clang,AppleClang>,$<BOOL:${SB64_HAVE_WDEPRECATED_NON_PROTOTYPE}>>:-Wno-deprecated-non-prototype>
     # Apple clang makes an implicit declaration an error even in gnu89; elsewhere it is the warning it was
     $<$<C_COMPILER_ID:AppleClang>:-Wno-error=implicit-function-declaration>)
 set(GAME_DEFS TARGET_NATIVE NON_MATCHING)

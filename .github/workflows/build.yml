@@ -3,7 +3,7 @@ name: Build
 # Push-only: the baserom deploy key must never be exposed to pull-request code.
 on:
   push:
-    branches: [main, port-fixes-c]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -168,6 +168,7 @@ jobs:
   # with the ROM beside the AppImage. Containers have no FUSE, so the AppImage extracts itself and runs
   # (APPIMAGE_EXTRACT_AND_RUN); its game folder is still the AppImage's.
   port-linux-appimage-test:
+    name: port-linux-appimage-test (${{ matrix.distro }})
     needs: port-linux-appimage
     strategy:
       fail-fast: false
