@@ -96,6 +96,8 @@ static u32 hal_showShots[8][2];     /* SB64_SHOW_SHOT=first-last,...: every fram
 static s32 hal_numShowShots;
 static const void *hal_windowShows; /* the target in the window (a framebuffer, or the in-between target) */
 static u32 hal_windowFrames;        /* frames put in the window (game and in-between frames) */
+static s64 hal_betweenNs;           /* time spent drawing in-between frames (their CPU side) */
+static u32 hal_betweens;
 
 static void Hal_Skip( u8 op, const char *why ) {
     if ( hal_skipped[op]++ == 0 ) {
@@ -1893,6 +1895,20 @@ static void Hal_ShowShot( const void *id, char kind ) {
     free( rgba );
 }
 
+/* SB64_TRACE: the frames put in the window a second, over each 120 of them */
+static void Hal_WindowRate( void ) {
+    static s64 last;
+    s64 now;
+
+    if ( hal_windowFrames % 120 == 0 ) {
+        now = Hal_GfxNow();
+        if ( last != 0 ) {
+            hal_log( "hal_gfx: window %.2f frames a second\n", 120 / ( ( now - last ) / 1e9 ) );
+        }
+        last = now;
+    }
+}
+
 /* the VI shows framebuffer fb from this retrace on */
 void hal_gfx_present( void *fb, s32 show ) {
     if ( fb != NULL ) {
@@ -1901,6 +1917,7 @@ void hal_gfx_present( void *fb, s32 show ) {
             R_Present( fb );
             hal_windowShows = fb;
             hal_windowFrames++;
+            Hal_WindowRate();
         }
         hal_presents++;
         if ( interp_on ) {
@@ -1923,13 +1940,18 @@ void hal_gfx_present( void *fb, s32 show ) {
 void hal_gfx_between( s32 show ) {
     const void *id;
 
+    s64 start = Hal_GfxNow();
+
     if ( !interp_on || ( id = Interp_DrawBetween( 0.5f ) ) == NULL ) {
         return;
     }
+    hal_betweenNs += Hal_GfxNow() - start;
+    hal_betweens++;
     if ( show ) {
         R_Present( id );
         hal_windowShows = id;
         hal_windowFrames++;
+        Hal_WindowRate();
     }
     if ( hal_frameHashes != NULL ) {
         Hal_HashFrame( id, "i" );
@@ -2001,6 +2023,10 @@ void hal_gfx_shutdown( void ) {
         fclose( hal_frameHashes );
     }
     Interp_Report();
+    if ( hal_betweens != 0 ) {
+        fprintf( stderr, "hal_gfx: an in-between frame took %.3f ms to draw on average\n",
+                 hal_betweenNs / 1e6 / hal_betweens );
+    }
     for ( i = 0; i < 256; i++ ) {
         if ( hal_skipped[i] != 0 ) {
             fprintf( stderr, "hal_gfx: command 0x%02X skipped %u times\n", i, hal_skipped[i] );
