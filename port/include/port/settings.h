@@ -11,7 +11,7 @@ backends both read it.
 #define PORT_SETTINGS_H
 
 /* resolution: the internal resolution of the game's render targets */
-#define SET_RES_WINDOW      0           /* the window's own pixels (its largest 4:3 rectangle) */
+#define SET_RES_WINDOW      0           /* the window's own pixels (its largest rectangle of the aspect) */
 
 /* aspect: the shape of the screen; wider than 4:3, the 3D views see more at the sides (docs/porting.md, "Settings") */
 #define SET_ASPECT_WINDOW   0.0f        /* the window's own shape */
