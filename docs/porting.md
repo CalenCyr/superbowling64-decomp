@@ -340,6 +340,9 @@ leave the matching build's bytes unchanged (`make gate`).
   entry (R36) only inside the caller's four entries and with a score between `low` and `high` (`RS_IN_TALLY`).
 - **N64-style texture filtering is kept:** three-texel bilinear, as the RDP filters, not GL's four-texel bilinear.
 - **`SB64_SCENE` is kept:** a port-only way to start the development scenes the retail game never reaches.
+- **`hud_anchor = view` is kept** as an option (default `center`): each split-screen view's HUD moves with its
+  widened view. Anchoring HUD elements to the screen edges is not offered: the panels are built from images that
+  straddle their view's middle.
 - **Enhancements are opt-in settings.** Each one (resolution, fullscreen, multisampling, skipping the logos, pause
   on focus loss, fast forward, a wide screen) is a `settings.cfg` option or a key; without the file the port keeps
   the original look and behaviour.
