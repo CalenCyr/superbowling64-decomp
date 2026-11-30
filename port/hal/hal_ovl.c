@@ -27,9 +27,11 @@ starts its own music.
 #include "opcode/opcode.h"
 #include "port/settings.h"
 
+/* Weak: an optimised build can leave an overlay with no .data (clang -O3 moves opcode's never-written data to
+   .rodata), and then the linker defines no bounds; both stay null and there is nothing to restore. */
 #define HAL_OVERLAY( name ) \
-    extern u8 __start_ovl_##name##_data[], __stop_ovl_##name##_data[]; \
-    extern u8 __start_ovl_##name##_bss[], __stop_ovl_##name##_bss[];
+    extern u8 __start_ovl_##name##_data[] __attribute__(( weak )), __stop_ovl_##name##_data[] __attribute__(( weak )); \
+    extern u8 __start_ovl_##name##_bss[] __attribute__(( weak )), __stop_ovl_##name##_bss[] __attribute__(( weak ));
 HAL_OVERLAY( gacode )
 HAL_OVERLAY( rscode )
 HAL_OVERLAY( gscode )
