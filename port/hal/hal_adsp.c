@@ -225,13 +225,17 @@ passes: ( phase + N_FRAME_SAMPLES * pitch ) / 0x8000, which is the count the syn
 (Synth_ResampleFrame, Synth_ReadDelayLine). Each output is a cubic (Catmull-Rom) interpolation over four input
 samples; the stream runs two samples behind, so that the last four inputs (kept in the state) cover every
 position. A_INIT (the synthesizer's rsFirst) clears the state.
+
+The last outputs of a frame can lie past the last input consumed, where their fourth tap is the sample after it:
+like the RSP's resampler, this one reads it from DMEM, past the input. It is the next decoded sample when the
+decoder's whole frames reach it (as they mostly do), else what DMEM holds there.
 */
 void Hal_AResample( void *state, u32 flags, u32 pitch, u32 in, u32 outPage ) {
     adspResample_t *rs = state;
     u32 total, consumed, k;
     s16 *dst = Adsp_Samples( outPage * ADSP_FRAME_BYTES, N_FRAME_SAMPLES );
     const s16 *src;
-    s16 y[4 + 2 * N_FRAME_SAMPLES + 4];
+    s16 y[4 + 2 * N_FRAME_SAMPLES + 4 + 1];
     u32 pos;
 
     if ( flags ) {
@@ -243,9 +247,10 @@ void Hal_AResample( void *state, u32 flags, u32 pitch, u32 in, u32 outPage ) {
     if ( consumed > 2 * N_FRAME_SAMPLES + 4 ) {
         Adsp_Fail( "resampler input too long", consumed, pitch );
     }
-    src = Adsp_Samples( in, consumed );
+    /* the consumed input and the sample after it in DMEM (the last outputs' fourth tap) */
+    src = Adsp_Samples( in, consumed + 1 );
     memcpy( y, rs->hist, sizeof( rs->hist ) );
-    memcpy( y + 4, src, consumed * 2 );
+    memcpy( y + 4, src, ( consumed + 1 ) * 2 );
 
     pos = rs->phase;
     for ( k = 0; k < N_FRAME_SAMPLES; k++, pos += pitch ) {
