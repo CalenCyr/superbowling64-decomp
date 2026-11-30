@@ -204,7 +204,11 @@ void Sound_Init( void ) {
     config.waveBank = &sound_bgmWaveBank;
     config.seTable = &sound_seTable;
     config.numMsgs = 64;
+#ifndef TARGET_NATIVE
     config.waveRomBase = (s32)bgmwbk_ROM_START;
+#else
+    config.waveRomBase = (s32)(uintptr_t)bgmwbk_ROM_START;    /* a ROM offset (port/native.h) */
+#endif
     config.outputRate = 22050;
     config.maxUpdates = 0x200;
     config.maxCmds = 0x2000;
@@ -213,6 +217,10 @@ void Sound_Init( void ) {
     config.dmaBufferSize = 0x180;
     Audio_SetTaskFuncs( &sound_taskFuncs );
     Snd_Init( &config );
+#ifndef TARGET_NATIVE
     Snd_LoadWaveBank( &sound_seWaveBank, (s32)sewbk_ROM_START );
+#else
+    Snd_LoadWaveBank( &sound_seWaveBank, (s32)(uintptr_t)sewbk_ROM_START );
+#endif
     Snd_SetSeWaveBank( &sound_seTable, &sound_seWaveBank );
 }

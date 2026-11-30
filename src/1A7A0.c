@@ -134,7 +134,13 @@ N_ALDmaAddr Audio_DmaRead( s32 addr, s32 len, void *state ) {
 
     buf = Audio_FindDmaBuffer( addr, len );
     if ( buf == NULL ) {
+#ifndef TARGET_NATIVE
         return osVirtualToPhysical( (void *)addr );
+#else
+        /* samples in RAM (SAMPLES_IN_RAM): addr is an N64 address, never a host pointer; Sound_Init never sets the
+           flag */
+        return osVirtualToPhysical( (void *)(intptr_t)addr );
+#endif
     }
     if ( ( addr & SAMPLE_ADDR_TAG ) == SAMPLE_ADDR_TAG ) {
         addr &= SAMPLE_ADDR_MASK;

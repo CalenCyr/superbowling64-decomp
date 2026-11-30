@@ -81,14 +81,23 @@ u32 Str_ReadFile( s32 index, u8 *dst ) {
     for ( remaining = STR_FILE( index, STR_FILE_SIZE ); remaining > ARCHIVE_DMA_CHUNK;
           remaining -= ARCHIVE_DMA_CHUNK ) {
         boot_dmaRequest.dramAddr = dst + done;
+#ifndef TARGET_NATIVE
         boot_dmaRequest.devAddr = (u32)str_ROM_START + STR_FILE( index, STR_FILE_ROMOFFSET ) + done;
+#else
+        /* str_ROM_START is a ROM offset (port/native.h) */
+        boot_dmaRequest.devAddr = (u32)(uintptr_t)str_ROM_START + STR_FILE( index, STR_FILE_ROMOFFSET ) + done;
+#endif
         boot_dmaRequest.size = ARCHIVE_DMA_CHUNK;
         osEPiStartDma( boot_romHandle, &boot_dmaRequest, OS_READ );
         osRecvMesg( &boot_dmaQueue, NULL, OS_MESG_BLOCK );
         done += ARCHIVE_DMA_CHUNK;
     }
     boot_dmaRequest.dramAddr = dst + done;
+#ifndef TARGET_NATIVE
     boot_dmaRequest.devAddr = (u32)str_ROM_START + STR_FILE( index, STR_FILE_ROMOFFSET ) + done;
+#else
+    boot_dmaRequest.devAddr = (u32)(uintptr_t)str_ROM_START + STR_FILE( index, STR_FILE_ROMOFFSET ) + done;
+#endif
     boot_dmaRequest.size = ( remaining + 1 ) & ~1;
     osEPiStartDma( boot_romHandle, &boot_dmaRequest, OS_READ );
     osRecvMesg( &boot_dmaQueue, NULL, OS_MESG_BLOCK );

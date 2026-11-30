@@ -11,6 +11,17 @@ byte is the top one), and copies src there with strcpy.
 ================
 */
 char *strcat( char *dst, const char *src ) {
+#ifdef TARGET_NATIVE
+    /* the word scan below takes a word's first byte as its top one (big-endian): the host finds the end a byte at a
+       time */
+    char *end = dst;
+
+    while ( *end != '\0' ) {
+        end++;
+    }
+    strcpy( end, src );
+    return dst;
+#else
     char *end;
     u32   word;
 
@@ -43,4 +54,5 @@ char *strcat( char *dst, const char *src ) {
 found:
     strcpy( end, src );
     return dst;
+#endif
 }

@@ -1658,7 +1658,12 @@ void Snd_RelocateWaveBank( void *data, s32 romBase ) {
         tune->value += part;
         if ( bank->waves[i]->flags == 0 ) {
             base = bank->waves[i]->base;
+#ifndef TARGET_NATIVE
             if ( ( (u32)base & 0xFF000000 ) != 0xFF000000 ) {
+#else
+            /* base holds a ROM address, not a host pointer (hal_sound.c) */
+            if ( ( (u32)(uintptr_t)base & 0xFF000000 ) != 0xFF000000 ) {
+#endif
                 base += romBase;
                 bank->waves[i]->base = base;
             }
@@ -1814,6 +1819,7 @@ Adds the address of data to every non-zero entry of a table of count offsets int
 Snd_RelocateWaveBank's out-of-line calls; Snd_StartBgm below holds its body.
 ================
 */
+#ifndef TARGET_NATIVE
 inline void Snd_RelocateTable( s32 *table, void *data, s32 count ) {
     s32 i;
     s32 base = (s32)data;
@@ -1824,6 +1830,7 @@ inline void Snd_RelocateTable( s32 *table, void *data, s32 count ) {
         }
     }
 }
+#endif
 
 /*
 ================
@@ -1922,10 +1929,12 @@ s32 Snd_StartBgm( void *data ) {
     count = hdr->numTracks;
     if ( hdr->relocated == 0 ) {
         hdr->relocated = 1;
+#ifndef TARGET_NATIVE
         Snd_RelocateTable( (s32 *)&hdr->trackCmds, data, 7 );
         Snd_RelocateTable( (s32 *)hdr->trackCmds, data, count );
         Snd_RelocateTable( (s32 *)hdr->trackVolStreams, data, count );
         Snd_RelocateTable( (s32 *)hdr->trackBendStreams, data, count );
+#endif
     }
     id = snd_nextId++;
     chan = &snd_channels[Snd_FindBgmChannel( hdr, TRACK_MASTER )];
