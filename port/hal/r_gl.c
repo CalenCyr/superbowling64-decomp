@@ -5,7 +5,7 @@ One window with a 3.3 core context. Each game framebuffer is a framebuffer objec
 with a colour texture and a depth renderbuffer; R_Present scales the one the VI shows into the window, keeping
 its 4:3 shape. One shader program draws everything: its fragment stage evaluates the colour combiner's
 (A - B) * C + D for one or two cycles from uniform input selectors, or passes texel 0 (copy mode) or the fill colour
-(fill mode) through, then applies the alpha test.
+(fill mode) through, then applies the alpha test. Bilinear filtering is the RDP's three-texel kind, in the shader.
 */
 
 #include <stddef.h>
@@ -126,7 +126,26 @@ static const char *r_fragmentShader =
     "uniform float uPrimLodFrac, uK5, uAlphaRef;\n"
     "uniform int uFog, uFogShade;\n"
     "uniform vec4 uFogColor;\n"
+    "uniform int uLinear0, uLinear1;\n"
     "vec4 t0, t1, shade;\n"
+    /* the RDP's bilinear filter: of the four texels around the point, the three of the triangle it falls in, by
+       its fraction (the textures are bound NEAREST; GL's wrap modes place the neighbours) */
+    "vec4 sampleTex( sampler2D t, vec2 uv, int linear ) {\n"
+    "    if ( linear == 0 ) {\n"
+    "        return texture( t, uv );\n"
+    "    }\n"
+    "    vec2 size = vec2( textureSize( t, 0 ) );\n"
+    "    vec2 p = uv * size - 0.5;\n"
+    "    vec2 f = fract( p );\n"
+    "    vec2 base = ( floor( p ) + 0.5 ) / size;\n"
+    "    vec2 dx = vec2( 1.0 / size.x, 0.0 ), dy = vec2( 0.0, 1.0 / size.y );\n"
+    "    if ( f.x + f.y < 1.0 ) {\n"
+    "        vec4 c00 = texture( t, base );\n"
+    "        return c00 + f.x * ( texture( t, base + dx ) - c00 ) + f.y * ( texture( t, base + dy ) - c00 );\n"
+    "    }\n"
+    "    vec4 c11 = texture( t, base + dx + dy );\n"
+    "    return c11 + ( 1.0 - f.x ) * ( texture( t, base + dy ) - c11 ) + ( 1.0 - f.y ) * ( texture( t, base + dx ) - c11 );\n"
+    "}\n"
     "float noise() {\n"
     "    return fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );\n"
     "}\n"
@@ -175,8 +194,8 @@ static const char *r_fragmentShader =
     "    if ( uFogShade != 0 ) {\n"
     "        shade.a = vFog;\n"
     "    }\n"
-    "    t0 = texture( uTex0, vUv );\n"
-    "    t1 = texture( uTex1, vUv );\n"
+    "    t0 = sampleTex( uTex0, vUv, uLinear0 );\n"
+    "    t1 = sampleTex( uTex1, vUv, uLinear1 );\n"
     "    if ( uMode == 1 ) {\n"
     "        c = t0;\n"
     "    } else if ( uMode == 2 ) {\n"
@@ -222,7 +241,7 @@ static rTarget_t *r_current;
 
 static struct {
     GLint mode, cycles, color0, color1, alpha0, alpha1, prim, env, fill, primLodFrac, k5, alphaRef, tex0, tex1;
-    GLint fog, fogColor, fogShade;
+    GLint fog, fogColor, fogShade, linear0, linear1;
 } r_uniforms;
 
 static void R_Fatal( const char *what, const char *detail ) {
@@ -280,6 +299,8 @@ static void R_InitProgram( void ) {
     U( fog, "uFog" );
     U( fogColor, "uFogColor" );
     U( fogShade, "uFogShade" );
+    U( linear0, "uLinear0" );
+    U( linear1, "uLinear1" );
 #undef U
     glUniform1i( r_uniforms.tex0, 0 );
     glUniform1i( r_uniforms.tex1, 1 );
@@ -409,8 +430,10 @@ static void R_BindTexture( int unit, rTexture_t *texture, int linear, rWrap_t s,
 
     glActiveTexture( GL_TEXTURE0 + unit );
     glBindTexture( GL_TEXTURE_2D, texture != NULL ? texture->name : r_white );
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, linear ? GL_LINEAR : GL_NEAREST );
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, linear ? GL_LINEAR : GL_NEAREST );
+    /* bilinear filtering is the shader's (sampleTex) */
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+    glUniform1i( unit == 0 ? r_uniforms.linear0 : r_uniforms.linear1, linear );
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wraps[s] );
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wraps[t] );
 }

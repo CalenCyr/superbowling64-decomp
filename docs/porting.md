@@ -401,7 +401,9 @@ leave the matching build's bytes unchanged (`make gate`).
      format, size, line and palette, selects the texels, which are decoded to RGBA8 (CI4 and CI8 through RGBA16 or
      IA16 palettes, I4, I8, IA4, IA8, IA16, RGBA16, RGBA32; 16-bit texels and palettes are host order after the stage 2 converters)
      and cached by source, palette, format, size and a hash of their bytes, since the game rewrites palettes and
-     texels in place. Unused textures are dropped after 120 tasks. A tile's coordinates start at its upper-left
+     texels in place. Unused textures are dropped after 120 tasks. With `G_TF_BILERP` the shader filters as the
+     RDP does, from three texels: of the four around the sample point, those of the triangle (upper-left or
+     lower-right) its fraction falls in; a triangle's texel n sits at coordinate n, a half texel from GL's centre. A tile's coordinates start at its upper-left
      corner (`G_SETTILESIZE`), and a mask smaller than the tile wraps them every `1 << mask` texels even when the
      tile clamps: such a texture is decoded as that one period and repeats, in S and T alike. `Txt_DrawGlyphs`
      relies on it: it loads each glyph as an 8 x 16 sub-tile and draws it in copy mode from s, t = 0, 0, which the
