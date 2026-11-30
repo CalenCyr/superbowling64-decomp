@@ -1,0 +1,2 @@
+# the package script and its templates keep LF on every checkout (Windows runners convert to CRLF)
+port/package/** text eol=lf

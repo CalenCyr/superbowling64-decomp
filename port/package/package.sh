@@ -27,9 +27,11 @@ readme() {
     local platform=$1 dir=$2 fullscreen=$3
     shift 3
     local line
+    # the templates' line ends are LF whatever the checkout made of them (CRLF on Windows runners)
     while IFS= read -r line; do
+        line=${line%$'\r'}
         if [ "$line" = "@KEYS@" ]; then
-            sed "s/@FULLSCREEN@/$fullscreen/" "$here/keys.txt"
+            tr -d '\r' < "$here/keys.txt" | sed "s/@FULLSCREEN@/$fullscreen/"
         else
             printf '%s\n' "$line"
         fi
