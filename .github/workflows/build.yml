@@ -161,7 +161,7 @@ jobs:
             build-port/SDL3.dll
 
   port-macos:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Install tools
         run: brew install sdl3 ninja
