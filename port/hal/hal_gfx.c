@@ -584,6 +584,140 @@ static void Hal_TexRect( const Gfx *cmd ) {
               ( t1 - oy ) / height );
 }
 
+/* ===== Native 2D: a whole colour-indexed image ===== */
+
+/*
+G_PORT_CIIMAGE is the port's own command, two words long, which Draw_CiImage puts in the list under TARGET_NATIVE
+in place of an image's texture-memory strips (hal_gfx_ci_image): the image, its palette loaded before it as the
+strips' was (G_LOADTLUT), goes to the renderer as one quad of one texture, in the list's order and state.
+
+  word 0: w0 = G_PORT_CIIMAGE << 24 | x << 12 | y            w1 = the pixels
+  word 1: w0 = G_PORT_CIIMAGE << 24 | ci4 << 16 | height     w1 = stripWidth << 16 | restWidth
+
+The pixels are stored as Draw_CiImage draws them: the image's left stripWidth columns row after row, then its
+right restWidth columns (0 when stripWidth covers the padded width) row after row; each width is a power of two,
+and the quad covers both, padding included, as the strips do.
+*/
+
+#define G_PORT_CIIMAGE  0x40        /* no microcode command has this number */
+
+s32 hal_gfx_ci_image( Gfx **gdl, s32 ci4, s32 x, s32 y, s32 stripWidth, s32 restWidth, s32 height,
+                      const void *pixels ) {
+    Gfx *g = *gdl;
+
+    s32 minWidth = ci4 ? 16 : 8;    /* a texture-memory word a row */
+
+    /* the strips' negative corners are clamped by gSPScisTextureRectangle, which offsets each strip's own
+       texture coordinates (by a quarter texel a pixel in T), and a strip of rows narrower than a texture-memory
+       word is read a word a row: those images keep their strips */
+    if ( x < 0 || y < 0 || x + stripWidth + restWidth > 1024 || y + height > 1024 || height <= 0 ||
+         stripWidth < minWidth || ( restWidth != 0 && restWidth < minWidth ) ) {
+        return FALSE;
+    }
+    g[0].words.w0 = (u32)G_PORT_CIIMAGE << 24 | (u32)x << 12 | (u32)y;
+    g[0].words.w1 = (uintptr_t)pixels;
+    g[1].words.w0 = (u32)G_PORT_CIIMAGE << 24 | ( ci4 ? 1u : 0u ) << 16 | (u32)height;
+    g[1].words.w1 = (uintptr_t)stripWidth << 16 | (uintptr_t)restWidth;
+    *gdl = g + 2;
+    return TRUE;
+}
+
+/* the texture of a G_PORT_CIIMAGE: both column blocks side by side, through the palette loaded at 256 */
+static rTexture_t *Hal_CiImageTexture( s32 ci4, const u8 *pixels, s32 stripWidth, s32 restWidth, s32 height ) {
+    const halLoad_t *tlut = Hal_FindLoad( 256, TRUE );
+    s32 ia = ( hal_gs.modeH >> G_MDSFT_TEXTLUT & 3 ) == 3;
+    s32 width = stripWidth + restWidth;
+    size_t leftBytes = ci4 ? (size_t)stripWidth * height / 2 : (size_t)stripWidth * height;
+    size_t rightBytes = ci4 ? (size_t)restWidth * height / 2 : (size_t)restWidth * height;
+    const u16 *palette;
+    u32 key, bucket;
+    u64 hash;
+    halTexture_t *tex;
+    s32 x, y;
+
+    if ( tlut == NULL ) {
+        Hal_Skip( G_LOADTLUT, "missing for a CI tile" );
+        return NULL;
+    }
+    palette = (const u16 *)tlut->src + ( 256 - tlut->tmem );
+    hash = Hal_Hash( 0xCBF29CE484222325ULL, pixels, leftBytes + rightBytes );
+    hash = Hal_Hash( hash, (const u8 *)palette, ( ci4 ? 16 : 256 ) * 2 );
+    key = 0x10000 | G_IM_FMT_CI << 8 | ( ci4 ? G_IM_SIZ_4b : G_IM_SIZ_8b ) << 4 | ia;
+    bucket = (u32)( ( (uintptr_t)pixels >> 3 ) ^ hash ) % HAL_TEX_BUCKETS;
+    for ( tex = hal_textures[bucket]; tex != NULL; tex = tex->next ) {
+        if ( tex->src == pixels && tex->palette == palette && tex->key == key && tex->width == width &&
+             tex->height == height && tex->stride == (u32)stripWidth && tex->hash == hash ) {
+            tex->lastUsed = hal_tasks;
+            return tex->texture;
+        }
+    }
+
+    if ( hal_texelsSize < (size_t)width * height * 4 ) {
+        hal_texelsSize = (size_t)width * height * 4;
+        hal_texels = realloc( hal_texels, hal_texelsSize );
+    }
+    for ( y = 0; y < height; y++ ) {
+        u8 *out = hal_texels + (size_t)y * width * 4;
+
+        for ( x = 0; x < width; x++, out += 4 ) {
+            const u8 *row;
+            s32 col;
+            u32 v;
+
+            if ( x < stripWidth ) {
+                row = pixels + ( ci4 ? (size_t)stripWidth * y / 2 : (size_t)stripWidth * y );
+                col = x;
+            } else {
+                row = pixels + leftBytes + ( ci4 ? (size_t)restWidth * y / 2 : (size_t)restWidth * y );
+                col = x - stripWidth;
+            }
+            v = !ci4 ? row[col] : col & 1 ? row[col >> 1] & 0xF : row[col >> 1] >> 4;
+            Hal_PaletteColour( out, palette, v, ia );
+        }
+    }
+    tex = malloc( sizeof( *tex ) );
+    tex->src = pixels;
+    tex->palette = palette;
+    tex->key = key;
+    tex->width = width;
+    tex->height = height;
+    tex->stride = stripWidth;
+    tex->hash = hash;
+    tex->lastUsed = hal_tasks;
+    tex->texture = R_CreateTexture( width, height, hal_texels );
+    tex->next = hal_textures[bucket];
+    hal_textures[bucket] = tex;
+    return tex->texture;
+}
+
+/* G_PORT_CIIMAGE, both words: the image as one quad, its lower-right corner inclusive in copy mode as the
+   strips' rectangles are */
+static void Hal_CiImage( const Gfx *cmd ) {
+    u32 w0 = cmd[0].words.w0, h0 = cmd[1].words.w0;
+    uintptr_t h1 = cmd[1].words.w1;
+    s32 x = w0 >> 12 & 0xFFF, y = w0 & 0xFFF;
+    s32 ci4 = h0 >> 16 & 1, height = h0 & 0xFFFF;
+    s32 stripWidth = h1 >> 16 & 0xFFFF, restWidth = h1 & 0xFFFF;
+    rState_t s;
+
+    if ( hal_gs.toDepth ) {
+        return;
+    }
+    if ( Hal_CycleType() != G_CYC_COPY ) {
+        Hal_Skip( G_PORT_CIIMAGE, "outside copy mode" );
+        return;
+    }
+    Hal_BuildState( &s );
+    s.texture[0] = s.texture[1] =
+        Hal_CiImageTexture( ci4, (const u8 *)cmd[0].words.w1, stripWidth, restWidth, height );
+    if ( s.texture[0] == NULL ) {
+        return;
+    }
+    s.linear[0] = s.linear[1] = FALSE;
+    s.wrapS[0] = s.wrapS[1] = s.wrapT[0] = s.wrapT[1] = R_WRAP_CLAMP;
+    Hal_Quad( &s, x, y, x + stripWidth + restWidth, y + height, 0.0f, 0.0f, 1.0f, 1.0f );
+}
+
 /* ===== Geometry: matrices, vertices, lights and triangles ===== */
 
 /*
@@ -1167,6 +1301,10 @@ static void Hal_RunList( const Gfx *dl ) {
             break;
         case G_RDPHALF_1:
             hal_gs.rdpHalf1 = w1;
+            break;
+        case G_PORT_CIIMAGE:
+            Hal_CiImage( cmd );
+            dl++;
             break;
         default:
             Hal_Skip( op, "not implemented" );

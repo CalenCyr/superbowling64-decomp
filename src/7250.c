@@ -304,6 +304,13 @@ void Draw_CiImage( s16 type, s16 x, s16 y, s16 width, s16 height, void *palette,
         }
         restWidth = 1 << i;
     }
+#ifdef TARGET_NATIVE
+    /* the whole image as one native command (hal_gfx.c) in place of its strips */
+    if ( ( type == IMAGE_CI4 || type == IMAGE_CI8 ) &&
+         hal_gfx_ci_image( &game_gfx, type == IMAGE_CI4, x, y, stripWidth, restWidth, height, pixels ) ) {
+        return;
+    }
+#endif
     if ( type == IMAGE_CI4 ) {
         for ( remaining = height, strip = 0; remaining > 0; strip++ ) {
             rows = texels / stripWidth;

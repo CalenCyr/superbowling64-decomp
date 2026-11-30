@@ -77,6 +77,10 @@ void hal_gfx_init( void );
 void hal_gfx_run( OSTask *task );           /* draws a graphics task's display list */
 void hal_gfx_present( void *fb );           /* shows framebuffer fb (the VI's current one) */
 void hal_gfx_shutdown( void );
+/* Draw_CiImage's native path: puts one command for the whole image in the list at *gdl (its palette already
+   loaded); FALSE, with nothing put, where the image keeps its strips (a negative corner) */
+s32 hal_gfx_ci_image( Gfx **gdl, s32 ci4, s32 x, s32 y, s32 stripWidth, s32 restWidth, s32 height,
+                      const void *pixels );
 /* hal_input.c: the controllers (SB64_PRESS, the input config file) */
 void hal_input_init( void );
 s32 hal_input_poll( void );                 /* the window's and the devices' events; FALSE once it was closed */
