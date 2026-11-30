@@ -337,6 +337,8 @@ leave the matching build's bytes unchanged (`make gate`).
   have a third entry (`SAVE_CHOICE_SLOTS`), so the original's write past them (R36) can't reach host memory.
 - **The results screen's ranking overrun is guarded.** Under `TARGET_NATIVE`, `RS_RankHighest` uses its stray fifth
   entry (R36) only inside the caller's four entries and with a score between `low` and `high` (`RS_IN_TALLY`).
+- **N64-style texture filtering is kept:** three-texel bilinear, as the RDP filters, not GL's four-texel bilinear.
+- **`SB64_SCENE` is kept:** a port-only way to start the development scenes the retail game never reaches.
 
 ## Staged plan (recommended)
 
