@@ -36,9 +36,6 @@ PROMPT_CHOICE2_H to PROMPT_CHOICE3 move a blinking cursor over the choices, save
 Returns TRUE in the frame it has closed, or once open in mode PROMPT_OPEN.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/12260", Save_ShowPrompt);
-#else
 s32 Save_ShowPrompt( s32 id, s32 mode ) {
     f32 scale;
     s32 x;
@@ -99,6 +96,7 @@ s32 Save_ShowPrompt( s32 id, s32 mode ) {
                 save_promptState = PROMPT_CLOSING;
             }
             break;
+#if !VERSION_JP
         case PROMPT_CHOICE3:
             if ( save_promptChoice == 0 && ( cont_allDpadRepeat & R_JPAD ) ) {
                 Sound_PlaySe( SE_CURSOR, 0 );
@@ -124,12 +122,15 @@ s32 Save_ShowPrompt( s32 id, s32 mode ) {
                 save_promptState = PROMPT_CLOSING;
             }
             break;
+#endif
         }
         break;
     case PROMPT_OPENING:
         if ( ++save_promptFrame == PROMPT_ZOOM_FRAMES ) {
             save_promptState = PROMPT_RUNNING;
-            save_promptChoice = 0;
+#if !VERSION_JP
+            save_promptChoice = 0;      /* US only: each prompt opens on its first choice */
+#endif
             if ( mode == PROMPT_OPEN ) {
                 done = TRUE;
             }
@@ -156,20 +157,22 @@ s32 Save_ShowPrompt( s32 id, s32 mode ) {
     y = ( 200 - image->height ) / 2;
     Draw_ImageScaled( id, x, y, 0xFF, scale, 1.0f );
 
+    /* the choice modes: PROMPT_CHOICE2_H up to PROMPT_TIMED_LONG, which US added after them */
+#if VERSION_JP
     if ( save_promptState == PROMPT_RUNNING && mode >= PROMPT_CHOICE2_H ) {
-        if ( mode < PROMPT_TIMED_LONG ) {
-            Draw_FillRect( save_choiceX[save_promptChoice] + x, save_choiceY[save_promptChoice] + y,
-                           save_choiceWidth[save_promptChoice], save_choiceHeight[save_promptChoice], 0, 0xFF, 0,
-                           save_cursorAlpha );
-            save_cursorAlpha += save_cursorStep;
-            if ( save_cursorAlpha == 0x80 || save_cursorAlpha == 0x40 ) {
-                save_cursorStep *= -1;
-            }
+#else
+    if ( save_promptState == PROMPT_RUNNING && mode >= PROMPT_CHOICE2_H && mode < PROMPT_TIMED_LONG ) {
+#endif
+        Draw_FillRect( save_choiceX[save_promptChoice] + x, save_choiceY[save_promptChoice] + y,
+                       save_choiceWidth[save_promptChoice], save_choiceHeight[save_promptChoice], 0, 0xFF, 0,
+                       save_cursorAlpha );
+        save_cursorAlpha += save_cursorStep;
+        if ( save_cursorAlpha == 0x80 || save_cursorAlpha == 0x40 ) {
+            save_cursorStep *= -1;
         }
     }
     return done;
 }
-#endif
 
 /*
 ================
@@ -200,9 +203,6 @@ Controller Pak, prompts, writes the settings with their checksum, and reports th
 it is over, or when saving is off.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/12260", Save_SaveSettings);
-#else
 s32 Save_SaveSettings( void ) {
     u8 *bytes;
     s32 sum;
@@ -302,6 +302,15 @@ s32 Save_SaveSettings( void ) {
         }
         break;
     case 10:
+        /* the choices' boxes on each version's image */
+#if VERSION_JP
+        save_choiceWidth[0] = save_choiceWidth[1] = 0x50;
+        save_choiceHeight[0] = save_choiceHeight[1] = 0x0E;
+        save_choiceX[0] = 0x0E;
+        save_choiceY[0] = 0x2B;
+        save_choiceX[1] = 0x5A;
+        save_choiceY[1] = 0x2B;
+#else
         save_choiceWidth[0] = 0x2E;
         save_choiceWidth[1] = 0x36;
         save_choiceHeight[0] = save_choiceHeight[1] = 0x10;
@@ -309,6 +318,7 @@ s32 Save_SaveSettings( void ) {
         save_choiceY[0] = 0x2A;
         save_choiceX[1] = 0x6E;
         save_choiceY[1] = 0x2A;
+#endif
         if ( Save_ShowPrompt( FILE_MDL_SAVE_SAVE_SETTINGS_1, PROMPT_CHOICE2_H ) ) {
             if ( save_promptChoice == 0 ) {
                 save_step = 9;
@@ -321,12 +331,21 @@ s32 Save_SaveSettings( void ) {
         }
         break;
     case 11:
+#if VERSION_JP
+        save_choiceWidth[0] = save_choiceWidth[1] = 0x28;
+        save_choiceHeight[0] = save_choiceHeight[1] = 0x0E;
+        save_choiceX[0] = 0x3C;
+        save_choiceY[0] = 0x2B;
+        save_choiceX[1] = 0x64;
+        save_choiceY[1] = 0x2B;
+#else
         save_choiceWidth[0] = save_choiceWidth[1] = 0x24;
         save_choiceHeight[0] = save_choiceHeight[1] = 0x10;
         save_choiceX[0] = 0x40;
         save_choiceY[0] = 0x2A;
         save_choiceX[1] = 0x66;
         save_choiceY[1] = 0x2A;
+#endif
         if ( Save_ShowPrompt( FILE_MDL_SAVE_SAVE_SETTINGS_2, PROMPT_CHOICE2_H ) ) {
             if ( save_promptChoice == 0 ) {
                 save_step = 9;
@@ -341,4 +360,3 @@ s32 Save_SaveSettings( void ) {
     }
     return TRUE;
 }
-#endif

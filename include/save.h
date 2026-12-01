@@ -13,8 +13,8 @@
 #define PROMPT_CLOSE        3           /* closes */
 #define PROMPT_CHOICE2_H    4           /* two choices, left and right */
 #define PROMPT_CHOICE2_V    5           /* two choices, up and down */
-#define PROMPT_CHOICE3      6           /* three choices, left to right */
-#define PROMPT_TIMED_LONG   7           /* closes after 270 frames, or at any button */
+#define PROMPT_CHOICE3      6           /* three choices, left to right (US only) */
+#define PROMPT_TIMED_LONG   7           /* closes after 270 frames, or at any button (US only) */
 
 /* save_promptState */
 #define PROMPT_CLOSED       -1
