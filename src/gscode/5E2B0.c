@@ -9,21 +9,21 @@
 
 /* the character select: [5] its title, ids 0-7 the portraits, id 9 the cursor */
 static menuItem_t gs_selectItems[16] = {
-    { -1, 0x85B, 0, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 64, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 128, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 192, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 256, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x92C, 72, 12, 0xFF, SLIDE_LEFT },
-    { 0, 0x8BC, 32, 188, 0xFF, SLIDE_BOTTOM },
-    { 1, 0x8BC, 64, 188, 0xFF, SLIDE_BOTTOM },
-    { 2, 0x8BC, 96, 188, 0xFF, SLIDE_BOTTOM },
-    { 3, 0x8BC, 128, 188, 0xFF, SLIDE_BOTTOM },
-    { 4, 0x8BC, 160, 188, 0xFF, SLIDE_BOTTOM },
-    { 5, 0x8BC, 192, 188, 0xFF, SLIDE_BOTTOM },
-    { 6, 0x8BC, 224, 188, 0xFF, SLIDE_BOTTOM },
-    { 7, 0x8BC, 256, 188, 0xFF, SLIDE_BOTTOM },
-    { 9, 0x92D, 32, 180, 0xFF, SLIDE_BOTTOM },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 0, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 64, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 128, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 192, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 256, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_SELECT_ITEMS_0, 72, 12, 0xFF, SLIDE_LEFT },
+    { 0, FILE_IMG_GS_TEAM_SELECT_2, 32, 188, 0xFF, SLIDE_BOTTOM },
+    { 1, FILE_IMG_GS_TEAM_SELECT_2, 64, 188, 0xFF, SLIDE_BOTTOM },
+    { 2, FILE_IMG_GS_TEAM_SELECT_2, 96, 188, 0xFF, SLIDE_BOTTOM },
+    { 3, FILE_IMG_GS_TEAM_SELECT_2, 128, 188, 0xFF, SLIDE_BOTTOM },
+    { 4, FILE_IMG_GS_TEAM_SELECT_2, 160, 188, 0xFF, SLIDE_BOTTOM },
+    { 5, FILE_IMG_GS_TEAM_SELECT_2, 192, 188, 0xFF, SLIDE_BOTTOM },
+    { 6, FILE_IMG_GS_TEAM_SELECT_2, 224, 188, 0xFF, SLIDE_BOTTOM },
+    { 7, FILE_IMG_GS_TEAM_SELECT_2, 256, 188, 0xFF, SLIDE_BOTTOM },
+    { 9, FILE_IMG_GS_MENU_ITEMS_1, 32, 180, 0xFF, SLIDE_BOTTOM },
     { -1, MENU_END, 0, 0, 0xFF, SLIDE_NONE },
 };
 
@@ -152,38 +152,38 @@ static objParams_t gs_modelScene3[] = {
 
 /* the scene of character 6's model (gs_modelScenes) */
 static objParams_t gs_modelScene6[] = {
-    { 1.0f, 0.0f, { 2069.0f, 224.0f, 120.0f, 48.0f, 54.0f } },
-    { 0.0f, 5.0f, { 891.0f, 1966.0f, 0.0f, 0.0f, 0.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 891.0f, 1966.0f, 255.0f, 0.0f, 0.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 888.0f, 2000.0f, 0.0f, 0.0f, 0.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 949.0f, 2002.0f, 0.0f, -10.0f, 0.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 988.0f, 1966.0f, -90.0f, -180.0f, -220.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 988.0f, 1966.0f, -90.0f, -180.0f, -560.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 988.0f, 1966.0f, -90.0f, -180.0f, -900.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 988.0f, 1966.0f, -90.0f, -180.0f, -1240.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 988.0f, 1966.0f, 350.0f, -180.0f, -220.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
-    { 0.0f, 5.0f, { 988.0f, 1966.0f, 350.0f, -180.0f, -560.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
-    { 0.0f, 5.0f, { 988.0f, 1966.0f, 350.0f, -180.0f, -900.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
-    { 0.0f, 5.0f, { 988.0f, 1966.0f, 350.0f, -180.0f, -1240.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
-    { 0.0f, 5.0f, { 901.0f, 1966.0f, 130.0f, -180.0f, -140.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
-    { 0.0f, 5.0f, { 894.0f, 1966.0f, 130.0f, -180.0f, -290.0f, 3.0f, 1.0f, 0.0f, 0.0f, 45.0f } },
-    { 0.0f, 5.0f, { 953.0f, 1966.0f, 90.0f, -220.0f, -260.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 953.0f, 1966.0f, 90.0f, -220.0f, -340.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 953.0f, 1966.0f, 90.0f, -220.0f, -570.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 953.0f, 1966.0f, 80.0f, -220.0f, -820.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 898.0f, 1966.0f, 130.0f, -180.0f, -480.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
-    { 0.0f, 5.0f, { 901.0f, 1966.0f, 130.0f, -180.0f, -730.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
-    { 0.0f, 5.0f, { 901.0f, 1966.0f, 130.0f, -180.0f, -930.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 898.0f, 1966.0f, 130.0f, -180.0f, -1180.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 894.0f, 1966.0f, 150.0f, -180.0f, -1370.0f, 3.0f, 1.0f, 0.0f, 0.0f, 75.0f } },
-    { 0.0f, 5.0f, { 953.0f, 1966.0f, 100.0f, -220.0f, -1390.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 953.0f, 1966.0f, 175.0f, -220.0f, -1320.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 982.0f, 2003.0f, 0.0f, 0.0f, 0.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 977.0f, 1977.0f, 700.0f, 0.0f, 300.0f, 3.0f, 1.0f, 0.0f, 0.0f, 45.0f } },
-    { 0.0f, 5.0f, { 977.0f, 1977.0f, -1400.0f, 0.0f, 600.0f, 3.0f, 1.0f, 0.0f, 0.0f, 45.0f } },
-    { 0.0f, 5.0f, { 953.0f, 1966.0f, -120.0f, -220.0f, -570.0f, 3.0f, 1.0f } },
-    { 0.0f, 5.0f, { 1015.0f, 1977.0f, 2000.0f, 15.0f, -550.0f, 3.0f, 1.0f, 0.0f, 0.0f, -10.0f } },
-    { 0.0f, 5.0f, { 1015.0f, 1977.0f, -1800.0f, 15.0f, -550.0f, 3.0f, 1.0f, 0.0f, 0.0f, 10.0f } },
+    { 1.0f, 0.0f, { FILE_CAM_GA_STAGE_SCENE6, 224.0f, 120.0f, 48.0f, 54.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_0, 1966.0f, 0.0f, 0.0f, 0.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_0, 1966.0f, 255.0f, 0.0f, 0.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_1, FILE_ANIM_GA_STAGE_SCENE6_0, 0.0f, 0.0f, 0.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_2, FILE_ANIM_GA_STAGE_SCENE6_1, 0.0f, -10.0f, 0.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_3, 1966.0f, -90.0f, -180.0f, -220.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_3, 1966.0f, -90.0f, -180.0f, -560.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_3, 1966.0f, -90.0f, -180.0f, -900.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_3, 1966.0f, -90.0f, -180.0f, -1240.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_3, 1966.0f, 350.0f, -180.0f, -220.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_3, 1966.0f, 350.0f, -180.0f, -560.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_3, 1966.0f, 350.0f, -180.0f, -900.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_3, 1966.0f, 350.0f, -180.0f, -1240.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_4, 1966.0f, 130.0f, -180.0f, -140.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_5, 1966.0f, 130.0f, -180.0f, -290.0f, 3.0f, 1.0f, 0.0f, 0.0f, 45.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_6, 1966.0f, 90.0f, -220.0f, -260.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_6, 1966.0f, 90.0f, -220.0f, -340.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_6, 1966.0f, 90.0f, -220.0f, -570.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_6, 1966.0f, 80.0f, -220.0f, -820.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_7, 1966.0f, 130.0f, -180.0f, -480.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_4, 1966.0f, 130.0f, -180.0f, -730.0f, 3.0f, 1.0f, 0.0f, 0.0f, 180.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_4, 1966.0f, 130.0f, -180.0f, -930.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_7, 1966.0f, 130.0f, -180.0f, -1180.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_5, 1966.0f, 150.0f, -180.0f, -1370.0f, 3.0f, 1.0f, 0.0f, 0.0f, 75.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_6, 1966.0f, 100.0f, -220.0f, -1390.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_6, 1966.0f, 175.0f, -220.0f, -1320.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_8, FILE_ANIM_GA_STAGE_SCENE6_2, 0.0f, 0.0f, 0.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_9, FILE_ANIM_GA_STAGE_SCENE0_2, 700.0f, 0.0f, 300.0f, 3.0f, 1.0f, 0.0f, 0.0f, 45.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_9, FILE_ANIM_GA_STAGE_SCENE0_2, -1400.0f, 0.0f, 600.0f, 3.0f, 1.0f, 0.0f, 0.0f, 45.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_6, 1966.0f, -120.0f, -220.0f, -570.0f, 3.0f, 1.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_10, FILE_ANIM_GA_STAGE_SCENE0_2, 2000.0f, 15.0f, -550.0f, 3.0f, 1.0f, 0.0f, 0.0f, -10.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE6_10, FILE_ANIM_GA_STAGE_SCENE0_2, -1800.0f, 15.0f, -550.0f, 3.0f, 1.0f, 0.0f, 0.0f, 10.0f } },
     { -2.0f, 0.0f },
 };
 
@@ -327,10 +327,14 @@ static objParams_t * gs_modelScenes[8] = {
 static u8 gs_cameraDelay = 30; /* frames before the camera turns */
 static f32 gs_cameraAngle = 3.1415927f; /* angle of the camera about the model */
 
-/* per character: its portrait image */
+#if !VERSION_JP
+/* per character: its portrait image (JP's portraits are numbered in character order: GS_CharacterSelect adds) */
 static s16 gs_portraitImages[8] = {
-    0x922, 0x921, 0x920, 0x91F, 0x91E, 0x91D, 0x91C, 0x91B,
+    FILE_IMG_GS_PORTRAIT_IMAGES_0, FILE_IMG_GS_PORTRAIT_IMAGES_1, FILE_IMG_GS_PORTRAIT_IMAGES_2,
+    FILE_IMG_GS_PORTRAIT_IMAGES_3, FILE_IMG_GS_PORTRAIT_IMAGES_4, FILE_IMG_GS_PORTRAIT_IMAGES_5,
+    FILE_IMG_GS_PORTRAIT_IMAGES_6, FILE_IMG_GS_PORTRAIT_IMAGES_7,
 };
+#endif
 
 static u8 gs_slideStep = 30; /* slide step of the character menu */
 static u8 gs_choice = 0; /* CHOICE_IN etc.; 4: the name entry */
@@ -350,7 +354,11 @@ s32 GS_CharacterSelect( void ) {
 
     for ( i = 0; i < 8; i++ ) {
         if ( save_data.unlocks & ( 1 << i ) ) {
+#if VERSION_JP
+            Menu_SetItem( gs_selectItems, i, FILE_IMG_GS_PORTRAIT_IMAGES_0 + i, MENU_NONE, MENU_NONE, MENU_NONE );
+#else
             Menu_SetItem( gs_selectItems, i, gs_portraitImages[i], MENU_NONE, MENU_NONE, MENU_NONE );
+#endif
         }
     }
 

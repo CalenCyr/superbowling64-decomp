@@ -838,6 +838,19 @@ function that names it first, then its order there.
 #define FILE_IMG_GS_NAME_ITEMS_0                 FILE_NUM( 0x0916, 0x09F6 )
 #define FILE_IMG_GS_NAME_ITEMS_1                 FILE_NUM( 0x0914, 0x0915 )
 
+/* gs_portraitImages (gscode/5E2B0.c): JP numbers the eight portraits in character order, US in reverse */
+#define FILE_IMG_GS_PORTRAIT_IMAGES_0            FILE_NUM( 0x0922, 0x09F8 )
+#define FILE_IMG_GS_PORTRAIT_IMAGES_1            FILE_NUM( 0x0921, 0x09F9 )
+#define FILE_IMG_GS_PORTRAIT_IMAGES_2            FILE_NUM( 0x0920, 0x09FA )
+#define FILE_IMG_GS_PORTRAIT_IMAGES_3            FILE_NUM( 0x091F, 0x09FB )
+#define FILE_IMG_GS_PORTRAIT_IMAGES_4            FILE_NUM( 0x091E, 0x09FC )
+#define FILE_IMG_GS_PORTRAIT_IMAGES_5            FILE_NUM( 0x091D, 0x09FD )
+#define FILE_IMG_GS_PORTRAIT_IMAGES_6            FILE_NUM( 0x091C, 0x09FE )
+#define FILE_IMG_GS_PORTRAIT_IMAGES_7            FILE_NUM( 0x091B, 0x09FF )
+
+/* gs_selectItems (gscode/5E2B0.c) */
+#define FILE_IMG_GS_SELECT_ITEMS_0               FILE_NUM( 0x092C, 0x09CE )
+
 /* GS_TeamSelect (gscode/5EC00.c) */
 #define FILE_IMG_GS_TEAM_SELECT_0                FILE_NUM( 0x08CF, 0x09E2 )
 #define FILE_IMG_GS_TEAM_SELECT_1                FILE_NUM( 0x08D0, 0x09D1 )
@@ -957,21 +970,6 @@ function that names it first, then its order there.
 #define FILE_IMG_GS_OPTIONS_MENU_7               FILE_NUM( 0x08DF, 0x0A30 )
 #define FILE_MDL_GS_OPTIONS_MENU                 FILE_NUM( 0x08DC, 0x0A31 )
 
-/* gs_menuItems (gscode/61640.c) */
-#define FILE_IMG_GS_MENU_ITEMS_0                 FILE_NUM( 0x0A8D, 0x0A1D )
-#define FILE_IMG_GS_MENU_ITEMS_1                 FILE_NUM( 0x0A95, 0x0A33 )
-#define FILE_IMG_GS_MENU_ITEMS_2                 FILE_NUM( 0x092D, 0x09CD )
-
-/* gs_menuNames (gscode/61640.c): JP numbers the eight names in character order, US in reverse */
-#define FILE_IMG_GS_MENU_NAMES_0                 FILE_NUM( 0x0A95, 0x0A33 )
-#define FILE_IMG_GS_MENU_NAMES_1                 FILE_NUM( 0x0A94, 0x0A34 )
-#define FILE_IMG_GS_MENU_NAMES_2                 FILE_NUM( 0x0A93, 0x0A35 )
-#define FILE_IMG_GS_MENU_NAMES_3                 FILE_NUM( 0x0A92, 0x0A36 )
-#define FILE_IMG_GS_MENU_NAMES_4                 FILE_NUM( 0x0A91, 0x0A37 )
-#define FILE_IMG_GS_MENU_NAMES_5                 FILE_NUM( 0x0A90, 0x0A38 )
-#define FILE_IMG_GS_MENU_NAMES_6                 FILE_NUM( 0x0A8F, 0x0A39 )
-#define FILE_IMG_GS_MENU_NAMES_7                 FILE_NUM( 0x0A8E, 0x0A3A )
-
 /* gs_animFiles (gscode/61640.c) */
 #define FILE_ANIM_GS_ANIM_FILES_0                FILE_NUM( 0x07D8, 0x07C9 )
 #define FILE_ANIM_GS_ANIM_FILES_1                FILE_NUM( 0x07DB, 0x07D2 )
@@ -982,6 +980,20 @@ function that names it first, then its order there.
 #define FILE_ANIM_GS_ANIM_FILES_6                FILE_NUM( 0x07EA, 0x07E6 )
 #define FILE_ANIM_GS_ANIM_FILES_7                FILE_NUM( 0x07E5, 0x07E5 )
 #define FILE_ANIM_GS_ANIM_FILES_8                FILE_NUM( 0x07C2, 0x07F7 )
+
+/* gs_menuItems (gscode/61640.c) */
+#define FILE_IMG_GS_MENU_ITEMS_0                 FILE_NUM( 0x0A8D, 0x0A1D )
+#define FILE_IMG_GS_MENU_ITEMS_1                 FILE_NUM( 0x092D, 0x09CD )
+
+/* gs_menuNames (gscode/61640.c): JP numbers the eight names in character order, US in reverse */
+#define FILE_IMG_GS_MENU_NAMES_0                 FILE_NUM( 0x0A95, 0x0A33 )
+#define FILE_IMG_GS_MENU_NAMES_1                 FILE_NUM( 0x0A94, 0x0A34 )
+#define FILE_IMG_GS_MENU_NAMES_2                 FILE_NUM( 0x0A93, 0x0A35 )
+#define FILE_IMG_GS_MENU_NAMES_3                 FILE_NUM( 0x0A92, 0x0A36 )
+#define FILE_IMG_GS_MENU_NAMES_4                 FILE_NUM( 0x0A91, 0x0A37 )
+#define FILE_IMG_GS_MENU_NAMES_5                 FILE_NUM( 0x0A90, 0x0A38 )
+#define FILE_IMG_GS_MENU_NAMES_6                 FILE_NUM( 0x0A8F, 0x0A39 )
+#define FILE_IMG_GS_MENU_NAMES_7                 FILE_NUM( 0x0A8E, 0x0A3A )
 
 /* GS_PakCheck (gscode/61CA0.c) */
 #define FILE_IMG_GS_PAK_CHECK_3                  FILE_NUM( 0x0945, 0x0AC9 )
