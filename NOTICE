@@ -1,0 +1,69 @@
+Super Bowling 64 decompilation and native port
+==============================================
+
+This project is not affiliated with or endorsed by Nintendo, the game's developer or publisher, or any other owner
+of rights in Super Bowling 64. All trademarks belong to their owners.
+
+
+1. What LICENSE (CC0 1.0) covers
+--------------------------------
+
+LICENSE is the Creative Commons CC0 1.0 Universal public domain dedication. It applies to this project's own
+original work, and only to it:
+
+- tools/: the project's tools, scripts and their tests (not the submodule tools/decomp-permuter, section 3);
+- port/: the native port's platform layer (port/hal, port/include), its build files (port/CMakeLists.txt,
+  port/cmake), its packaging (port/package) and its test scripts (port/test); not port/data (section 2);
+- docs/, config/, Makefile, .github/ (the CI workflows), README.md, AGENTS.md and the repository's other
+  configuration files (.gitattributes, .gitignore, .gitmodules, .recomp.json).
+
+config/signatures/ describes third-party libraries (libultra, libkmc) and the game's n_audio code by names,
+sizes and hashes; CC0 covers the project's work in those files, not the code they describe.
+
+
+2. What CC0 does not cover
+--------------------------
+
+The project can't license what it doesn't own. CC0 does not cover:
+
+- the reconstructed game code: src/ and the game's headers in include/. They reconstruct the program of
+  Super Bowling 64 (Nintendo 64, USA); rights in the original game stay with their owners;
+- anything derived from the game's ROM or assets: superbowling.yaml, symbol_addrs.txt, reloc_addrs.txt and
+  undefined_syms.txt (the ROM's layout, addresses and symbols), port/data/ (the game's storage, defined for the
+  native build), and everything `make split` and the builds generate from the ROM (asm/, assets/, build/);
+- the native port's executables, insofar as they hold the compiled game code and the code listed in section 3.
+
+This repository holds no ROM, and no game data. The game needs the player's own copy of the cartridge.
+
+
+3. Third-party software
+-----------------------
+
+Each of these is under its own terms, not under CC0.
+
+- lib/ultralib (git submodule, https://github.com/decompals/ultralib, pinned at commit
+  e24c836796df4bf520ff8b11a5c9d2cea3a66cbd): decompals' ultralib, a reconstruction of libultra, the Nintendo 64
+  SDK library. Credit for it goes to decompals and its contributors. The repository has no licence file and
+  states no licence. The matching build
+  compiles it into the ROM it rebuilds. The native port compiles 18 of its gu (graphics utility) sources
+  (coss, cosf, lookat, lookatref, mtxcatf, mtxcatl, mtxutil, normalize, ortho, perspective, position, random,
+  rotate, rotaterpy, scale, sinf, sins, translate) into its executable, builds the game against ultralib's
+  headers, and generates its PR/gbi.h from ultralib's. Those gu sources, their guint.h and gbi.h carry Silicon
+  Graphics, Inc. copyright notices from 1994 and 1995 that describe them as unpublished proprietary information
+  of Silicon Graphics; the files keep their own notices, in the port's generated copies too. No licence for them
+  is known to the project.
+- tools/decomp-permuter (git submodule, https://github.com/simonlindholm/decomp-permuter): MIT licence, in its
+  LICENSE file. A development tool; nothing of it is built into the game or the port.
+- KMC GCC 2.7.2 and binutils 2.6 for the N64 (https://github.com/decompals/mips-gcc-2.7.2,
+  https://github.com/decompals/mips-binutils-2.6): GNU GPL. docs/building.md and the CI download them into
+  tools/gcc_2.7.2; they are not part of this repository. tools/gcc_instr/allocation-trace.patch is a change to
+  that GCC's source: whoever applies it and distributes the result does so under GCC's GPL.
+- objdiff (https://github.com/encounter/objdiff): downloaded by docs/building.md and the CI; under its own
+  licence (MIT or Apache 2.0).
+- The native port's packages bundle libraries under their own licences, and say which in licenses/ inside each
+  package (THIRD-PARTY-NOTICES.txt there names each one's version and source):
+  - SDL3 (https://libsdl.org/): zlib licence. Every package but the Linux tar.gz carries it.
+  - GNU libiconv (https://www.gnu.org/software/libiconv/): GNU LGPL 2.1 or later. The Windows package carries
+    MSYS2's libiconv-2.dll, which MSYS2's SDL3.dll imports.
+  - The mingw-w64 runtime (https://www.mingw-w64.org/): Zope Public License 2.1 and the other notices of its
+    licence files. Its start-up code and C library helpers are linked into the Windows executable.
