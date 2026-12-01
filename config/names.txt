@@ -1783,3 +1783,11 @@ FILE_IMG_GS_TINTED	files.h	invented: the image GS_DrawTintedImage draws
 FILE_MDL_TWO_CHOICE_PROMPT	files.h	invented: Menu_TwoChoicePrompt's prompt
 FILE_IMG_GA_LEADS	files.h	invented: GA_DrawLeadPanel's image for the leading lane; FILE_IMG_GA_LEVEL for level scores
 FILE_MTL_GA_UNUSED	files.h	invented: the file of 4C560's unreferenced datum
+
+# original source file names, from the __FILE__ of JP's assert() calls (AGENTS.md, "Versions"; config/source_names.txt)
+main.c	1060	evidence: JP Main_Thread's assert
+mem.c	51F0	evidence: JP Mem_Alloc's assert
+ddd.c	53B0	evidence: JP Obj_ConvertModel's assert (line 305: the file likely starts mid-unit, at Mtx_Translate 0x860)
+res.c	BEF0	evidence: JP Cache_ReleaseData's assert
+prim.c	C650	evidence: JP Scene_AddToDrawList's (inlined Scene_InsertEntry) and Scene_StartPuff's asserts
+gs_entry.c	gscode/5AD50	evidence: JP GS_PlayerSetup's assert

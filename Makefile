@@ -13,7 +13,7 @@ ASM_DIR  := asm
 ASSET_DIR := assets
 UNDEF_SYMS := undefined_syms.txt
 AUTO_DIR :=
-VERSION_DEFINE := -DVERSION_US=1
+VERSION_DEFINE := -DVERSION_US=1 -DNDEBUG
 else ifeq ($(VERSION),jp)
 BUILD    := build/jp
 YAML     := $(BASENAME).jp.yaml
@@ -96,9 +96,21 @@ $(BUILD)/%.o: %.s
 	@mkdir -p $(dir $@)
 	$(AS) $(ASFLAGS) -o $@ $<
 
+# A unit whose original file name is known (config/source_names.txt) is compiled under that name, as the original
+# was (`gcc ... mem.c` in its own folder): JP's assert() passes __FILE__, and the bytes hold the name. The compiler
+# runs in $(BUILD)/srcname/<unit>/ on a link of that name to the source, with the include paths made absolute.
+SRCNAMES := $(shell sed -n 's/^\([0-9A-Za-z_/]\{1,\}\)[[:space:]]\{1,\}\([0-9A-Za-z_.]\{1,\}\.c\)\([[:space:]].*\)\{0,1\}$$/\1:\2/p' config/source_names.txt)
+comma    := ,
+srcname = $(patsubst $(1):%,%,$(filter $(1):%,$(SRCNAMES)))
+CC_ABS   := COMPILER_PATH=$(CURDIR)/$(GCC_DIR) $(CURDIR)/$(GCC_DIR)/gcc -B$(CURDIR)/$(GCC_DIR)/
+
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -o $@ $<
+	$(if $(call srcname,$(patsubst src/%,%,$*)),\
+	mkdir -p $(BUILD)/srcname/$* && ln -sfn $(CURDIR)/$< $(BUILD)/srcname/$*/$(call srcname,$(patsubst src/%,%,$*)) && \
+	cd $(BUILD)/srcname/$* && $(CC_ABS) $(subst -I ,-I $(CURDIR)/,$(CFLAGS)) -Wa$(comma)-I$(CURDIR) -o $(CURDIR)/$@ \
+	$(call srcname,$(patsubst src/%,%,$*)),\
+	$(CC) $(CFLAGS) -o $@ $<)
 
 $(BUILD)/%.o: %.bin
 	@mkdir -p $(dir $@)

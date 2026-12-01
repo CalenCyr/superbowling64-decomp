@@ -186,6 +186,15 @@ objdiff measures US.
   verifies every pair against that map (`FILEMAP OK`); a JP index the content can't decide (a localised image)
   comes from the JP code that names it, and one the content contradicts needs a `/* JP: ... */` note. A JP-only
   function that names a file takes the constant (or a new one, named as the header's comment says).
+- **Asserts.** JP's code calls libultra's `__assert` (2.0I member `assert`) through ultralib's `<assert.h>`:
+  `assert(EX)` is `((EX)?((void)0):__assert("EX", __FILE__, __LINE__))`, so the condition text is always the literal
+  `"EX"`, and `NDEBUG` turns it into `((void)0)`. US is built with `-DNDEBUG` (Makefile; the port too), so the shared
+  source holds the real `assert()` lines and US's bytes don't change. JP has seven: `main.c` 402 (`Main_Thread`, the
+  scheduler switch's default), `mem.c` 48 (`Mem_Alloc`), `ddd.c` 305 (`Obj_ConvertModel`'s default), `res.c` 114
+  (`Cache_ReleaseData`, after its loop), `prim.c` 201 (`Scene_InsertEntry` inlined in `Scene_AddToDrawList`) and
+  809 (`Scene_StartPuff`), `gs_entry.c` 495 (`GS_PlayerSetup`). `__FILE__` is the bare original name, so a unit
+  listed in `config/source_names.txt` is compiled under that name (Makefile), and `__LINE__` is the line in our
+  file: the file's layout keeps each assert on its original line (R23; never `#line` or a literal). Done: `mem.c`.
 - **Gating both.** `make gate` and `make gate VERSION=jp` (after `make split VERSION=jp`); `tools/merge-lane.sh`
   runs both when `baserom.jp.z64` is in the main checkout, and CI's build job when the baserom repository holds it.
 

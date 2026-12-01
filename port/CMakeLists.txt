@@ -46,7 +46,8 @@ set(COMMON_FLAGS -std=gnu89 -fno-strict-aliasing -fwrapv -ffp-contract=off -fsig
     $<$<AND:$<C_COMPILER_ID:Clang,AppleClang>,$<BOOL:${SB64_HAVE_WDEPRECATED_NON_PROTOTYPE}>>:-Wno-deprecated-non-prototype>
     # Apple clang makes an implicit declaration an error even in gnu89; elsewhere it is the warning it was
     $<$<C_COMPILER_ID:AppleClang>:-Wno-error=implicit-function-declaration>)
-set(GAME_DEFS TARGET_NATIVE NON_MATCHING)
+# NDEBUG: the game's source is built as US, which has no assert() (ultralib's assert.h; JP's do call __assert)
+set(GAME_DEFS TARGET_NATIVE NON_MATCHING NDEBUG)
 set(GAME_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/include ${GEN} ${ROOT}/include ${ROOT}/src ${ULTRALIB}/include)
 set(PRELUDE -include ${CMAKE_CURRENT_SOURCE_DIR}/include/port/prelude.h)
 # the game's code calls its own C runtime: no builtin knowledge of the renamed names

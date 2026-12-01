@@ -1,28 +1,18 @@
-/* 51F0.c -- block allocator over one heap region */
+/* 51F0.c -- block allocator over one heap region. Originally mem.c (JP's assert() names it), whose line numbers
+   this layout keeps up to Mem_Alloc's assert: its line, 48, is in the JP bytes (R23). */
 
 #include "common.h"
 #include "heap.h"
 #include "libc.h"
-
-#define HEAP_ALIGN( size )  ( ( ( size ) + 7 ) & ~7 )
-
-/* The block that starts where block ends. */
-#define BLOCK_END( block )  ( (HeapBlock *)( (u8 *)( block ) + ( block )->size ) )
-
-/* ===== State ===== */
+#include <assert.h>
 
 static HeapBlock *mem_first;        /* first block; the heap starts here */
 static u8 *mem_end;                 /* end of the heap */
 static s32 mem_unused;              /* Mem_Reset clears it; nothing reads it */
 static s32 D_80062A30[16];          /* unreferenced; KMC as aligns it to 8, past a 4-byte gap */
 
-/*
-================
-Mem_Reset
-
-Starts the heap over: at base, ending at end, when base is given; otherwise over the current region.
-================
-*/
+/* ===== Mem_Reset =====
+Starts the heap over: at base, ending at end, when base is given; otherwise over the current region. */
 void Mem_Reset( HeapBlock *base, u8 *end ) {
     if ( base != NULL ) {
         mem_first = base;
@@ -33,17 +23,10 @@ void Mem_Reset( HeapBlock *base, u8 *end ) {
     mem_first->size = sizeof( HeapBlock );
 }
 
-/*
-================
-Mem_Alloc
-
-Allocates size bytes, rounded up to 8, in the first gap between blocks that holds them, or after the last
-block; returns them cleared.
-================
+/* ===== Mem_Alloc =====
+Allocates size bytes, rounded up to 8, in the first gap between blocks that holds them, or after the last block;
+returns them cleared. JP asserts that a new last block fits in the heap.
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/51F0", Mem_Alloc);
-#else
 void *Mem_Alloc( u32 size ) {
     HeapBlock *block;
     HeapBlock *newBlock;
@@ -62,13 +45,13 @@ void *Mem_Alloc( u32 size ) {
     if ( block->next == NULL ) {
         block->next = BLOCK_END( block );
         BLOCK_END( block )->next = NULL;
+        assert( (u8 *)BLOCK_END( block ) + ( size + sizeof( HeapBlock ) ) < mem_end );
         mem_lastFree = mem_end - ( (u8 *)BLOCK_END( block ) + ( size + sizeof( HeapBlock ) ) );
     }
     BLOCK_END( block )->size = size + sizeof( HeapBlock );
     memset( BLOCK_END( block ) + 1, 0, size );
     return BLOCK_END( block ) + 1;
 }
-#endif
 
 /*
 ================
