@@ -7,8 +7,8 @@
 # (sb64-windows-x64.zip), linux-dir its artifact sb64-linux-x86_64.AppImage unpacked (the AppImage and README.txt).
 # Writes out-dir/assets/ (sb64-windows-x64.zip, sb64-linux-x86_64.AppImage, SHA256SUMS.txt) and
 # out-dir/release-notes.md (port/package/release-notes.md filled in). Nothing is rebuilt: the packages are the ones CI
-# tested. Fails on a bad tag, a package that isn't what build.yml makes, anything ROM-like, or a file name that
-# check-release-names.py rejects. .github/workflows/release.yml runs it; docs/porting.md, "Releases".
+# tested. Fails on a bad tag, a package that isn't what build.yml makes (licences included), anything ROM-like, or
+# a file name that check-release-names.py rejects. .github/workflows/release.yml runs it; docs/porting.md, "Releases".
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -38,7 +38,20 @@ rom_header() {
     return 1
 }
 
-# the Windows zip: one folder sb64-windows-x64/ with sb64.exe and README.txt, nothing ROM-like
+# the licences a package's folder licenses/ must hold (package.sh, "Licences"): the project's LICENSE and NOTICE,
+# the third-party notices, and a licence folder for each library named
+licenses_check() {
+    local what=$1 dir=$2 f
+    shift 2
+    for f in LICENSE.txt NOTICE.txt THIRD-PARTY-NOTICES.txt "$@"; do
+        [ -s "$dir/$f" ] || die "$what has no licenses/$f"
+    done
+    # (the Windows runner's checkout may have given it CRLF line ends)
+    [ "$(tr -d '\r' < "$dir/LICENSE.txt")" = "$(tr -d '\r' < "$here/../../LICENSE")" ] ||
+        die "$what's licenses/LICENSE.txt is not the repository's LICENSE"
+}
+
+# the Windows zip: one folder sb64-windows-x64/ with sb64.exe, README.txt and licenses/, nothing ROM-like
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 unzip -q "$win" -d "$tmp/win"
@@ -47,10 +60,20 @@ for f in sb64.exe README.txt SDL3.dll; do
     [ -f "$tmp/win/sb64-windows-x64/$f" ] || die "sb64-windows-x64.zip has no $f"
 done
 [ "$(head -c 2 "$tmp/win/sb64-windows-x64/sb64.exe")" = MZ ] || die "sb64.exe is not a Windows executable"
+winlic=(SDL3/LICENSE.txt mingw-w64/COPYING)
+[ -f "$tmp/win/sb64-windows-x64/libiconv-2.dll" ] && winlic+=(libiconv/COPYING.LIB)
+licenses_check sb64-windows-x64.zip "$tmp/win/sb64-windows-x64/licenses" "${winlic[@]}"
 
-# the AppImage: an ELF file with the type-2 AppImage magic ("AI" 2 at offset 8)
+# the AppImage: an ELF file with the type-2 AppImage magic ("AI" 2 at offset 8), with its licences inside (the
+# runtime extracts them without FUSE)
 [ "$(od -An -tx1 -N 12 "$appimage" | tr -d ' \n')" = 7f454c460201010041490200 ] ||
     die "sb64-linux-x86_64.AppImage is not a type-2 AppImage"
+mkdir -p "$tmp/appimage"
+cp "$appimage" "$tmp/appimage/a.AppImage"
+chmod +x "$tmp/appimage/a.AppImage"
+(cd "$tmp/appimage" && ./a.AppImage --appimage-extract 'usr/share/doc/sb64/licenses/*' > /dev/null) ||
+    die "can't extract the AppImage's licences"
+licenses_check sb64-linux-x86_64.AppImage "$tmp/appimage/squashfs-root/usr/share/doc/sb64/licenses" SDL3/LICENSE.txt
 
 # nothing ROM-like anywhere: not by extension, not by the N64 header
 if [ -n "$(find "$tmp/win" "$windir" "$linuxdir" -type f \( -iname '*.z64' -o -iname '*.n64' -o -iname '*.v64' -o -iname '*.rom' \) | head -1)" ]; then
