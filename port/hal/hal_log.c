@@ -5,8 +5,9 @@ folder; fatal errors in a message box; the console of a packaged Windows build
 Every message the HAL prints goes through hal_print, which writes it to stderr and, once hal_log_open has opened the
 log file, to the file as well, flushed at once, so a crash loses nothing that was printed before it. A packaged
 build opens the log on all hosts: a Windows GUI program, a macOS .app and a game started from a Linux file manager
-all lack a terminal. A Windows packaged build is a GUI program (no console window opens with it); started from a
-terminal, it prints there too, through the console it attaches to (hal_console_init).
+all lack a terminal. The log's first line names the commit the package was built from. A Windows packaged build is
+a GUI program (no console window opens with it); started from a terminal, it prints there too, through the console
+it attaches to (hal_console_init).
 */
 
 #include <stdarg.h>
@@ -68,6 +69,10 @@ void hal_log_open( const char *dir ) {
         return;
     }
     SDL_SetLogOutputFunction( Hal_SdlLog, NULL );
+#ifdef SB64_COMMIT
+    /* the log's first line: the commit the package was built from (CMakeLists.txt), so a report names its build */
+    hal_print( "sb64: built from commit %s\n", SB64_COMMIT );
+#endif
 }
 
 /* ===== Fatal errors ===== */

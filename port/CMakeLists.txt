@@ -220,6 +220,19 @@ endif()
 option(SB64_PACKAGE "a build to package: no ROM lookup in the source tree, a log file, on Windows a GUI program" OFF)
 if(SB64_PACKAGE)
     target_compile_definitions(sb64 PRIVATE SB64_PACKAGE)
+    # the commit the package was built from, for the log's first line (hal_log.c): CI's GITHUB_SHA, else the source
+    # tree's HEAD when CMake configures, else "unknown". A release ships CI's packages of one commit, so this names it.
+    if(DEFINED ENV{GITHUB_SHA})
+        set(SB64_COMMIT $ENV{GITHUB_SHA})
+    else()
+        execute_process(COMMAND git -C ${ROOT} rev-parse HEAD OUTPUT_VARIABLE SB64_COMMIT
+                        OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    endif()
+    if(NOT SB64_COMMIT)
+        set(SB64_COMMIT unknown)
+    endif()
+    set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/hal/hal_log.c APPEND PROPERTY COMPILE_DEFINITIONS
+                 SB64_COMMIT="${SB64_COMMIT}")
     # Linux: the libraries beside the executable's folder first (an AppImage's usr/lib holds its SDL3), and no
     # path of the build machine
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
