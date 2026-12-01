@@ -3,10 +3,11 @@
 # the frames shown, the SHA-1 of its frame-hash file (SB64_FRAMEHASH) and the SHA-1 of its sound (SB64_WAV).
 # Replays (default: all): full (title, menus, a one-player game to the results, no Controller Pak) and forest (the
 # same with a Controller Pak whose save unlocks every lane, the forest lane picked). Each runs with SB64_FAST (a
-# retrace whenever the game's threads are idle, so the run does not depend on the host's speed), the defaults of
-# every setting, and its own save and settings folder in <out-dir>/<replay>/<run> (on Windows a relative
-# <out-dir>, a path the game reads as it is). With REPLAY_RUNS=n each replay runs
-# n times and every run must repeat the first exactly (exit 1 otherwise). POSIX sh: Linux, macOS, MSYS2.
+# retrace whenever the game's threads are idle, so the run does not depend on the host's speed), every setting at its
+# default but SB64_SCALE=1 (320x240 targets: software renderers draw them quickly), and its own save and settings
+# folder in <out-dir>/<replay>/<run> (on Windows a relative <out-dir>, a path the game reads as it is). With
+# REPLAY_RUNS=n each replay runs n times and every run must repeat the first exactly (exit 1 otherwise). POSIX sh:
+# Linux, macOS, MSYS2.
 #
 # replay.sh --check <expected.txt> <results.txt>: compares the result lines with expected.txt (docs/porting.md,
 # "Replay check") and exits 1 if a value that must match differs.
@@ -26,6 +27,7 @@ if [ "${1:-}" = "--check" ]; then
     expected=$2 results=$3
     status=0
     while read -r name _ frames _ hashes _ wav; do
+        [ -n "$name" ] || continue
         line=$(grep "^$name " "$expected" || true)
         if [ -z "$line" ]; then
             echo "replay $name: no expected values"; status=1; continue
@@ -49,7 +51,12 @@ if [ "${1:-}" = "--check" ]; then
         fi
         echo "replay $name: $verdict"
         [ $verdict = ok ] || status=1
-    done < "$results"
+    done << EOF
+$(grep -E '^[a-z]+ frames [0-9]+ hashes ' "$results")
+EOF
+    if ! grep -qE '^[a-z]+ frames [0-9]+ hashes ' "$results"; then
+        echo "replay: no results in $results"; status=1
+    fi
     exit $status
 fi
 
@@ -80,7 +87,7 @@ for name in "$@"; do
         fi
         printf 'controller_pak = %s\n' "$pak" > "$d/input.cfg"
         if ! env SB64_INPUT="$d/input.cfg" SB64_SETTINGS="$d/settings.cfg" SB64_SAVES="$d/saves" SB64_HIDDEN=1 \
-                SB64_FAST=1 SB64_AUDIO=0 SB64_SCALE=2 SB64_SECONDS=$seconds SB64_PRESS="@$here/$name.txt" \
+                SB64_FAST=1 SB64_AUDIO=0 SB64_SCALE=1 SB64_SECONDS=$seconds SB64_PRESS="@$here/$name.txt" \
                 SB64_FRAMEHASH="$d/hashes.txt" SB64_WAV="$d/out.wav" "$exe" "$rom" > "$d/log.txt" 2>&1; then
             echo "replay $name: the game failed"; cat "$d/log.txt"; exit 1
         fi
@@ -90,13 +97,14 @@ for name in "$@"; do
         else
             # REPLAY_RUNS=n: each run must repeat the first exactly; the first frame that differs tells where
             first=$out/$name/1 same=yes
-            if ! cmp -s "$first/hashes.txt" "$d/hashes.txt"; then
-                echo "replay $name: run $run's frame hashes differ from run 1's, first at:" >&2
-                diff "$first/hashes.txt" "$d/hashes.txt" | head -4 >&2 || true
+            if [ "$(sha1 "$first/hashes.txt")" != "$(sha1 "$d/hashes.txt")" ]; then
+                echo "replay $name: run $run's frame hashes differ from run 1's, first at (run 1 | run $run):" >&2
+                awk 'NR == FNR { a[FNR] = $0; next } a[FNR] != $0 { print FNR ": " a[FNR] " | " $0; exit }' \
+                    "$first/hashes.txt" "$d/hashes.txt" >&2
                 same=no
             fi
-            if ! cmp -s "$first/out.wav" "$d/out.wav"; then
-                echo "replay $name: run $run's WAV differs from run 1's at byte $(cmp "$first/out.wav" "$d/out.wav" | awk '{print $5}')" >&2
+            if [ "$(sha1 "$first/out.wav")" != "$(sha1 "$d/out.wav")" ]; then
+                echo "replay $name: run $run's WAV differs from run 1's" >&2
                 same=no
             fi
             [ $same = yes ] || status=1

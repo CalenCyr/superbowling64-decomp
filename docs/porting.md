@@ -795,7 +795,8 @@ The port builds with clang on Linux (x86_64), Windows (x86_64, mingw-w64) and ma
 `port-linux-appimage` on Ubuntu 22.04 with SDL3 built from source, `port-windows`, and `port-macos` on `macos-15` and
 `macos-15-intel`), packages it (below), runs the attract mode headless for 60 seconds of retraces from an unpacked
 copy of the package with the baserom beside the game (the AppImage in `port-linux-appimage-test`, on Fedora 43 and
-Arch Linux), deletes the ROM, and uploads the package as an artifact; no ROM data is ever uploaded. A Release build is `-DCMAKE_BUILD_TYPE=Release`; a Debug
+Arch Linux), runs the scripted replays twice ("Replay check" below), deletes the ROM, and uploads the package as an
+artifact; no ROM data is ever uploaded. A Release build is `-DCMAKE_BUILD_TYPE=Release`; a Debug
 build has ASan and UBSan only on Linux (`SB64_SANITIZE`).
 
 - **Linux:** stage 1 above (Fedora: `clang cmake ninja-build SDL3-devel mesa-libGL-devel`).
@@ -821,8 +822,8 @@ stderr (and a packaged build's `sb64.log`) and, unless `SB64_HIDDEN` is set, in 
 `cmd`, or `$env:SB64_HIDDEN=1` in PowerShell). Settings, bindings, saves and screenshots go in the data folder
 ("Decisions"): the executable's folder when it is writable (a portable install), else `~/.local/share/sb64/`
 (Linux), `%APPDATA%\sb64\` (Windows) or `~/Library/Application Support/sb64/` (macOS). Text written by the port
-(frame hashes) is the same bytes on every host: the scripted replays give identical `SB64_FRAMEHASH` files on Linux
-and on Windows (under Wine).
+(frame hashes) is the same bytes on every host: with one OpenGL driver, the scripted replays give identical
+`SB64_FRAMEHASH` files on Linux and on Windows (under Wine).
 
 ### Packages
 
@@ -862,6 +863,38 @@ the game's folder, and the Windows job that `sb64.exe` is a GUI program. Using t
 - **Steam Deck:** in Desktop Mode, the same folder (for example `~/Games/SuperBowling64/`), the file made executable
   in Dolphin's Properties, then Steam's "Add a Non-Steam Game" with the AppImage; it then starts from Game Mode
   too, with the Deck's controls as a gamepad through Steam Input.
+
+### Replay check
+
+`port/test/replay/` holds two scripted replays, input timings only (`SB64_PRESS` files), and `replay.sh`, a POSIX sh
+runner (Linux, macOS, MSYS2's bash): `replay.sh <sb64> <rom.z64> <out-dir> [full|forest]` runs each headless under
+`SB64_FAST` with every setting at its default but `SB64_SCALE=1` (320x240 targets, which the software renderers of
+CI draw several times faster) and a save and settings folder of its own, and prints the frames shown,
+the SHA-1 of its `SB64_FRAMEHASH` file and the SHA-1 of its `SB64_WAV` recording. `full` is stage 4's game (title,
+menus, a one-player game to the results, 330 s of retraces, no Controller Pak); `forest` starts with a Controller Pak
+whose save (`forest-save.bin`, a 256-byte game note with every lane and character unlocked) lets it pick the forest
+lane (240 s). With `REPLAY_RUNS=n` each replay runs n times and every run must repeat the first byte for byte (the
+first differing frame-hash line is printed otherwise); `replay.sh --check expected.txt results.txt` compares the
+printed lines with `expected.txt`.
+
+What is compared, and why:
+
+- **Frame count and WAV: must equal `expected.txt` on every host.** They are the game's own work on the CPU: under
+  `SB64_FAST` a retrace comes whenever the game's threads are idle, so neither the host's speed nor its clock enters
+  the game (`osGetTime` is real time, but only the development scenes' CPU/RSP/RDP meters read it), and the sound,
+  mixed by the port's audio microcode replacement, follows every game event (throws, pins, menus, music). A
+  difference here is a difference in game logic or in the port's C code on that compiler or architecture.
+- **Frame hashes: each host must repeat itself (two runs), and are compared with the known renderers' only for
+  information.** They hash rendered pixels, which depend on the OpenGL driver: Mesa's radeonsi and llvmpipe give
+  different hashes for the same game, and Apple's renderer others again. `expected.txt` lists the known ones (radeonsi
+  first, the reference); a match is reported, a mismatch is reported as renderer-dependent and does not fail
+  (`FRAMES_MUST_MATCH=1` makes it fail, for a developer on a listed driver).
+
+CI runs both replays twice on each platform job (`port-linux`, `port-linux-appimage-test` on Fedora and Arch,
+`port-windows` with Mesa's llvmpipe, `port-macos` on arm64 and x86_64) from the unpacked package, fails the job on a
+frame count or WAV that differs from `expected.txt` or on a second run that differs from the first, and uploads the
+per-frame hash text (`replay-hashes-<job>`) so two hosts can be compared frame by frame (`diff`); the WAVs stay on
+the runner and are deleted with the ROM.
 
 ## Settings (implemented)
 
