@@ -14,7 +14,11 @@ static menuItem_t gs_subModeMenu[10] = {
     { -1, FILE_IMG_GS_MODE_MENU_0, 128, 8, 0xFF, SLIDE_NONE },
     { -1, FILE_IMG_GS_MODE_MENU_0, 192, 8, 0xFF, SLIDE_NONE },
     { -1, FILE_IMG_GS_MODE_MENU_0, 256, 8, 0xFF, SLIDE_NONE },
+#if VERSION_JP
+    { -1, FILE_IMG_GS_SUB_MODE_MENU_0, 88, 12, 0xFF, SLIDE_LEFT }, /* JP: placed for its own title image */
+#else
     { -1, FILE_IMG_GS_SUB_MODE_MENU_0, 52, 12, 0xFF, SLIDE_LEFT },
+#endif
     { 0, FILE_IMG_GS_SUB_MODE_MENU_1, 40, 56, 0xFF, SLIDE_LEFT },
     { 1, FILE_IMG_GS_SUB_MODE_MENU_2, 184, 56, 0xFF, SLIDE_RIGHT },
     { 2, FILE_IMG_GS_SUB_MODE_MENU_3, 112, 144, 0xFF, SLIDE_BOTTOM },

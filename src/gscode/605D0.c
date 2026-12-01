@@ -15,7 +15,11 @@ static menuItem_t gs_optionsMenu[20] = {
     { -1, FILE_IMG_GS_MODE_MENU_0, 128, 8, 0xFF, SLIDE_NONE },
     { -1, FILE_IMG_GS_MODE_MENU_0, 192, 8, 0xFF, SLIDE_NONE },
     { -1, FILE_IMG_GS_MODE_MENU_0, 256, 8, 0xFF, SLIDE_NONE },
+#if VERSION_JP
+    { -1, FILE_IMG_GS_OPTIONS_MENU_0, 108, 12, 0xFF, SLIDE_LEFT }, /* JP: placed for its own title image */
+#else
     { -1, FILE_IMG_GS_OPTIONS_MENU_0, 100, 12, 0xFF, SLIDE_LEFT },
+#endif
     { -1, FILE_MDL_GS_OPTIONS_MENU, 56, 64, 0xFF, SLIDE_BOTTOM },
     { 0, FILE_IMG_GS_OPTIONS_MENU_1, 73, 70, 0xFF, SLIDE_NONE },
     { 10, FILE_IMG_GS_OPTIONS_MENU_2, 184, 114, 0xFF, SLIDE_NONE },
