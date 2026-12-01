@@ -19,14 +19,22 @@ ap.add_argument("--build", default="build/jp")
 args = ap.parse_args()
 elf, mapfile = args.build + "/superbowling.elf", args.build + "/superbowling.map"
 
-# input .text ranges: (start, end, object)
-ranges = []
+# input .text ranges by output section (the overlays share their VRAM): {section: [(start, end, object)]}
+ranges, cur = {}, None
 for line in open(mapfile):
+    m = re.match(r"^(\.\w+)\s+0x", line)
+    if m:
+        cur = m.group(1)
     m = re.match(r"^ \.text\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)\s+(\S+)$", line.rstrip("\n"))
-    if m and int(m.group(2), 16):
+    if m and int(m.group(2), 16) and cur:
         a = int(m.group(1), 16)
-        ranges.append((a, a + int(m.group(2), 16), m.group(3)))
-ranges.sort()
+        ranges.setdefault(cur, []).append((a, a + int(m.group(2), 16), m.group(3)))
+secnames = {}
+for line in subprocess.run(["mips64-linux-gnu-readelf", "-SW", elf], capture_output=True, text=True,
+                           check=True).stdout.splitlines():
+    m = re.match(r"\s*\[\s*(\d+)\]\s+(\S+)", line)
+    if m:
+        secnames[int(m.group(1))] = m.group(2)
 
 orig = set()
 for ln in open("config/rules.txt"):
@@ -35,7 +43,7 @@ for ln in open("config/rules.txt"):
         orig.add(p[1])
 
 syms = subprocess.run(["mips64-linux-gnu-readelf", "-sW", elf], capture_output=True, text=True, check=True).stdout
-funcs, twins = {}, set()
+funcs, twins = set(), set()
 for line in syms.splitlines():
     p = line.split()
     if len(p) < 8 or not p[6].isdigit():
@@ -43,11 +51,11 @@ for line in syms.splitlines():
     if p[7].endswith(".NON_MATCHING"):
         twins.add(p[7][:-len(".NON_MATCHING")])
     elif p[3] == "FUNC" and int(p[2], 0) > 0:
-        funcs.setdefault(p[7], int(p[1], 16))
+        funcs.add((p[7], int(p[1], 16), secnames.get(int(p[6]))))
 
 
-def owner(addr):
-    for a, b, obj in ranges:
+def owner(addr, section):
+    for a, b, obj in ranges.get(section, []):
         if a <= addr < b:
             return obj
     return None
@@ -55,8 +63,8 @@ def owner(addr):
 
 counts = {"game": [0, 0, 0], "libultra": [0, 0, 0]}   # from source, JP asm in a shared unit, JP asm
 excluded = 0
-for name, addr in funcs.items():
-    obj = owner(addr)
+for name, addr, section in sorted(funcs):
+    obj = owner(addr, section)
     if obj is None or "/assets/" in obj:
         continue
     if name in orig:
