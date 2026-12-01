@@ -71,7 +71,8 @@ jobs:
   # (docs/porting.md, "Replay check": frame count, frame timing and WAV must equal expected.txt everywhere; each replay
   # runs twice and must repeat itself, pixel hashes included except on macOS arm64 (Apple's renderer); pixel hashes
   # against the known renderers' are reported, not required). The baserom is deleted afterwards. Only the package and
-  # the replays' per-frame hash text are uploaded; no ROM data, WAV or capture ever is.
+  # the replays' per-frame hash text are uploaded; no ROM data, WAV or capture ever is. The forest replay's save is
+  # written at test time by port/test/replay/forest-save.sh (POSIX sh: no Python on the runners' replay steps).
 
   # the build against the system's SDL3 on a current distribution, as a developer makes it: packaged as a tar.gz and
   # smoke-tested, not uploaded (players get the AppImage)

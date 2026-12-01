@@ -406,6 +406,12 @@ leave the matching build's bytes unchanged (`make gate`).
 - **Release file names follow the Decomp Buddy naming guide.** Every release file is named so the guide
   (<https://decompbuddy.com/developers/naming>) reads it as its platform alone ("Release file names"); the Intel
   packages became `x64` (`sb64-windows-x64.zip`, `sb64-macos-x64.zip`), and `check-release-names.py` keeps it so in CI.
+- **Replay saves are generated at test time; no save file is committed** (user ruling). The forest replay's
+  Controller Pak note is written by `port/test/replay/forest-save.sh` into the run's own save folder just before
+  the game starts, field by field from `saveData_t` (`include/boot.h`) with `Save_Checksum`'s sum computed by the
+  script; its bytes equal those of the file it replaced, so the reference results hold. That file,
+  `forest-save.bin`, was committed earlier and is still in the history: main is never force-pushed, so it is not
+  rewritten away.
 
 ## Staged plan (recommended)
 
@@ -900,8 +906,9 @@ draw several times faster than 640x480) and a save and settings folder of its ow
 shown, `timing` (the SHA-1 of its `SB64_FRAMEHASH` file without the pixel hashes: each frame's number and the
 retrace it was shown at), `wav` (the SHA-1 of its `SB64_WAV` recording) and `hashes` (the SHA-1 of the whole
 frame-hash file). `full` is stage 4's game (title, menus, a one-player game to the results, 330 s of retraces, no
-Controller Pak); `forest` starts with a Controller Pak whose save (`forest-save.bin`, a 256-byte game note with
-every lane and character unlocked) lets it pick the forest lane (240 s). With `REPLAY_RUNS=n` each replay runs n
+Controller Pak); `forest` starts with a Controller Pak whose save (a 256-byte game note with every lane and
+character unlocked, which `forest-save.sh` writes into the run's save folder: "Decisions") lets it pick the forest
+lane (240 s). With `REPLAY_RUNS=n` each replay runs n
 times and every run must repeat the first (the first differing frame-hash line is printed otherwise);
 `replay.sh --check expected.txt results.txt` compares the printed lines with `expected.txt`.
 

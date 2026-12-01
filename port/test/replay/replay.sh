@@ -4,7 +4,8 @@
 # frame-hash file (SB64_FRAMEHASH) without the pixel hashes (each frame's number and retrace: when the game showed
 # it), the SHA-1 of its sound (SB64_WAV) and the SHA-1 of the whole frame-hash file (rendered pixels).
 # Replays (default: all): full (title, menus, a one-player game to the results, no Controller Pak) and forest (the
-# same with a Controller Pak whose save unlocks every lane, the forest lane picked). Each runs with SB64_FAST (a
+# same with a Controller Pak whose save unlocks every lane, the forest lane picked; forest-save.sh writes that save
+# into the run's folder just before it starts: no save file is kept in the repository). Each runs with SB64_FAST (a
 # retrace whenever the game's threads are idle, so the run does not depend on the host's speed), every setting at its
 # default but SB64_SCALE=1 (320x240 targets: software renderers draw them quickly), and its own save and settings
 # folder in <out-dir>/<replay>/<run> (on Windows a relative <out-dir>, a path the game reads as it is).
@@ -88,7 +89,7 @@ for name in "$@"; do
         rm -rf "$d"
         mkdir -p "$d/saves"
         if [ $name = forest ]; then
-            cp "$here/forest-save.bin" "$d/saves/NBWE-port1.bin"
+            sh "$here/forest-save.sh" "$d/saves/NBWE-port1.bin"
         fi
         printf 'controller_pak = %s\n' "$pak" > "$d/input.cfg"
         if ! env SB64_INPUT="$d/input.cfg" SB64_SETTINGS="$d/settings.cfg" SB64_SAVES="$d/saves" SB64_HIDDEN=1 \

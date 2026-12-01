@@ -80,7 +80,7 @@ Nothing here changes code. The proposals at the end are follow-ups.
 | `port/package/README-linux.txt`, `README-appimage.txt`, `README-windows.txt`, `README-macos.txt` | 3 | Player-facing text for this game (ROM name and SHA-1, folders, controls); their structure is a template |
 | `port/package/sb64.svg` | 3 | The icon |
 | `port/test/replay/replay.sh` | 2 | Runs scripted replays headless under `SB64_FAST` and prints frames, a timing digest, a WAV digest and a pixel digest; `--check` holds them to `expected.txt`; `REPLAY_RUNS`, `REPLAY_PIXELS_MAY_VARY`, `FRAMES_MUST_MATCH`. Parameters: the replay names, the environment variable names |
-| `port/test/replay/full.txt`, `forest.txt`, `forest-save.bin`, `expected.txt` | 3 | This game's input scripts, a 256-byte save note that unlocks every lane, and the expected results |
+| `port/test/replay/full.txt`, `forest.txt`, `forest-save.sh`, `expected.txt` | 3 | This game's input scripts, the generator of a 256-byte save note that unlocks every lane (written at test time), and the expected results |
 
 ### Parameters everywhere
 
