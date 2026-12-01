@@ -68,9 +68,9 @@ jobs:
   # ---- native port (docs/porting.md, "Platforms"): a Release build per host, packaged for others to run by
   # port/package/package.sh before any ROM is on the runner, then smoke-tested from an unpacked copy: the attract mode
   # headless for 60 s of retraces with the baserom beside the game, then the scripted replays of port/test/replay
-  # (docs/porting.md, "Replay check": frame count and WAV must equal expected.txt everywhere; each replay runs twice and
-  # must repeat itself exactly, frame hashes included; frame hashes against the reference are reported, not required,
-  # since they are rendered pixels). The baserom is deleted afterwards. Only the package and the replays' per-frame hash
+  # (docs/porting.md, "Replay check": frame count, frame timing and WAV must equal expected.txt everywhere; each replay
+  # runs twice and must repeat itself, pixel hashes included except under Apple's software renderer; pixel hashes
+  # against the known renderers' are reported, not required). The baserom is deleted afterwards. Only the package and the replays' per-frame hash
   # text are uploaded; no ROM data, WAV or capture ever is.
 
   # the build against the system's SDL3 on a current distribution, as a developer makes it: packaged as a tar.gz and
@@ -388,10 +388,12 @@ jobs:
           echo "frames $(wc -l < smoke/hashes.txt), hashes $(shasum < smoke/hashes.txt | cut -c1-12)"
           grep -q "(portable)" smoke/sb64-macos-${{ matrix.arch }}/sb64.log
 
+      # Apple's software renderer (the runners have no GPU) draws a few frames differently from one run to the next: the
+      # second run's pixel hashes are counted, not required (docs/porting.md, "Replay check")
       - name: Replay
         run: |
           s=0; mkdir -p replay
-          env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH REPLAY_RUNS=2 port/test/replay/replay.sh \
+          env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH REPLAY_RUNS=2 REPLAY_PIXELS_MAY_VARY=1 port/test/replay/replay.sh \
             smoke/sb64-macos-${{ matrix.arch }}/SB64.app/Contents/MacOS/sb64 smoke/sb64-macos-${{ matrix.arch }}/rom.z64 replay > replay/results.txt || s=1
           cat replay/results.txt
           port/test/replay/replay.sh --check port/test/replay/expected.txt replay/results.txt || s=1

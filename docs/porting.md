@@ -867,34 +867,46 @@ the game's folder, and the Windows job that `sb64.exe` is a GUI program. Using t
 ### Replay check
 
 `port/test/replay/` holds two scripted replays, input timings only (`SB64_PRESS` files), and `replay.sh`, a POSIX sh
-runner (Linux, macOS, MSYS2's bash): `replay.sh <sb64> <rom.z64> <out-dir> [full|forest]` runs each headless under
-`SB64_FAST` with every setting at its default but `SB64_SCALE=1` (320x240 targets, which the software renderers of
-CI draw several times faster) and a save and settings folder of its own, and prints the frames shown,
-the SHA-1 of its `SB64_FRAMEHASH` file and the SHA-1 of its `SB64_WAV` recording. `full` is stage 4's game (title,
-menus, a one-player game to the results, 330 s of retraces, no Controller Pak); `forest` starts with a Controller Pak
-whose save (`forest-save.bin`, a 256-byte game note with every lane and character unlocked) lets it pick the forest
-lane (240 s). With `REPLAY_RUNS=n` each replay runs n times and every run must repeat the first byte for byte (the
-first differing frame-hash line is printed otherwise); `replay.sh --check expected.txt results.txt` compares the
-printed lines with `expected.txt`.
+runner (Linux, macOS, MSYS2's bash). `replay.sh <sb64> <rom.z64> <out-dir> [full|forest]` runs each headless under
+`SB64_FAST` with every setting at its default but `SB64_SCALE=1` (320x240 targets, which CI's software renderers
+draw several times faster than 640x480) and a save and settings folder of its own, and prints one line: the frames
+shown, `timing` (the SHA-1 of its `SB64_FRAMEHASH` file without the pixel hashes: each frame's number and the
+retrace it was shown at), `wav` (the SHA-1 of its `SB64_WAV` recording) and `hashes` (the SHA-1 of the whole
+frame-hash file). `full` is stage 4's game (title, menus, a one-player game to the results, 330 s of retraces, no
+Controller Pak); `forest` starts with a Controller Pak whose save (`forest-save.bin`, a 256-byte game note with
+every lane and character unlocked) lets it pick the forest lane (240 s). With `REPLAY_RUNS=n` each replay runs n
+times and every run must repeat the first (the first differing frame-hash line is printed otherwise);
+`replay.sh --check expected.txt results.txt` compares the printed lines with `expected.txt`.
 
 What is compared, and why:
 
-- **Frame count and WAV: must equal `expected.txt` on every host.** They are the game's own work on the CPU: under
-  `SB64_FAST` a retrace comes whenever the game's threads are idle, so neither the host's speed nor its clock enters
-  the game (`osGetTime` is real time, but only the development scenes' CPU/RSP/RDP meters read it), and the sound,
-  mixed by the port's audio microcode replacement, follows every game event (throws, pins, menus, music). A
-  difference here is a difference in game logic or in the port's C code on that compiler or architecture.
-- **Frame hashes: each host must repeat itself (two runs), and are compared with the known renderers' only for
-  information.** They hash rendered pixels, which depend on the OpenGL driver: Mesa's radeonsi and llvmpipe give
-  different hashes for the same game, and Apple's renderer others again. `expected.txt` lists the known ones (radeonsi
-  first, the reference); a match is reported, a mismatch is reported as renderer-dependent and does not fail
-  (`FRAMES_MUST_MATCH=1` makes it fail, for a developer on a listed driver).
+- **Frames, timing and WAV: must equal `expected.txt` on every host, and repeat from run to run.** They are the
+  game's own work on the CPU: under `SB64_FAST` a retrace comes whenever the game's threads are idle, so neither the
+  host's speed nor its clock enters the game (`osGetTime` is real time, but only the development scenes' CPU, RSP
+  and RDP meters read it); which frame is shown at which retrace follows the game's logic, and the sound, mixed by
+  the port's audio code, follows every game event (throws, pins, menus, music). A difference here is a difference
+  in game logic, or in the port's C code on that compiler or architecture.
+- **Pixel hashes: each host must repeat itself, and are compared with the known renderers' only for information.**
+  They hash rendered pixels, which depend on the OpenGL driver and its version: radeonsi, llvmpipe with LLVM 21
+  (Fedora 43) and llvmpipe with LLVM 23 (Arch Linux, Fedora 45 and MSYS2's Mesa on Windows,
+  the same bytes on all three) all differ. `expected.txt` lists the known ones; a match is reported, a mismatch is reported as
+  renderer-dependent and does not fail (`FRAMES_MUST_MATCH=1` makes it fail, for a developer on a listed driver).
+  Apple's software renderer, which CI's macOS runners use (they have no GPU), does not always repeat itself: on
+  arm64 the second run of a build differs from the first in a few scattered frames (62 to 84 of 9899 in `full`, 5
+  to 12 of 7199 in `forest`), the same frames with the same two hashes on two runners (frame 1591: `93617DD9733AF2A3` in
+  the first run, `2ABFFE52EBBBF2A3` in the second), while frames, timing and WAV stay identical to each other and to
+  Linux, and a third and fourth run gave identical pixels; on x86_64 both runs were identical. That is the renderer's
+  state (most likely its shaders, compiled anew in the first run and cached after it), not the game's. So on macOS (`REPLAY_PIXELS_MAY_VARY=1`)
+  differing pixel hashes are counted and printed, not failed. It is also why the 60-second attract-mode smoke
+  test's frame hashes differed from run to run on macOS arm64; the smoke test's differences between Linux hosts are
+  those of llvmpipe's versions (Fedora 43's LLVM 21 against Arch's and MSYS2's LLVM 23).
 
 CI runs both replays twice on each platform job (`port-linux`, `port-linux-appimage-test` on Fedora and Arch,
-`port-windows` with Mesa's llvmpipe, `port-macos` on arm64 and x86_64) from the unpacked package, fails the job on a
-frame count or WAV that differs from `expected.txt` or on a second run that differs from the first, and uploads the
-per-frame hash text (`replay-hashes-<job>`) so two hosts can be compared frame by frame (`diff`); the WAVs stay on
-the runner and are deleted with the ROM.
+`port-windows` with Mesa's llvmpipe, `port-macos` on arm64 and x86_64) from the unpacked package after the smoke
+test, fails the job on frames, timing or WAV that differ from `expected.txt`, or on a second run that does not
+repeat the first, and uploads the per-frame hash text (`replay-hashes-<job>`) so two hosts can be compared frame by
+frame; the WAVs stay on the runner and are deleted with the ROM. The step takes about 2 minutes on Linux and 20 to 30
+minutes on Windows (llvmpipe) and on the macOS runners (6 to 10 frames a second).
 
 ## Settings (implemented)
 

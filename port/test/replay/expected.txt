@@ -1,8 +1,9 @@
 # The scripted replays' expected results (replay.sh, docs/porting.md "Replay check"):
-#   <replay> frames <frames shown> wav <SHA-1 of the WAV> hashes <SHA-1 of the frame-hash file>...
-# The frame count and the WAV are the game's own work (logic, sound) and must be the same on every host. The frame
-# hashes are of rendered pixels, so they depend on the OpenGL driver; those listed are the ones known: Mesa radeonsi
-# (the reference, AMD Radeon 780M) first, then Mesa llvmpipe with LLVM 23 (Fedora 45, Arch Linux, MSYS2's Mesa on
-# Windows). All at SB64_SCALE=1 (320x240 targets).
-full frames 9899 wav 3495338c176ffe24528be9f06db58eb2539a1c44 hashes 094d11a04bfcad98cca1a70ba9ed32272e8e2cd7 e14aebe5ab9b74ae546460ff15aef4cfdbe8317c
-forest frames 7199 wav d38f4cd7d3eb8c7a9ab301b9a2c86dab97ff69b2 hashes 10059c4ac4985e8bdd39ea08c2d42af3e78e67e0 f3aa76a7824a7e2de93e8cb51502e48a57b10297
+#   <replay> frames <frames shown> timing <SHA-1> wav <SHA-1> hashes <SHA-1>...
+# frames, timing (each frame's number and retrace) and wav are the game's own work (logic, sound) and must be the same
+# on every host. hashes (the frame-hash file, rendered pixels included) depend on the OpenGL driver; those listed are
+# the ones known, at SB64_SCALE=1: Mesa radeonsi (the reference, AMD Radeon 780M), Mesa llvmpipe with LLVM 23 (Fedora
+# 45, Arch Linux, MSYS2's Mesa on Windows), llvmpipe with LLVM 21 (Fedora 43). Apple's software renderer (CI's macOS
+# runners) does not repeat its own pixels from run to run, so it has none.
+full frames 9899 timing 69a4b3dab616af338ee058a35e58b10406889766 wav 3495338c176ffe24528be9f06db58eb2539a1c44 hashes 094d11a04bfcad98cca1a70ba9ed32272e8e2cd7 e14aebe5ab9b74ae546460ff15aef4cfdbe8317c 3dde2a45df92c68708b287cfe8358930eaeb5c7a
+forest frames 7199 timing 4c77ffe85469cbacd07cabb284cabe3456f32ac6 wav d38f4cd7d3eb8c7a9ab301b9a2c86dab97ff69b2 hashes 10059c4ac4985e8bdd39ea08c2d42af3e78e67e0 f3aa76a7824a7e2de93e8cb51502e48a57b10297 782d4c28c8e125db993ff44067a653ef69ba5024
