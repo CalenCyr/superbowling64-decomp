@@ -1063,8 +1063,8 @@ function that names it first, then its order there.
 #define FILE_IMG_RS_PIN_DIAGRAM_SECOND           FILE_NUM( 0x089C, 0x085E )
 
 /* RS_DrawPinDiagrams (rscode/56FF0.c) */
-#define FILE_IMG_RS_PIN_PAGE_0                   FILE_NUM( 0x089A, 0x09EE )  /* JP: the counterpart of the US page-1 image: JP swaps the pages */
-#define FILE_IMG_RS_PIN_PAGE_1                   FILE_NUM( 0x089B, 0x09EF )  /* JP: the counterpart of the US page-0 image: JP swaps the pages */
+#define FILE_IMG_RS_PIN_PAGE_0                   FILE_NUM( 0x089A, 0x09EF )
+#define FILE_IMG_RS_PIN_PAGE_1                   FILE_NUM( 0x089B, 0x09EE )
 
 /* RS_DuelResults (rscode/56FF0.c) */
 #define FILE_IMG_RS_DUEL_RESULTS_0               FILE_NUM( 0x0871, 0x0B04 )

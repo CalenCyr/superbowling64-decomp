@@ -459,9 +459,6 @@ RS_Menu
 Menu of two choices: leave the results, or RS_MenuConfirm's; B goes back to the page it came from.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_Menu);
-#else
 void RS_Menu( void ) {
     u16 images[2] = { FILE_IMG_RS_MENU_0, FILE_IMG_RS_MENU_1 };
 
@@ -474,7 +471,7 @@ void RS_Menu( void ) {
         rs_menuChoice = 1;
     }
     RS_DrawChoices( rs_menuChoice, images, 0x68, 0x50, 0x10 );
-    Draw_ImageScaled( rs_menuChoice ? 0x84C : 0x84B, 0x98, 0x68, rs_boxAlpha + 0x40, 1.0f, 1.0f );
+    Draw_ImageScaled( rs_menuChoice ? FILE_IMG_GS_PLAYER_SETUP_4 : FILE_IMG_GS_PLAYER_SETUP_5, 0x98, 0x68, rs_boxAlpha + 0x40, 1.0f, 1.0f );
     if ( ( rs_buttonsPressed & B_BUTTON ) && rs_returnState != RS_Menu ) {
         Sound_PlaySe( 2, 0 );
         rs_menuChoice = 0;
@@ -496,7 +493,6 @@ void RS_Menu( void ) {
         }
     }
 }
-#endif
 
 /*
 ================
@@ -569,9 +565,6 @@ RS_DrawPinDiagrams
 Pin diagrams of every player's frames at (x, y), in teams in sub-mode 1; C left and right turn the page.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_DrawPinDiagrams);
-#else
 void RS_DrawPinDiagrams( s16 x, s16 y ) {
     s16 rowX;
     s16 pageX;
@@ -624,11 +617,10 @@ void RS_DrawPinDiagrams( s16 x, s16 y ) {
         if ( rs_pinPage ) {
             rowX = pageX;
         }
-        Draw_ImageScaled( rs_pinPage ? 0x84C : 0x84B, rowX, y + 4, rs_boxAlpha + 0x40, 1.0f, 1.0f );
+        Draw_ImageScaled( rs_pinPage ? FILE_IMG_GS_PLAYER_SETUP_4 : FILE_IMG_GS_PLAYER_SETUP_5, rowX, y + 4, rs_boxAlpha + 0x40, 1.0f, 1.0f );
         y += rs_modeArg == 1 ? 0x38 : 0x1C;
     }
 }
-#endif
 
 /*
 ================
