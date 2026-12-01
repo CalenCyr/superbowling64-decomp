@@ -15,12 +15,12 @@ jobs:
     env:
       VERSION: us
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - name: Fetch baserom
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: CalenCyr/superbowling64-baserom
           ssh-key: ${{ secrets.BASEROM_DEPLOY_KEY }}
@@ -35,7 +35,7 @@ jobs:
           echo "56937a9e9536af55ebed06480413265848c4a04a  rom.z64" | sha1sum -c
           if [ -f baserom.jp.z64 ]; then echo "faa5ffdffec1fa56125130becb6e150032c6923e  baserom.jp.z64" | sha1sum -c; fi
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -70,7 +70,7 @@ jobs:
           tools/objdiff/objdiff-cli report generate -o build/$VERSION/report.json
           python3 tools/progress.py build/$VERSION/report.json
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.VERSION }}_report
           path: build/${{ env.VERSION }}/report.json
@@ -93,7 +93,7 @@ jobs:
       - name: Install tools
         run: dnf install -y git clang cmake ninja-build binutils tar gzip SDL3-devel mesa-libGL-devel mesa-dri-drivers xorg-x11-server-Xvfb xorg-x11-xauth findutils
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -106,7 +106,7 @@ jobs:
         run: port/package/package.sh linux build-port dist
 
       - name: Fetch baserom
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: CalenCyr/superbowling64-baserom
           ssh-key: ${{ secrets.BASEROM_DEPLOY_KEY }}
@@ -134,7 +134,7 @@ jobs:
         if: always()
         run: rm -rf smoke baserom replay/*/*/out.wav
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: replay-hashes-linux
@@ -163,7 +163,7 @@ jobs:
             wayland-protocols libdecor-0-dev libpulse-dev libasound2-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev \
             libdrm-dev libgbm-dev libgles-dev libibus-1.0-dev
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -188,7 +188,7 @@ jobs:
       - name: Package
         run: port/package/package.sh appimage build-port dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sb64-linux-x86_64.AppImage
           path: |
@@ -218,18 +218,18 @@ jobs:
       - name: Install tools
         run: ${{ matrix.install }}
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: port/test/replay
           path: src
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: sb64-linux-x86_64.AppImage
           path: smoke
 
       - name: Fetch baserom
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: CalenCyr/superbowling64-baserom
           ssh-key: ${{ secrets.BASEROM_DEPLOY_KEY }}
@@ -260,7 +260,7 @@ jobs:
         if: always()
         run: rm -rf smoke baserom replay/*/*/out.wav
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: replay-hashes-appimage-${{ matrix.name }}
@@ -287,7 +287,7 @@ jobs:
             mingw-w64-ucrt-x86_64-sdl3
             mingw-w64-ucrt-x86_64-mesa
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -302,7 +302,7 @@ jobs:
           objdump -p build-port/sb64.exe | grep -q "Subsystem.*(Windows GUI)"
 
       - name: Fetch baserom
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: CalenCyr/superbowling64-baserom
           ssh-key: ${{ secrets.BASEROM_DEPLOY_KEY }}
@@ -338,14 +338,14 @@ jobs:
         if: always()
         run: rm -rf smoke baserom replay/*/*/out.wav
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: replay-hashes-windows
           path: replay/*/*/hashes.txt
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sb64-windows-x64
           path: dist/sb64-windows-x64.zip
@@ -365,7 +365,7 @@ jobs:
       - name: Install tools
         run: brew install sdl3 ninja
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -381,7 +381,7 @@ jobs:
         run: python3 port/package/check-release-names.py macos dist/sb64-macos-*.zip
 
       - name: Fetch baserom
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: CalenCyr/superbowling64-baserom
           ssh-key: ${{ secrets.BASEROM_DEPLOY_KEY }}
@@ -417,14 +417,14 @@ jobs:
         if: always()
         run: rm -rf smoke baserom replay/*/*/out.wav
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: replay-hashes-macos-${{ matrix.arch }}
           path: replay/*/*/hashes.txt
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sb64-macos-${{ matrix.arch }}
           path: dist/sb64-macos-${{ matrix.arch }}.zip
@@ -435,9 +435,9 @@ jobs:
     needs: port-macos
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: sb64-macos-*
           path: in
@@ -466,7 +466,7 @@ jobs:
           test $status = 1 && grep -q "cannot open the ROM" smoke/err.txt
           rm -rf smoke
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sb64-macos-universal
           path: dist/sb64-macos-universal.zip
