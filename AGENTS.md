@@ -16,15 +16,15 @@ This file is project-independent. Fill in the **Project adapter** section once p
 
 | verb | meaning | this project's command |
 |---|---|---|
-| `build` | compile every unit, compare every annotated function | `make` (then `make report` for per-function status) |
+| `build` | compile every unit, compare every annotated function | `make` (then `make report` for per-function status); `make VERSION=jp` builds JP (see Versions) |
 | `match <unit>` | compile and compare one unit quickly (the inner loop) | `make build/src/<unit>.o && python3 tools/fdiff.py build/src/<unit>.o <func>` |
 | `diff <function>` | side-by-side disassembly: compiled vs retail | `make diff UNIT=src/<unit> FUNC=<func>` (text); `tools/objdiff/objdiff-cli diff -u src/<unit> <func>` (TUI) |
-| `report` | refresh the progress report (objdiff or similar) | `make report` (objdiff 3.8.2; targets are `expected/`, refreshed by `make expected` only on a green gate) |
-| `gate` | the checks that must stay green before a commit or merge | `make gate` (about 2 s): deletes `build/`, rebuilds, checks SHA-1 `56937a9e9536af55ebed06480413265848c4a04a`; success line starts `GATE OK` |
+| `report` | refresh the progress report (objdiff or similar) | `make report` (objdiff 3.8.2; targets are `expected/`, refreshed by `make expected` only on a green gate); US only. `make report VERSION=jp` prints JP's split by source (`tools/version_report.py`: shared C, ultralib, JP asm) |
+| `gate` | the checks that must stay green before a commit or merge | `make gate` (about 2 s): deletes `build/`, rebuilds, checks SHA-1 `56937a9e9536af55ebed06480413265848c4a04a`; success line starts `GATE OK`. With `baserom.jp.z64`, also `make split VERSION=jp && make gate VERSION=jp` (deletes `build/jp/`, checks SHA-1 `faa5ffdffec1fa56125130becb6e150032c6923e`) |
 | `disasm` / `xref` / `class` | retail assembly, callers and callees, vtable and hierarchy evidence | `make split` (splat) → `asm/`, `assets/` |
 | `permute <function>` | the permuter, if there is one | `tools/permute.sh <unit> <func> [permuter.py args]` (decomp-permuter, submodule `tools/decomp-permuter`; e.g. `tools/permute.sh gscode/5EC00 GS_TeamSelect -j8 --best-only`). Imports the unit with `NON_MATCHING` defined and its Makefile `-O` level into ignored `nonmatchings/<func>/`; Python deps (`toml`, `Levenshtein`) go in an ignored `.permuter-venv/` made on first use. An explicit `inline` the draft lacks must be added to the work copy's `base.c`. Only the target function is disassembled for scoring (the work copy keeps the whole unit); several imports may run at once. `timeout` on a run does not stop the permuter's worker processes: kill them by PID afterwards. Scores include a constant penalty where splat names an interior address (`D_8005C0D4` for `cont_noteGameName[12]`), so a true match can score above 0 |
-| `merge` / `permute-batch` | merge a worker lane after all checks; run the permuter unattended | `tools/merge-lane.sh <worktree> <branch>` (rebase, split, gate, `make sigscan-check`, rules, tool tests, SDK scan, ff-merge, gate, `make expected`; one summary line; no push). `tools/permute-batch.sh <minutes> <jobs> <unit>:<func>...` (each function in its own process group, killed after the time; best scores in ignored `nonmatchings/batch-report.txt`; output is a clue, never source) |
-| `rules [<unit>]` | the rule checker: [match] findings (`MATCH-PENDING`) and advisory findings (naming, readability) | `make rules [UNIT=src/<unit>]` (`tools/rules.py`; `--report report.json` limits MATCH-PENDING to exact functions, `--json` feeds `make report`'s headline; allow list `config/rules.txt`; its tests: `make rules-test`). It can't see Section F patterns that need the reader test (see its docstring) |
+| `merge` / `permute-batch` | merge a worker lane after all checks; run the permuter unattended | `tools/merge-lane.sh <worktree> <branch>` (rebase, split, gate, the JP split and gate when `baserom.jp.z64` is in the main checkout (otherwise a one-line note), `make sigscan-check`, rules, tool tests, SDK scan, ff-merge, gate and JP gate, `make expected`; one summary line; no push). `tools/permute-batch.sh <minutes> <jobs> <unit>:<func>...` (each function in its own process group, killed after the time; best scores in ignored `nonmatchings/batch-report.txt`; output is a clue, never source) |
+| `rules [<unit>]` | the rule checker: [match] findings (`MATCH-PENDING`) and advisory findings (naming, readability) | `make rules [UNIT=src/<unit>]` (`tools/rules.py`; shared source is checked once, and a `#if VERSION_JP` INCLUDE_ASM counts as JP-only, never parked; `--report report.json` limits MATCH-PENDING to exact functions, `--json` feeds `make report`'s headline; allow list `config/rules.txt`; its tests: `make rules-test`). It can't see Section F patterns that need the reader test (see its docstring) |
 | `rename <type> <member>` | rename a struct member and exactly its accesses through that type (compiler-driven: the build's "no member named" errors, plain and `-DNON_MATCHING`, locate the sites) | `python3 tools/rename_member.py TYPE OLD NEW [--note "invented: ..."] [--dry-run]` (appends the `config/names.txt` line; updates `TYPE.OLD` in comments; refuses an access spelled through a macro body and restores every file; its test: `make rename-test`); `make gate` afterwards |
 
 Also record:
@@ -146,6 +146,43 @@ Also record:
 - **Reference sources:** surviving original source, SDKs, sibling games or engines, and how far each is trusted.
 - **Policies:** whether running the game or using a decompiler is allowed, where generated output goes, and
   the commit message style.
+
+## Versions
+
+Two retail ROMs build from one source tree. US is the default everywhere; every tool that names `build/`, `asm/` or
+objdiff measures US.
+
+| | US (default) | JP |
+|---|---|---|
+| ROM file (git-ignored, never committed) | `rom.z64`, NBWE | `baserom.jp.z64`, NBWJ revision 0 |
+| SHA-1 | `56937a9e9536af55ebed06480413265848c4a04a` | `faa5ffdffec1fa56125130becb6e150032c6923e` |
+| splat config, symbols | `superbowling.yaml`, `symbol_addrs.txt`, `reloc_addrs.txt`, `undefined_syms.txt` | `superbowling.jp.yaml`, `config/jp/` |
+| splat output (ignored) | `asm/`, `assets/` | `ver/jp/asm/`, `ver/jp/assets/`, `ver/jp/undefined_*_auto.txt` |
+| build | `make`, `make gate` into `build/` | `make split VERSION=jp`, `make VERSION=jp`, `make gate VERSION=jp` into `build/jp/` |
+| C macro | `-DVERSION_US=1` | `-DVERSION_JP=1` |
+| libultra | 2.0K (ultralib `VERSION=K`) | 2.0I with Nintendo's patch members (below) |
+
+- **The macro.** The shared source spells a difference as `#if VERSION_JP` (undefined, so 0, outside a JP build: the
+  port and the tools see US). A function whose JP bytes differ is `#if VERSION_JP` / `INCLUDE_ASM("asm/nonmatchings/
+  <unit>", Name);` / `#else` / US's C / `#endif`, with its header comment above the block; rodata that JP's asm
+  functions share is a JP-only `INCLUDE_RODATA` there. INCLUDE_ASM paths are spelt `asm/...` for both versions:
+  `include/include_asm.h` prefixes `ver/jp/` in a JP build. A JP build compiles only the units
+  `superbowling.jp.yaml` links as C; the rest of JP is asm from `ver/jp/asm/`.
+- **JP map.** main: ROM 0x1050-0x3C180 at 0x80025C50 (entry 0x1000-0x1050), bss 0x80060D80, 0xA91E0 bytes; fat
+  0x3C180 (0x80109F60); knstatic 0x3C350 (0x8010A130); the RDP FIFO at 0x8010A230; the overlay slot at 0x80112230:
+  gacode 0x3C450-0x56EB0, rscode 0x56EB0-0x58E10, gscode 0x58E10-0x67340, cacode 0x67340-0x6A620, pvcode
+  0x6A620-0x6BA60, mgcode 0x6BA60-0x6BE40, opcode 0x6BE40-0x6DC20; assets idx 0x6DC20, str 0x76570, bgmptr
+  0x3D1CA0, bgmwbk 0x3D69A0, septr 0x4D3D40, sewbk 0x4D7270, bfx 0x651680, pad 0x652880. The game units keep US's
+  boundaries and names; `config/jp/symbol_addrs.txt` gives US's names at their JP addresses.
+- **JP libultra.** The header says 2.0I; the linked members are 2.0I's with the patch files: ultralib's 2.0J sources
+  reproduce the patched members and its 2.0I sources the members `config/jp/libultra_2.0I.txt` lists (the Makefile
+  merges the two archives into `build/jp/ultralib/libgultra_rom.a`). Seven pfs and controller-pak members
+  (pfsfilestate, pfsnumfiles, pfsreadwritefile, pfssearchfile, contramread, contramwrite, pfschecker) match no
+  ultralib build and are asm (`ver/jp/asm/libultra/`).
+- **Asset file numbers differ.** JP's str/idx files are numbered differently, so code and tables that name a file
+  by number (`Cache_GetFile( 0x9CE, ... )`, image tables) differ between the versions.
+- **Gating both.** `make gate` and `make gate VERSION=jp` (after `make split VERSION=jp`); `tools/merge-lane.sh`
+  runs both when `baserom.jp.z64` is in the main checkout, and CI's build job when the baserom repository holds it.
 
 ## Objective and scores
 

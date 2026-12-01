@@ -30,8 +30,10 @@ jobs:
       - name: Place baserom
         run: |
           mv baserom/rom.z64 rom.z64
+          if [ -f baserom/baserom.jp.z64 ]; then mv baserom/baserom.jp.z64 baserom.jp.z64; fi
           rm -rf baserom
           echo "56937a9e9536af55ebed06480413265848c4a04a  rom.z64" | sha1sum -c
+          if [ -f baserom.jp.z64 ]; then echo "faa5ffdffec1fa56125130becb6e150032c6923e  baserom.jp.z64" | sha1sum -c; fi
 
       - uses: actions/setup-python@v5
         with:
@@ -52,6 +54,14 @@ jobs:
         run: |
           make split
           make CROSS=mips-linux-gnu- expected
+
+      # the JP version (AGENTS.md, "Versions"), when the baserom repository holds its ROM
+      - name: JP split and gate
+        run: |
+          if [ ! -f baserom.jp.z64 ]; then echo "no baserom.jp.z64 in the baserom repository: JP gate skipped"; exit 0; fi
+          make split VERSION=jp
+          make CROSS=mips-linux-gnu- gate VERSION=jp
+          make CROSS=mips-linux-gnu- report VERSION=jp
 
       - name: Progress report
         run: |

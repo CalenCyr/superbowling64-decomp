@@ -1,3 +1,8 @@
+# Super Bowling (Japan, NBWJ revision 0): the JP version's splat config (AGENTS.md, "Versions").
+# Segments and units follow superbowling.yaml's (US): a `c` unit builds from the shared src/<unit>.c with
+# -DVERSION_JP=1, an `asm` unit from JP's splat output in ver/jp/asm/. main's .rodata has 51F0's (Mem_Alloc's assert
+# strings, absent in US). libultra: members of build/jp/ultralib/libgultra_rom.a (2.0J's, with 2.0I's for
+# config/jp/libultra_2.0I.txt) at their JP addresses; the members still asm are `asm, libultra/<member>`.
 name: Super Bowling (Japan)
 sha1: faa5ffdffec1fa56125130becb6e150032c6923e
 options:

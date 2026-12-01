@@ -136,10 +136,16 @@ expected: gate
 objdiff.json: $(C_FILES) $(LIBULTRA) superbowling.yaml tools/objdiff_config.py config/rules.txt
 	python3 tools/objdiff_config.py
 
+ifeq ($(VERSION),us)
 report: all objdiff.json
 	$(OBJDIFF) report generate -o report.json
 	-python3 tools/rules.py --no-advisory --report report.json --json $(BUILD)/rules.json > /dev/null
 	python3 tools/progress.py report.json --rules $(BUILD)/rules.json
+else
+# another version: which source each linked function is built from (objdiff measures US)
+report: all
+	python3 tools/version_report.py --build $(BUILD)
+endif
 
 # Shiftability: relink the built objects with SHIFT bytes inserted after AFTER (default: main's first C unit's
 # .text) into build/shift/, and check that every reference moved with its target (tools/shift_test.py). Opt-in; the

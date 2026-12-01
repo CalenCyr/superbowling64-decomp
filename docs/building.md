@@ -11,6 +11,7 @@ Linux (or WSL) with `make`, `git`, `curl` and Python 3 (CI uses 3.12).
 | what | where it goes | notes |
 |---|---|---|
 | retail ROM, Super Bowling 64 (USA, `NBWE`) | `rom.z64` | big-endian (`.z64`) byte order; SHA-1 `56937a9e9536af55ebed06480413265848c4a04a` |
+| optional: retail ROM, Super Bowling (Japan, `NBWJ`) | `baserom.jp.z64` | for the JP version only (AGENTS.md, "Versions"); SHA-1 `faa5ffdffec1fa56125130becb6e150032c6923e` |
 | KMC GCC 2.7.2 and KMC binutils 2.6 | `tools/gcc_2.7.2/` | decompals builds of the N64 SDK compiler and assembler (see below) |
 | MIPS binutils (`ld`, `as`, `objcopy`, `objdump`) | on `PATH` | `mips64-linux-gnu-*` by default; Fedora: `binutils-mips64-linux-gnu` |
 | splat and its disassembler | Python packages | `splat64[mips]`; CI pins `splat64==0.41.0 spimdisasm==1.41.0 rabbitizer==1.16.2 n64img==0.3.3 crunch64==0.6.2 pygfxd==1.0.5` |
@@ -51,6 +52,8 @@ make expected   # copy the green build to expected/, the target that diffs and o
 ```
 
 `make split` reads `superbowling.yaml` and `symbol_addrs.txt`. It never overwrites an existing file in `src/`.
+The JP version builds the same way with `VERSION=jp` (`make split VERSION=jp`, `make gate VERSION=jp`), into
+`build/jp/` from `superbowling.jp.yaml` and `config/jp/`; AGENTS.md, "Versions", has its contract.
 
 ## Commands
 
