@@ -8,13 +8,20 @@
  */
 #if !defined(M2CTX) && !defined(PERMUTER) && !defined(NO_INCLUDE_ASM)
 
+/* A version's asm (AGENTS.md, "Versions"): US's is under asm/, JP's under ver/jp/asm/; FOLDER is spelt asm/... for both. */
+#if VERSION_JP
+#define INCLUDE_ASM_ROOT "ver/jp/"
+#else
+#define INCLUDE_ASM_ROOT ""
+#endif
+
 #ifndef INCLUDE_ASM
 #define INCLUDE_ASM(FOLDER, NAME) \
     __asm__( \
         ".section .text\n" \
         "    .set noat\n" \
         "    .set noreorder\n" \
-        "    .include \"" FOLDER "/" #NAME ".s\"\n" \
+        "    .include \"" INCLUDE_ASM_ROOT FOLDER "/" #NAME ".s\"\n" \
         "    .set reorder\n" \
         "    .set at\n" \
     )
@@ -23,7 +30,7 @@
 #define INCLUDE_RODATA(FOLDER, NAME) \
     __asm__( \
         ".section .rodata\n" \
-        "    .include \"" FOLDER "/" #NAME ".s\"\n" \
+        "    .include \"" INCLUDE_ASM_ROOT FOLDER "/" #NAME ".s\"\n" \
         ".section .text" \
     )
 #endif

@@ -1,6 +1,7 @@
-# Versions (AGENTS.md, "Versions"): VERSION=us (the default: build/, asm/, assets/) or VERSION=jp (build/jp/, asm/jp/,
-# assets/jp/, superbowling.jp.yaml and config/jp/). The C defines VERSION_US or VERSION_JP to 1, so the shared
-# source spells a difference as `#if VERSION_JP`.
+# Versions (AGENTS.md, "Versions"): VERSION=us (the default: build/, asm/, assets/) or VERSION=jp (build/jp/, the
+# splat output in ver/jp/asm/ and ver/jp/assets/, superbowling.jp.yaml and config/jp/). The C defines VERSION_US or
+# VERSION_JP to 1, so the shared source spells a difference as `#if VERSION_JP` (include/include_asm.h then takes
+# INCLUDE_ASM's asm/... paths from ver/jp/).
 VERSION  ?= us
 BASENAME := superbowling
 ifeq ($(VERSION),us)
@@ -18,10 +19,10 @@ BUILD    := build/jp
 YAML     := $(BASENAME).jp.yaml
 LD_SCRIPT := $(BASENAME).jp.ld
 SHA1     := faa5ffdffec1fa56125130becb6e150032c6923e
-ASM_DIR  := asm/jp
-ASSET_DIR := assets/jp
+ASM_DIR  := ver/jp/asm
+ASSET_DIR := ver/jp/assets
 UNDEF_SYMS := config/jp/undefined_syms.txt
-AUTO_DIR := asm/jp/
+AUTO_DIR := ver/jp/
 VERSION_DEFINE := -DVERSION_JP=1
 else
 $(error VERSION must be us or jp)
@@ -72,11 +73,14 @@ $(LIBULTRA): $(call ultralib_a,I) $(call ultralib_a,J) config/jp/libultra_2.0I.t
 	mv $@.tmp $@
 endif
 
-# asm/jp/ and assets/jp/ are JP's splat output (asm/ and assets/ US's); a US build leaves them out
-OTHER_VERSIONS := $(if $(filter us,$(VERSION)),-not -path '*/jp/*')
-S_FILES   := $(shell find $(ASM_DIR) -name '*.s' -not -path '$(ASM_DIR)/nonmatchings/*' $(OTHER_VERSIONS) 2>/dev/null)
+S_FILES   := $(shell find $(ASM_DIR) -name '*.s' -not -path '$(ASM_DIR)/nonmatchings/*' 2>/dev/null)
+# JP compiles only the units its splat config links as C (the rest of src/ is US-only C, asm in JP)
+ifeq ($(VERSION),us)
 C_FILES   := $(shell find src -name '*.c' 2>/dev/null)
-BIN_FILES := $(shell find $(ASSET_DIR) -name '*.bin' $(OTHER_VERSIONS) 2>/dev/null)
+else
+C_FILES   := $(sort $(patsubst $(BUILD)/%.o,%.c,$(shell grep -o '$(BUILD)/src/[A-Za-z0-9_/]*\.o' $(LD_SCRIPT) 2>/dev/null)))
+endif
+BIN_FILES := $(shell find $(ASSET_DIR) -name '*.bin' 2>/dev/null)
 O_FILES   := $(S_FILES:%.s=$(BUILD)/%.o) $(C_FILES:%.c=$(BUILD)/%.o) $(BIN_FILES:%.bin=$(BUILD)/%.o)
 
 .PHONY: all split gate clean expected report diff rules rules-test rename-test shift-test assets-check assets-test mod mod-test n64crc-test equiv equiv-test sigdb sigscan-test sigscan-check FORCE

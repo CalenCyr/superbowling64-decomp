@@ -9,8 +9,8 @@ options:
   compiler: KMC
 
   build_path: build/jp
-  asm_path: asm/jp
-  asset_path: assets/jp
+  asm_path: ver/jp/asm
+  asset_path: ver/jp/assets
   src_path: src
   lib_path: build/jp/ultralib
 
@@ -30,8 +30,8 @@ options:
   reloc_addrs_path:
     - config/jp/reloc_addrs.txt
 
-  undefined_funcs_auto_path: asm/jp/undefined_funcs_auto.txt
-  undefined_syms_auto_path: asm/jp/undefined_syms_auto.txt
+  undefined_funcs_auto_path: ver/jp/undefined_funcs_auto.txt
+  undefined_syms_auto_path: ver/jp/undefined_syms_auto.txt
 
   rodata_string_guesser_level: 2
   data_string_guesser_level: 2
@@ -409,6 +409,7 @@ segments:
     vram: 0x8010A230
     follows_vram: knstatic
     bss_size: 0x8000
+    bss_contains_common: True
     subsegments:
       - { type: bss, vram: 0x8010A230, name: rdpfifo/data }
 
@@ -504,6 +505,7 @@ segments:
     exclusive_ram_id: ovl
     symbol_name_format: $VRAM_$SEG
     bss_size: 0x29260
+    bss_contains_common: True
     subsegments:
       - [0x67340, asm, cacode/67370]
       - [0x6A350, data, cacode/67370]
@@ -531,6 +533,7 @@ segments:
     exclusive_ram_id: ovl
     symbol_name_format: $VRAM_$SEG
     bss_size: 0x1000
+    bss_contains_common: True
     subsegments:
       - [0x6BA60, asm, mgcode/6BA90]
       - [0x6BC60, data, mgcode/6BA90]

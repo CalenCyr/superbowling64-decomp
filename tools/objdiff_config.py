@@ -51,9 +51,7 @@ for name in sorted({a or b for a, b in members}):
 # are unique across segments.
 c_units = {c.stem for c in Path("src").rglob("*.c")}
 for s in sorted(Path("asm").rglob("*.s")):
-    # asm/jp/ is the JP version's (AGENTS.md, "Versions"); this report is US's
-    if "nonmatchings" in s.parts or "data" in s.parts or s.name in ("header.s",) or s.stem in c_units \
-            or s.parts[1] == "jp":
+    if "nonmatchings" in s.parts or "data" in s.parts or s.name in ("header.s",) or s.stem in c_units:
         continue
     o = Path("build") / s.with_suffix(".o")
     units.append({
