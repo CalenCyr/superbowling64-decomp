@@ -16,6 +16,9 @@ full speed and makes the same frames.
 SB64_WAV=path records every frame as it is queued (22050 Hz stereo s16), with or without a device; SB64_VOLUME
 (0-100, default 100) scales what the device plays, not the recording. At exit (and
 under SB64_TRACE every 300 frames) the port prints the frames queued and the range of osAiGetLength.
+
+At exit the device plays out what is queued and then a short fade from the last sample to silence (AI_FADE_MS), so
+quitting does not cut the sound off with a click; the recording has neither.
 */
 
 #include <stdio.h>
@@ -34,12 +37,16 @@ under SB64_TRACE every 300 frames) the port prints the frames queued and the ran
 #define AI_CHANNELS         2
 #define AI_FRAME_BYTES      ( AI_CHANNELS * sizeof( s16 ) )
 #define AI_RETRACE_HZ       60
+#define AI_FADE_MS          20          /* the fade to silence at exit */
+#define AI_DRAIN_MS         500         /* the longest exit waits for the device to play out its queue */
 
 static SDL_AudioStream *ai_stream;          /* NULL: the virtual clock */
 static SDL_AtomicInt ai_starved;            /* device periods the stream could not fill, once it had a frame */
 static SDL_AtomicInt ai_started;            /* the first frame was queued */
 static SDL_AtomicInt ai_muted;              /* fast forward: the stream is left empty on purpose */
 static s32 ai_virtual;                      /* fast forward: the virtual clock, though there is a device */
+static s32 ai_paused;                       /* pause_on_focus_loss stopped the device */
+static s16 ai_tail[AI_CHANNELS];            /* the last sample frame queued to the device */
 static s32 ai_wanted = TRUE;                /* SB64_AUDIO, and not SB64_FAST */
 static f32 ai_volume = 1.0f;                /* SB64_VOLUME, in percent: the device's gain (not the recording's) */
 static u32 ai_rate;
@@ -191,6 +198,9 @@ s32 osAiSetNextBuffer( void *bufPtr, u32 size ) {
             SDL_SetAtomicInt( &ai_started, 1 );
         }
         SDL_PutAudioStreamData( ai_stream, bufPtr, (int)size );
+        if ( size >= AI_FRAME_BYTES ) {
+            memcpy( ai_tail, (const u8 *)bufPtr + size - AI_FRAME_BYTES, AI_FRAME_BYTES );
+        }
     }
     if ( ai_wav != NULL ) {
         fwrite( bufPtr, 1, size, ai_wav );
@@ -257,6 +267,7 @@ void hal_audio_pause( s32 paused ) {
     if ( ai_stream == NULL ) {
         return;         /* the virtual clock stops with the retraces */
     }
+    ai_paused = paused;
     if ( paused ) {
         SDL_PauseAudioStreamDevice( ai_stream );
     } else {
@@ -304,6 +315,7 @@ void hal_audio_fast_forward( s32 on ) {
         silence = calloc( pending, AI_FRAME_BYTES );
 
         ai_virtual = FALSE;
+        memset( ai_tail, 0, sizeof( ai_tail ) );
         if ( silence != NULL ) {
             SDL_PutAudioStreamData( ai_stream, silence, (int)( pending * AI_FRAME_BYTES ) );
             free( silence );
@@ -335,10 +347,40 @@ void hal_audio_init( void ) {
     }
 }
 
+/* a playing device: the queue played out, then a fade from its last sample to silence and a little silence after
+   it, so the device's last period is quiet when it closes */
+static void Ai_FadeOut( void ) {
+    u32 fade = ai_rate * AI_FADE_MS / 1000;
+    u32 total = fade + ai_margin;
+    s16 *ramp;
+    u64 start;
+    u32 i;
+    s32 c;
+
+    if ( ai_stream == NULL || ai_virtual || ai_paused || !SDL_GetAtomicInt( &ai_started ) ||
+         ( ramp = calloc( total, AI_FRAME_BYTES ) ) == NULL ) {
+        return;
+    }
+    for ( i = 0; i < fade; i++ ) {
+        for ( c = 0; c < AI_CHANNELS; c++ ) {
+            ramp[i * AI_CHANNELS + c] = (s16)( (s32)ai_tail[c] * (s32)( fade - 1 - i ) / (s32)fade );
+        }
+    }
+    SDL_PutAudioStreamData( ai_stream, ramp, (int)( total * AI_FRAME_BYTES ) );
+    free( ramp );
+    SDL_FlushAudioStream( ai_stream );
+    start = SDL_GetTicks();
+    while ( SDL_GetAudioStreamQueued( ai_stream ) > 0 && SDL_GetTicks() - start < AI_DRAIN_MS ) {
+        SDL_Delay( 2 );
+    }
+    hal_log( "hal_ai: played out and faded in %u ms\n", (unsigned)( SDL_GetTicks() - start ) );
+}
+
 void hal_audio_shutdown( void ) {
     if ( ai_frames != 0 ) {
         Ai_Report();
     }
+    Ai_FadeOut();
     if ( ai_stream != NULL ) {
         SDL_DestroyAudioStream( ai_stream );
         ai_stream = NULL;
