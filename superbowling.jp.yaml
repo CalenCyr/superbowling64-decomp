@@ -1,0 +1,214 @@
+name: Super Bowling (Japan)
+sha1: faa5ffdffec1fa56125130becb6e150032c6923e
+options:
+  basename: superbowling
+  target_path: baserom.jp.z64
+  elf_path: build/jp/superbowling.elf
+  base_path: .
+  platform: n64
+  compiler: KMC
+
+  build_path: build/jp
+  asm_path: asm/jp
+  asset_path: assets/jp
+  src_path: src
+  lib_path: build/jp/ultralib/I/libgultra_rom
+
+  ld_script_path: superbowling.jp.ld
+  ld_dependencies: True
+
+  find_file_boundaries: True
+  header_encoding: ASCII
+
+  o_as_suffix: True
+  use_legacy_include_asm: False
+  generate_asm_macros_files: False
+  mips_abi_float_regs: o32
+
+  symbol_addrs_path:
+    - config/jp/symbol_addrs.txt
+  reloc_addrs_path:
+    - config/jp/reloc_addrs.txt
+
+  undefined_funcs_auto_path: asm/jp/undefined_funcs_auto.txt
+  undefined_syms_auto_path: asm/jp/undefined_syms_auto.txt
+
+  rodata_string_guesser_level: 2
+  data_string_guesser_level: 2
+  libultra_symbols: True
+  gfx_ucode: f3dex
+segments:
+  - name: header
+    type: header
+    start: 0x0
+
+  - name: ipl3
+    type: bin
+    start: 0x40
+
+  - name: entry
+    type: code
+    start: 0x1000
+    vram: 0x80025C00
+    subsegments:
+      - [0x1000, hasm]
+
+  - name: main
+    type: code
+    start: 0x1050
+    vram: 0x80025C50
+    follows_vram: entry
+    bss_size: 0xA91E0
+    subalign: null
+    subsegments:
+      - [0x1050, asm]
+      - [0x31FB0, data]
+      - { type: bss, vram: 0x80060D80 }
+
+  - name: fat
+    type: code
+    start: 0x3C180
+    vram: 0x80109F60
+    follows_vram: main
+    subsegments:
+      - [0x3C180, data]
+
+  - name: knstatic
+    type: code
+    start: 0x3C350
+    vram: 0x8010A130
+    follows_vram: fat
+    subsegments:
+      - [0x3C350, data]
+
+  - name: rdpfifo
+    type: code
+    start: 0x3C450
+    vram: 0x8010A230
+    follows_vram: knstatic
+    bss_size: 0x8000
+    subsegments:
+      - { type: bss, vram: 0x8010A230 }
+
+  - name: gacode
+    type: code
+    start: 0x3C450
+    vram: 0x80112230
+    follows_vram: rdpfifo
+    exclusive_ram_id: ovl
+    symbol_name_format: $VRAM_$SEG
+    bss_size: 0x2580
+    subsegments:
+      - [0x3C450, asm]
+      - [0x4D6E0, data]
+      - { type: bss, vram: 0x8012CC90 }
+
+  - name: rscode
+    type: code
+    start: 0x56EB0
+    vram: 0x80112230
+    follows_vram: rdpfifo
+    exclusive_ram_id: ovl
+    symbol_name_format: $VRAM_$SEG
+    bss_size: 0x20
+    subsegments:
+      - [0x56EB0, asm]
+      - [0x58DC0, data]
+      - { type: bss, vram: 0x80114190 }
+
+  - name: gscode
+    type: code
+    start: 0x58E10
+    vram: 0x80112230
+    follows_vram: rdpfifo
+    exclusive_ram_id: ovl
+    symbol_name_format: $VRAM_$SEG
+    bss_size: 0x2F0
+    subsegments:
+      - [0x58E10, asm]
+      - [0x62110, data]
+      - { type: bss, vram: 0x80120760 }
+
+  - name: cacode
+    type: code
+    start: 0x67340
+    vram: 0x80112230
+    follows_vram: rdpfifo
+    exclusive_ram_id: ovl
+    symbol_name_format: $VRAM_$SEG
+    bss_size: 0x29260
+    subsegments:
+      - [0x67340, asm]
+      - [0x6A350, data]
+      - { type: bss, vram: 0x80115510 }
+
+  - name: pvcode
+    type: code
+    start: 0x6A620
+    vram: 0x80112230
+    follows_vram: rdpfifo
+    exclusive_ram_id: ovl
+    symbol_name_format: $VRAM_$SEG
+    subsegments:
+      - [0x6A620, asm]
+      - [0x6A920, data]
+
+  - name: mgcode
+    type: code
+    start: 0x6BA60
+    vram: 0x80112230
+    follows_vram: rdpfifo
+    exclusive_ram_id: ovl
+    symbol_name_format: $VRAM_$SEG
+    bss_size: 0x1000
+    subsegments:
+      - [0x6BA60, asm]
+      - [0x6BC60, data]
+      - { type: bss, vram: 0x80112610 }
+
+  - name: opcode
+    type: code
+    start: 0x6BE40
+    vram: 0x80112230
+    follows_vram: rdpfifo
+    exclusive_ram_id: ovl
+    symbol_name_format: $VRAM_$SEG
+    bss_size: 0x2B0
+    subsegments:
+      - [0x6BE40, asm]
+      - [0x6D980, data]
+      - { type: bss, vram: 0x80114010 }
+
+  - name: idx
+    type: bin
+    start: 0x6DC20
+
+  - name: str
+    type: bin
+    start: 0x76570
+
+  - name: bgmptr
+    type: bin
+    start: 0x3D1CA0
+
+  - name: bgmwbk
+    type: bin
+    start: 0x3D69A0
+
+  - name: septr
+    type: bin
+    start: 0x4D3D40
+
+  - name: sewbk
+    type: bin
+    start: 0x4D7270
+
+  - name: bfx
+    type: bin
+    start: 0x651680
+
+  - name: pad
+    type: bin
+    start: 0x652880
+
+  - [0x800000]

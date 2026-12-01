@@ -1,0 +1,1 @@
+/* JP: symbols outside every splat segment (the US counterpart is undefined_syms.txt). */

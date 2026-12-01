@@ -1,9 +1,35 @@
+# Versions (AGENTS.md, "Versions"): VERSION=us (the default: build/, asm/, assets/) or VERSION=jp (build/jp/, asm/jp/,
+# assets/jp/, superbowling.jp.yaml and config/jp/). The C defines VERSION_US or VERSION_JP to 1, so the shared
+# source spells a difference as `#if VERSION_JP`.
+VERSION  ?= us
 BASENAME := superbowling
+ifeq ($(VERSION),us)
 BUILD    := build
-ROM      := $(BUILD)/$(BASENAME).z64
-ELF      := $(BUILD)/$(BASENAME).elf
+YAML     := $(BASENAME).yaml
 LD_SCRIPT := $(BASENAME).ld
 SHA1     := 56937a9e9536af55ebed06480413265848c4a04a
+ASM_DIR  := asm
+ASSET_DIR := assets
+UNDEF_SYMS := undefined_syms.txt
+AUTO_DIR :=
+LIBULTRA_VERSION := K
+VERSION_DEFINE := -DVERSION_US=1
+else ifeq ($(VERSION),jp)
+BUILD    := build/jp
+YAML     := $(BASENAME).jp.yaml
+LD_SCRIPT := $(BASENAME).jp.ld
+SHA1     := faa5ffdffec1fa56125130becb6e150032c6923e
+ASM_DIR  := asm/jp
+ASSET_DIR := assets/jp
+UNDEF_SYMS := config/jp/undefined_syms.txt
+AUTO_DIR := asm/jp/
+LIBULTRA_VERSION := I
+VERSION_DEFINE := -DVERSION_JP=1
+else
+$(error VERSION must be us or jp)
+endif
+ROM      := $(BUILD)/$(BASENAME).z64
+ELF      := $(BUILD)/$(BASENAME).elf
 
 CROSS    := mips64-linux-gnu-
 AS       := $(CROSS)as
@@ -15,22 +41,25 @@ ASFLAGS  := -EB -march=vr4300 -mabi=32 -G0 -I include
 # KMC GCC 2.7.2; its driver runs KMC as 2.6, which the matching code needs (e.g. `move` -> addu).
 GCC_DIR  := tools/gcc_2.7.2
 CC       := COMPILER_PATH=$(GCC_DIR) $(GCC_DIR)/gcc -B$(GCC_DIR)/
-CFLAGS   := -c -G0 -mips3 -mgp32 -mfp32 -O2 -Wa,-N -nostdinc -I include -I src -I lib/ultralib/include
+CFLAGS   := -c -G0 -mips3 -mgp32 -mfp32 -O2 -Wa,-N -nostdinc -I include -I src -I lib/ultralib/include $(VERSION_DEFINE)
 # KMC's libkmc was built with -O, not the game's -O2: its code is unscheduled (rand stores its state before it
 # computes the result; -O2's scheduler moves the store last).
 $(BUILD)/src/libkmc/%.o: CFLAGS := $(subst -O2,-O,$(CFLAGS))
 
-# libultra: decompals ultralib (git submodule), built as 2.0K libgultra_rom with the same KMC compiler. splat `lib`
+# libultra: decompals ultralib (git submodule), built as 2.0K (US) or 2.0I (JP) libgultra_rom with the same KMC compiler. splat `lib`
 # subsegments place its members; the link pulls them from the archive by symbol, as the original link did.
 # MDEBUG_FILES= assembles monutil.s (IDO-only, unused here) with KMC as instead of IDO.
 ULTRALIB  := lib/ultralib
-LIBULTRA  := $(BUILD)/ultralib/K/libgultra_rom/libgultra_rom.a
-ULTRALIB_FLAGS := TARGET=libgultra_rom VERSION=K COMPARE=0 CROSS=$(CROSS) COMPILER_DIR=$(CURDIR)/$(GCC_DIR) \
+LIBULTRA  := $(BUILD)/ultralib/$(LIBULTRA_VERSION)/libgultra_rom/libgultra_rom.a
+ULTRALIB_FLAGS := TARGET=libgultra_rom VERSION=$(LIBULTRA_VERSION) COMPARE=0 CROSS=$(CROSS) COMPILER_DIR=$(CURDIR)/$(GCC_DIR) \
 	MDEBUG_FILES= BUILD_ROOT=../../$(BUILD)/ultralib
 
-S_FILES   := $(shell find asm -name '*.s' -not -path 'asm/nonmatchings/*' 2>/dev/null)
+# asm/jp/ and assets/jp/ are JP's (splat output, like asm/ and assets/); a US build leaves them out
+S_FILES   := $(shell find $(ASM_DIR) -name '*.s' -not -path '$(ASM_DIR)/nonmatchings/*' -not -path 'asm/jp/*' 2>/dev/null) \
+	$(if $(filter jp,$(VERSION)),$(shell find asm/jp -name '*.s' -not -path 'asm/jp/nonmatchings/*' 2>/dev/null))
 C_FILES   := $(shell find src -name '*.c' 2>/dev/null)
-BIN_FILES := $(shell find assets -name '*.bin' 2>/dev/null)
+BIN_FILES := $(shell find $(ASSET_DIR) -name '*.bin' -not -path 'assets/jp/*' 2>/dev/null) \
+	$(if $(filter jp,$(VERSION)),$(shell find assets/jp -name '*.bin' 2>/dev/null))
 O_FILES   := $(S_FILES:%.s=$(BUILD)/%.o) $(C_FILES:%.c=$(BUILD)/%.o) $(BIN_FILES:%.bin=$(BUILD)/%.o)
 
 .PHONY: all split gate clean expected report diff rules rules-test rename-test shift-test assets-check assets-test mod mod-test n64crc-test equiv equiv-test sigdb sigscan-test sigscan-check FORCE
@@ -40,7 +69,7 @@ OBJDIFF  := tools/objdiff/objdiff-cli
 all: $(ROM)
 
 split:
-	python3 -m splat split $(BASENAME).yaml
+	python3 -m splat split $(YAML)
 
 $(BUILD)/%.o: %.s
 	@mkdir -p $(dir $@)
@@ -64,10 +93,10 @@ $(BUILD)/%_auto.ld: %_auto.txt
 	@mkdir -p $(dir $@)
 	sed -E 's/^([A-Za-z0-9_.$$]+) = (0x[0-9A-Fa-f]+);/PROVIDE(\1 = \2);/' $< > $@
 
-AUTO_SYMS := $(BUILD)/undefined_syms_auto.ld $(BUILD)/undefined_funcs_auto.ld
+AUTO_SYMS := $(BUILD)/$(AUTO_DIR)undefined_syms_auto.ld $(BUILD)/$(AUTO_DIR)undefined_funcs_auto.ld
 
-$(ELF): $(O_FILES) $(LIBULTRA) $(LD_SCRIPT) $(AUTO_SYMS)
-	$(LD) -T $(LD_SCRIPT) -T undefined_syms.txt $(AUTO_SYMS:%=-T %) \
+$(ELF): $(O_FILES) $(LIBULTRA) $(LD_SCRIPT) $(UNDEF_SYMS) $(AUTO_SYMS)
+	$(LD) -T $(LD_SCRIPT) -T $(UNDEF_SYMS) $(AUTO_SYMS:%=-T %) \
 		--no-check-sections -Map $(BUILD)/$(BASENAME).map -o $@ $(LIBULTRA)
 
 $(ROM): $(ELF)
