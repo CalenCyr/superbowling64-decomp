@@ -377,8 +377,8 @@ leave the matching build's bytes unchanged (`make gate`).
 - **A packaged build logs to `sb64.log`** (user ruling, all platforms). With `-DSB64_PACKAGE=ON` every message the
   port prints (the data folder line, `wrote ... with the defaults`, errors, and `SB64_TRACE`'s log) goes to
   `sb64.log` in the data folder as well as to stderr, truncated at each start and flushed after each message
-  (`hal_log.c`), with SDL's own log; a Windows GUI program, a macOS `.app` and a game started from a Linux file
-  manager have no terminal. Every fatal error (`hal_fatal`: the ROM, SDL, GL; `hal_panic`: an internal error, which
+  (`hal_log.c`), with SDL's own log; its first line names the commit built ("Releases"). A Windows GUI program, a
+  macOS `.app` and a game started from a Linux file manager have no terminal. Every fatal error (`hal_fatal`: the ROM, SDL, GL; `hal_panic`: an internal error, which
   aborts) is also shown in a message box that names the log, unless `SB64_HIDDEN` is set. Builds without
   `SB64_PACKAGE` write no log.
 - **The Windows package hides the console** (user ruling). A packaged Windows build is a GUI-subsystem program
@@ -406,6 +406,11 @@ leave the matching build's bytes unchanged (`make gate`).
 - **Release file names follow the Decomp Buddy naming guide.** Every release file is named so the guide
   (<https://decompbuddy.com/developers/naming>) reads it as its platform alone ("Release file names"); the Intel
   packages became `x64` (`sb64-windows-x64.zip`, `sb64-macos-x64.zip`), and `check-release-names.py` keeps it so in CI.
+- **Releases are Windows and Linux/Steam Deck only, for now** (user ruling): `sb64-windows-x64.zip` and
+  `sb64-linux-x86_64.AppImage` (which also serves the Steam Deck), with `SHA256SUMS.txt`. The macOS jobs stay in CI
+  as tests; their packages are not released. A pushed tag `vX.Y.Z` makes a **draft** release of the packages CI
+  built and tested for that main commit, never rebuilt and never published by the workflow: the owner reviews the
+  draft and publishes it ("Releases").
 - **Replay saves are generated at test time; no save file is committed** (user ruling). The forest replay's
   Controller Pak note is written by `port/test/replay/forest-save.sh` into the run's own save folder just before
   the game starts, field by field from `saveData_t` (`include/boot.h`) with `Save_Checksum`'s sum computed by the
@@ -894,8 +899,9 @@ the guide's word for an Intel Mac. A file that is not a package, such as the Lin
 platform word and is offered to nobody, which is what it should be.
 
 `port/package/check-release-names.py` holds the guide's matching patterns and checks the names `package.sh` makes;
-CI runs it in `port-macos` (on the zip it built) and in `port-macos-universal` (on every package name). A new
-package or a rename updates its list.
+CI runs it in `port-macos` (on the zip it built) and in `port-macos-universal` (on every package name), and the
+release workflow on each release file ("Releases"); its platform `none` checks a file that is not a package
+(`SHA256SUMS.txt`), which must be read as no platform. A new package or a rename updates its list.
 
 ### Replay check
 
@@ -943,6 +949,55 @@ test, fails the job on frames, timing or WAV that differ from `expected.txt`, or
 repeat the first, and uploads the per-frame hash text (`replay-hashes-<job>`) so two hosts can be compared frame by
 frame; the WAVs stay on the runner and are deleted with the ROM. The step takes about 2 minutes on Linux, 13 to 20 on
 Windows (llvmpipe), about 20 on macOS arm64 and 30 to 60 on macOS x86_64 (Apple's software renderer).
+
+### Releases
+
+A release holds the Windows and Linux packages that `build.yml` built and tested for one main commit, nothing
+rebuilt ("Decisions"). `.github/workflows/release.yml` makes it as a **draft**; it never publishes one and never
+creates a tag.
+
+| asset | what |
+|---|---|
+| `sb64-windows-x64.zip` | the artifact `sb64-windows-x64`'s zip, as CI tested it |
+| `sb64-linux-x86_64.AppImage` | the AppImage of the artifact `sb64-linux-x86_64.AppImage` |
+| `SHA256SUMS.txt` | `sha256sum` of the two, checkable with `sha256sum -c` |
+
+The instructions are the release notes, `port/package/release-notes.md` filled in by `port/package/release.sh`
+(the version, the commit, the CI run, the AppImage's glibc from its README, the controls of `keys.txt` and the
+checksums): what the port is, the ROM the player supplies (US, its SHA-1; no game data included), quick start for
+Windows, the Linux desktop and the Steam Deck, requirements, the data folder and `sb64.log`, known limitations
+(including what has and hasn't been tested), and that the project is not affiliated with Nintendo or the publisher.
+No README is a separate asset: a name like `README-linux.txt` would be read as a Linux package by the naming guide
+("Release file names"), and one generic `README.txt` beside both packages would describe only one of them. The
+packages keep theirs (the Windows zip beside `sb64.exe`, the AppImage at `usr/share/doc/sb64/README.txt` inside
+it). macOS packages are built and tested by CI but are not released.
+
+The first line of a package's `sb64.log` names the commit it was built from (`sb64: built from commit <sha>`: CMake
+takes CI's `GITHUB_SHA`, else the source tree's `HEAD` when it configures). The version itself is not built in:
+the packages are made on the main commit before its tag exists, and releasing exactly what CI tested rules out
+rebuilding them with it; the commit names the build, and the release notes pair it with the version.
+
+To cut a release:
+
+1. Push to main and wait for `build.yml` on that commit to finish green (every job, the macOS ones included).
+2. Tag that commit with the version and push the tag: `git tag v0.1.0 <sha> && git push origin v0.1.0`. A version is
+   `vMAJOR.MINOR.PATCH`; a `0.x` version is marked a prerelease.
+3. The tag starts `release.yml`: it checks the version, that the commit is on main and that its `build.yml` run
+   succeeded (it waits for a run still going, up to about 2.5 hours, and fails with a message when there is no green
+   one), downloads the two artifacts, checks them (the zip's layout, the AppImage's magic, nothing ROM-like, the
+   names), and creates the draft with `gh release create --draft --verify-tag`. Only that last job has
+   `contents: write`.
+4. Review the draft on GitHub (Releases): the assets, the notes, the checksums. Publish it by hand, or delete it
+   (and the tag) to start over.
+
+If the workflow failed (for example, CI was red or its artifacts expired), fix the cause and run it again from the
+Actions tab (workflow_dispatch) with the tag and `dry_run` off; it then drafts for the existing tag.
+
+**Dry run.** `gh workflow run release.yml --ref <branch> -f tag=v0.1.0 -f sha=<main commit with a green build.yml>`
+(`dry_run` defaults to true) assembles the release without the tag and uploads it as the artifact `release-dry-run`
+(`assets/` and `release-notes.md`); no release is created. `port/package/release.sh <tag> <sha> <run-url>
+<windows-dir> <linux-dir> <out-dir>` does the same locally from downloaded artifacts
+(`gh run download <run> -n sb64-windows-x64 -D <windows-dir>`, likewise `-n sb64-linux-x86_64.AppImage`).
 
 ## Settings (implemented)
 
