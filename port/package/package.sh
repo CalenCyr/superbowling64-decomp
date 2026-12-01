@@ -3,9 +3,9 @@
 #
 #   port/package/package.sh linux   <build-dir> <out-dir>               -> sb64-linux-x86_64.tar.gz
 #   port/package/package.sh appimage <build-dir> <out-dir>              -> sb64-linux-x86_64/sb64-linux-x86_64.AppImage
-#   port/package/package.sh windows <build-dir> <out-dir> [dll-dir]     -> sb64-windows-x86_64.zip
+#   port/package/package.sh windows <build-dir> <out-dir> [dll-dir]     -> sb64-windows-x64.zip
 #   port/package/package.sh macos   <build-dir> <out-dir>               -> sb64-macos-<arch>.zip (SB64.app)
-#   port/package/package.sh macos-universal <arm64.zip> <x86_64.zip> <out-dir> -> sb64-macos-universal.zip
+#   port/package/package.sh macos-universal <arm64.zip> <x64.zip> <out-dir> -> sb64-macos-universal.zip
 #
 # The build is a Release one configured with -DSB64_PACKAGE=ON (no ROM lookup in the source tree). Each package is
 # a folder holding the game, the libraries it needs that the system lacks, and README.txt (port/package/README-*.txt
@@ -204,7 +204,7 @@ pe_imports() {
 }
 
 package_windows() {
-    local build=$1 out=$2 dlldir=${3:-} name=sb64-windows-x86_64 dir pe dll found changed
+    local build=$1 out=$2 dlldir=${3:-} name=sb64-windows-x64 dir pe dll found changed
     [ -f "$build/sb64.exe" ] || die "no $build/sb64.exe"
     if [ -z "$dlldir" ] && command -v clang > /dev/null; then
         dlldir=$(dirname "$(command -v clang)")
@@ -318,6 +318,8 @@ package_macos() {
     local build=$1 out=$2 arch name dir app sdl sdlname rp minos
     [ -x "$build/sb64" ] || die "no $build/sb64"
     arch=$(lipo -archs "$build/sb64")
+    # release names follow docs/porting.md "Release file names": Intel is x64
+    [ "$arch" = x86_64 ] && arch=x64
     name=sb64-macos-$arch
     dir=$out/$name
     app=$dir/SB64.app
@@ -367,7 +369,7 @@ package_macos_universal() {
     ditto -x -k "$arm" "$tmp/arm64"
     ditto -x -k "$intel" "$tmp/x86_64"
     a=$tmp/arm64/sb64-macos-arm64/SB64.app
-    b=$tmp/x86_64/sb64-macos-x86_64/SB64.app
+    b=$tmp/x86_64/sb64-macos-x64/SB64.app
     [ -d "$a" ] && [ -d "$b" ] || die "the packages hold no SB64.app"
     dir=$out/$name
     app=$dir/SB64.app
@@ -391,7 +393,7 @@ package_macos_universal() {
     echo "package.sh: $out/$name.zip ($(lipo -archs "$app/Contents/MacOS/sb64"), macOS $minos or later; SDL: $sdlname)"
 }
 
-[ $# -ge 3 ] || die "usage: package.sh linux|appimage|windows|macos <build-dir> <out-dir> [dll-dir]; macos-universal <arm64.zip> <x86_64.zip> <out-dir>"
+[ $# -ge 3 ] || die "usage: package.sh linux|appimage|windows|macos <build-dir> <out-dir> [dll-dir]; macos-universal <arm64.zip> <x64.zip> <out-dir>"
 platform=$1
 shift
 case $platform in

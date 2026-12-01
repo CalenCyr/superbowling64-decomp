@@ -302,11 +302,11 @@ jobs:
       # game runs with MSYS2's folders out of PATH, so a DLL the package lacks fails here.
       - name: Smoke test
         run: |
-          mkdir -p smoke && unzip -q dist/sb64-windows-x86_64.zip -d smoke
-          mv baserom/rom.z64 smoke/sb64-windows-x86_64/rom.z64 && rm -rf baserom
-          cp /ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll smoke/sb64-windows-x86_64/ 2>/dev/null || cp /ucrt64/bin/opengl32.dll smoke/sb64-windows-x86_64/
-          for d in $(ldd smoke/sb64-windows-x86_64/libgallium_wgl.dll 2>/dev/null | grep -i ucrt64 | awk '{print $3}'); do cp "$d" smoke/sb64-windows-x86_64/; done
-          cd smoke/sb64-windows-x86_64
+          mkdir -p smoke && unzip -q dist/sb64-windows-x64.zip -d smoke
+          mv baserom/rom.z64 smoke/sb64-windows-x64/rom.z64 && rm -rf baserom
+          cp /ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll smoke/sb64-windows-x64/ 2>/dev/null || cp /ucrt64/bin/opengl32.dll smoke/sb64-windows-x64/
+          for d in $(ldd smoke/sb64-windows-x64/libgallium_wgl.dll 2>/dev/null | grep -i ucrt64 | awk '{print $3}'); do cp "$d" smoke/sb64-windows-x64/; done
+          cd smoke/sb64-windows-x64
           PATH=/c/Windows/system32:/c/Windows SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 SB64_FRAMEHASH=../hashes.txt \
             GALLIUM_DRIVER=llvmpipe ./sb64.exe
           echo "frames $(wc -l < ../hashes.txt), hashes $(sha1sum < ../hashes.txt | cut -c1-12)"
@@ -318,7 +318,7 @@ jobs:
         run: |
           s=0; mkdir -p replay
           PATH=/usr/bin:/c/Windows/system32:/c/Windows GALLIUM_DRIVER=llvmpipe REPLAY_RUNS=2 \
-            port/test/replay/replay.sh smoke/sb64-windows-x86_64/sb64.exe smoke/sb64-windows-x86_64/rom.z64 replay > replay/results.txt || s=1
+            port/test/replay/replay.sh smoke/sb64-windows-x64/sb64.exe smoke/sb64-windows-x64/rom.z64 replay > replay/results.txt || s=1
           cat replay/results.txt
           port/test/replay/replay.sh --check port/test/replay/expected.txt replay/results.txt || s=1
           exit $s
@@ -336,8 +336,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: sb64-windows-x86_64
-          path: dist/sb64-windows-x86_64.zip
+          name: sb64-windows-x64
+          path: dist/sb64-windows-x64.zip
           if-no-files-found: error
 
   port-macos:
@@ -348,7 +348,7 @@ jobs:
           - runner: macos-15
             arch: arm64
           - runner: macos-15-intel
-            arch: x86_64
+            arch: x64
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Install tools
@@ -365,6 +365,9 @@ jobs:
 
       - name: Package
         run: port/package/package.sh macos build-port dist
+
+      - name: Release file name
+        run: python3 port/package/check-release-names.py macos dist/sb64-macos-*.zip
 
       - name: Fetch baserom
         uses: actions/checkout@v4
@@ -430,7 +433,13 @@ jobs:
           merge-multiple: true
 
       - name: Package
-        run: port/package/package.sh macos-universal in/sb64-macos-arm64.zip in/sb64-macos-x86_64.zip dist
+        run: port/package/package.sh macos-universal in/sb64-macos-arm64.zip in/sb64-macos-x64.zip dist
+
+      # every package's name, as package.sh makes it, against the Decomp Buddy naming guide (docs/porting.md)
+      - name: Release file names
+        run: |
+          python3 port/package/check-release-names.py
+          python3 port/package/check-release-names.py macos dist/sb64-macos-universal.zip
 
       - name: Start test
         run: |

@@ -403,6 +403,9 @@ leave the matching build's bytes unchanged (`make gate`).
 - **Linux builds position-independent,** like Windows and macOS (no `-no-pie`/`-fno-pie`): the game's globals and
   heap sit above 4 GB on every platform, so a pointer cut to 32 bits shows on Linux too. Frame hashes matched the
   non-PIE build.
+- **Release file names follow the Decomp Buddy naming guide.** Every release file is named so the guide
+  (<https://decompbuddy.com/developers/naming>) reads it as its platform alone ("Release file names"); the Intel
+  packages became `x64` (`sb64-windows-x64.zip`, `sb64-macos-x64.zip`), and `check-release-names.py` keeps it so in CI.
 
 ## Staged plan (recommended)
 
@@ -837,12 +840,12 @@ extension or by the N64 header), so a package never carries ROM data; the player
 |---|---|---|
 | Linux | `package.sh appimage build-port dist` | `sb64-linux-x86_64/sb64-linux-x86_64.AppImage` and `README.txt` (`README-appimage.txt`). The AppImage holds `usr/bin/sb64` (stripped; a Linux `SB64_PACKAGE` build has the one run path `$ORIGIN/../lib`), the `libSDL3.so.0` that `pkg-config` gave the build, a desktop entry (`Categories=Game;SportsGame;`) and the port's icon (`sb64.svg`, a plain bowling pin); `AppRun` is a link to the game. Any other library either file needs fails unless it is glibc's or the GL driver's. appimagetool and its runtime are downloaded once into `SB64_APPIMAGE_TOOLS` (default `<out-dir>/.appimage-tools`) and checked by SHA-256; appimagetool runs extracted, so no FUSE is needed to build. The README names the glibc the files need (CI: 2.34) |
 | Linux, system SDL3 | `package.sh linux build-port dist` | `sb64-linux-x86_64.tar.gz`: `sb64` (stripped), `README.txt`. SDL3 and OpenGL come from the system; the README names the glibc the build needs (CI's Fedora 43: 2.42). Not uploaded by CI |
-| Windows | `package.sh windows build-port dist [dll-dir]` | `sb64-windows-x86_64.zip`: `sb64.exe`, `SDL3.dll`, `README.txt` (CRLF), and what they import that Windows lacks. Every DLL an executable or DLL of the package imports that isn't Windows' own is copied from the build folder or `dll-dir` (default: the folder of the `clang` in `PATH`, MSYS2's `/ucrt64/bin`); an import found nowhere fails. With MSYS2's UCRT64 clang the package adds `libiconv-2.dll`, which MSYS2's `SDL3.dll` imports (the Fedora cross build's SDL3 needs nothing) |
+| Windows | `package.sh windows build-port dist [dll-dir]` | `sb64-windows-x64.zip`: `sb64.exe`, `SDL3.dll`, `README.txt` (CRLF), and what they import that Windows lacks. Every DLL an executable or DLL of the package imports that isn't Windows' own is copied from the build folder or `dll-dir` (default: the folder of the `clang` in `PATH`, MSYS2's `/ucrt64/bin`); an import found nowhere fails. With MSYS2's UCRT64 clang the package adds `libiconv-2.dll`, which MSYS2's `SDL3.dll` imports (the Fedora cross build's SDL3 needs nothing) |
 | macOS | `package.sh macos build-port dist` | `sb64-macos-<arch>.zip`: `SB64.app` (`Info.plist` with `io.github.sb64port.sb64`, `LSMinimumSystemVersion` the later of the executable's and SDL3's, `NSHighResolutionCapable`), Homebrew's `libSDL3.0.dylib` in `Contents/Frameworks` with its install name and the executable's reference rewritten to `@rpath` and the one rpath `@executable_path/../Frameworks`, signed ad hoc (`codesign -s -`), and `README.txt` (the ROM beside `SB64.app` or in `~/Library/Application Support/sb64/`; Control-click > Open the first time) |
-| macOS, both architectures | `package.sh macos-universal sb64-macos-arm64.zip sb64-macos-x86_64.zip dist` | `sb64-macos-universal.zip`: the two apps' executable and SDL3 joined by `lipo`, signed again |
+| macOS, both architectures | `package.sh macos-universal sb64-macos-arm64.zip sb64-macos-x64.zip dist` | `sb64-macos-universal.zip`: the two apps' executable and SDL3 joined by `lipo`, signed again |
 
-CI uploads each package as the artifact of its name (`sb64-linux-x86_64.AppImage`, `sb64-windows-x86_64`,
-`sb64-macos-arm64`, `sb64-macos-x86_64`, and `sb64-macos-universal` from the job `port-macos-universal`); GitHub
+CI uploads each package as the artifact of its name (`sb64-linux-x86_64.AppImage`, `sb64-windows-x64`,
+`sb64-macos-arm64`, `sb64-macos-x64`, and `sb64-macos-universal` from the job `port-macos-universal`); GitHub
 wraps each in a zip of its own, so a download is unzipped once to reach the package. The Linux, Windows and
 per-architecture macOS jobs run the smoke test from the unpacked package with the ROM beside the game and no
 argument (Windows with MSYS2's folders out of `PATH`, macOS with Homebrew's SDL3 uninstalled), which tests the
@@ -863,6 +866,30 @@ the game's folder, and the Windows job that `sb64.exe` is a GUI program. Using t
 - **Steam Deck:** in Desktop Mode, the same folder (for example `~/Games/SuperBowling64/`), the file made executable
   in Dolphin's Properties, then Steam's "Add a Non-Steam Game" with the AppImage; it then starts from Game Mode
   too, with the Deck's controls as a gamepad through Steam Input.
+
+### Release file names
+
+Every file of a release follows the Decomp Buddy release naming guide (<https://decompbuddy.com/developers/naming>),
+which picks a player's download from the file names alone: each package is read as its platform and no other, and
+each Mac package names its architecture with the guide's words.
+
+| package | read as |
+|---|---|
+| `sb64-windows-x64.zip` | Windows |
+| `sb64-macos-arm64.zip` | macOS, Apple Silicon |
+| `sb64-macos-x64.zip` | macOS, Intel |
+| `sb64-macos-universal.zip` | macOS, both |
+| `sb64-linux-x86_64.AppImage` | Linux (x86_64; the guide's own example) |
+
+The pattern is `sb64-<platform>-<arch>.<ext>`: platform `windows`, `macos` or `linux`; architecture `x64`, `arm64`
+or `universal` (Linux keeps AppImage's `x86_64`, which the guide uses; an ARM Linux build would be
+`sb64-linux-aarch64.AppImage`). A name with no platform word (`sb64.zip`) is offered to nobody, and `x86_64` is not
+the guide's word for an Intel Mac. A file that is not a package, such as the Linux `README.txt`, carries no
+platform word and is offered to nobody, which is what it should be.
+
+`port/package/check-release-names.py` holds the guide's matching patterns and checks the names `package.sh` makes;
+CI runs it in `port-macos` (on the zip it built) and in `port-macos-universal` (on every package name). A new
+package or a rename updates its list.
 
 ### Replay check
 
