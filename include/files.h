@@ -60,6 +60,12 @@ function that names it first, then its order there.
 #define FILE_BGM_SOUND_17                        FILE_NUM( 0x0B60, 0x0B6D )
 #define FILE_BGM_SOUND_18                        FILE_NUM( 0x0B5F, 0x0B6E )
 
+/* Menu_DrawBox (13490.c) */
+#define FILE_IMG_MENU_DRAW_BOX_0                 FILE_NUM( 0x0865, 0x0B06 )
+#define FILE_IMG_MENU_DRAW_BOX_1                 FILE_NUM( 0x0867, 0x0AFD )
+#define FILE_IMG_MENU_DRAW_BOX_2                 FILE_NUM( 0x0864, 0x0B07 )
+#define FILE_IMG_MENU_DRAW_BOX_3                 FILE_NUM( 0x0866, 0x0AFE )
+
 /* Menu_DrawNamePlate (13490.c) */
 #define FILE_IMG_MENU_DRAW_NAME_PLATE            FILE_NUM( 0x090B, 0x08DE )
 
@@ -106,6 +112,7 @@ function that names it first, then its order there.
 #define FILE_IMG_SCORE_DRAW_RECORD_TABLE_4       FILE_NUM( 0x09E4, 0x0954 )
 #define FILE_IMG_SCORE_DRAW_RECORD_TABLE_5       FILE_NUM( 0x09E3, 0x0955 )
 #define FILE_IMG_SCORE_DRAW_RECORD_TABLE_6       FILE_NUM( 0x09E7, 0x0951 )
+#define FILE_IMG_SCORE_DRAW_RECORD_TABLE_7       FILE_NUM( 0x09E6, 0x0952 )
 
 /* Score_DrawTeamBoard (13490.c) */
 #define FILE_IMG_SCORE_DRAW_TEAM_BOARD_0         FILE_NUM( 0x0A12, 0x092E )
@@ -124,6 +131,11 @@ function that names it first, then its order there.
 #define FILE_IMG_SCORE_7                         FILE_NUM( 0x0A4F, 0x08A7 )
 #define FILE_IMG_SCORE_8                         FILE_NUM( 0x0A4E, 0x08A8 )
 #define FILE_IMG_SCORE_9                         FILE_NUM( 0x0A4D, 0x08A9 )
+#define FILE_IMG_SCORE_10                        FILE_NUM( 0x0861, 0x0907 )
+#define FILE_IMG_SCORE_11                        FILE_NUM( 0x085D, 0x0909 )
+#define FILE_IMG_SCORE_12                        FILE_NUM( 0x0A4A, 0x08AC )
+#define FILE_IMG_SCORE_13                        FILE_NUM( 0x0A4C, 0x08AA )
+#define FILE_IMG_SCORE_14                        FILE_NUM( 0x090C, 0x08DD )
 
 /* score_parFrameBoxes (13490.c) */
 #define FILE_IMG_SCORE_PAR_FRAME_BOXES_0         FILE_NUM( 0x0A39, 0x0993 )

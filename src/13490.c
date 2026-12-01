@@ -22,8 +22,10 @@ static u16 menu_slidePositions[MENU_SLIDE_STEPS] = {  /* position of a sliding i
     0x050D, 0x041F, 0x0326, 0x0224, 0x0118, 0x0003, 0x0001, 0x0000,
 };
 static u16 score_images[16] = {             /* image of each digit, then of the scoreboard's symbols */
-    FILE_IMG_SCORE_0, FILE_IMG_SCORE_1, FILE_IMG_SCORE_2, FILE_IMG_SCORE_3, FILE_IMG_SCORE_4, FILE_IMG_SCORE_5, FILE_IMG_SCORE_6, FILE_IMG_SCORE_7,
-    FILE_IMG_SCORE_8, FILE_IMG_SCORE_9, 0x0861, 0x085D, 0x0A4A, 0x0A4C, 0x090C, 0x085F,
+    FILE_IMG_SCORE_0, FILE_IMG_SCORE_1, FILE_IMG_SCORE_2, FILE_IMG_SCORE_3,
+    FILE_IMG_SCORE_4, FILE_IMG_SCORE_5, FILE_IMG_SCORE_6, FILE_IMG_SCORE_7,
+    FILE_IMG_SCORE_8, FILE_IMG_SCORE_9, FILE_IMG_SCORE_10, FILE_IMG_SCORE_11,
+    FILE_IMG_SCORE_12, FILE_IMG_SCORE_13, FILE_IMG_SCORE_14, FILE_IMG_SCORE_DRAW_FRAME_1,
 };
 static s32 D_8005CAE0 = 0;             /* unreferenced */
 static s16 score_playerIcons[16] = {        /* icon of each player, then of the computer */
@@ -813,9 +815,9 @@ void Menu_DrawBox( s32 player, u8 count, u8 small, s16 x, s16 y ) {
     offset = small ? 16 : 20;
     for ( i = 0; i < count; i++ ) {
         if ( i == 0 ) {
-            Draw_Image( small ? 0x865 : 0x867, x, y );
+            Draw_Image( small ? FILE_IMG_MENU_DRAW_BOX_0 : FILE_IMG_MENU_DRAW_BOX_1, x, y );
         } else {
-            Draw_Image( small ? 0x864 : 0x866, x + offset, y );
+            Draw_Image( small ? FILE_IMG_MENU_DRAW_BOX_2 : FILE_IMG_MENU_DRAW_BOX_3, x + offset, y );
         }
     }
 }
@@ -828,6 +830,11 @@ Draws the table of count records of the given kind at (x, y): its column heads, 
 name plate and, once it holds a game, its games, average, high and low scores and its three percentages.
 ================
 */
+// NON_MATCHING (JP): with JP's file indices the played ternary branches; retail's first `if ( played )` then
+// takes its fallthrough's first insn as delay slot where ours threads into the ternary (a beql): reorg residue.
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/13490", Score_DrawRecordTable);
+#else
 void Score_DrawRecordTable( u16 count, playerRecord_t *records, u8 kind, s16 x, s32 y ) {
     s16 digits[4];
     s32 i;
@@ -859,7 +866,7 @@ void Score_DrawRecordTable( u16 count, playerRecord_t *records, u8 kind, s16 x, 
             Menu_DrawImage( digits[2], rowX + 18, rowY + 7 );
             Menu_DrawImage( digits[3], rowX + 26, rowY + 7 );
         }
-        Draw_Image( played ? 0x9E6 : FILE_IMG_SCORE_DRAW_RECORD_TABLE_6, rowX + 0x26, rowY );
+        Draw_Image( played ? FILE_IMG_SCORE_DRAW_RECORD_TABLE_7 : FILE_IMG_SCORE_DRAW_RECORD_TABLE_6, rowX + 0x26, rowY );
         if ( played ) {
             Score_GetDigits( digits, score_averages[kind][i] * 10.0f, TRUE, TRUE );
             Menu_DrawImage( digits[0], rowX + 0x2A, rowY + 7 );
@@ -886,6 +893,7 @@ void Score_DrawRecordTable( u16 count, playerRecord_t *records, u8 kind, s16 x, 
         rowY += 0x1C;
     }
 }
+#endif
 
 /*
 ================
@@ -957,12 +965,21 @@ Runs the two-choice prompt FILE_MDL_TWO_CHOICE_PROMPT for a frame; returns 1 or 
 ================
 */
 s32 Menu_TwoChoicePrompt( void ) {
+#if VERSION_JP
+    save_choiceWidth[0] = save_choiceWidth[1] = 0x20;
+    save_choiceHeight[0] = save_choiceHeight[1] = 0x10;
+    save_choiceX[0] = 0x38;
+    save_choiceY[0] = 0x1C;
+    save_choiceX[1] = 0x60;
+    save_choiceY[1] = 0x1C;
+#else
     save_choiceWidth[0] = save_choiceWidth[1] = 0x24;
     save_choiceHeight[0] = save_choiceHeight[1] = 0x10;
     save_choiceX[0] = 0x36;
     save_choiceY[0] = 0x1E;
     save_choiceX[1] = 0x5E;
     save_choiceY[1] = 0x1E;
+#endif
     if ( Save_ShowPrompt( FILE_MDL_TWO_CHOICE_PROMPT, PROMPT_CHOICE2_H ) ) {
         if ( save_promptChoice == 0 ) {
             return 1;
