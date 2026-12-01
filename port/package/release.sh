@@ -76,7 +76,8 @@ python3 "$here/check-release-names.py" linux "$out/assets/sb64-linux-x86_64.AppI
 python3 "$here/check-release-names.py" none "$out/assets/SHA256SUMS.txt"
 [ "$(ls "$out/assets" | wc -l)" -eq 3 ] || die "the assets are not exactly the three release files"
 
-# the notes: the template with the controls, the checksums and the values filled in
+# the notes: the template with the controls, the checksums and the values filled in (the template keeps each
+# paragraph and list item on one line: GitHub shows a line break in a release's notes as a break)
 while IFS= read -r line; do
     case $line in
         @KEYS@) sed 's/@FULLSCREEN@/Alt+Return/' "$here/keys.txt" ;;
