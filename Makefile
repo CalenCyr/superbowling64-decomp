@@ -33,7 +33,7 @@ C_FILES   := $(shell find src -name '*.c' 2>/dev/null)
 BIN_FILES := $(shell find assets -name '*.bin' 2>/dev/null)
 O_FILES   := $(S_FILES:%.s=$(BUILD)/%.o) $(C_FILES:%.c=$(BUILD)/%.o) $(BIN_FILES:%.bin=$(BUILD)/%.o)
 
-.PHONY: all split gate clean expected report diff rules rules-test rename-test shift-test assets-check assets-test mod mod-test n64crc-test equiv equiv-test FORCE
+.PHONY: all split gate clean expected report diff rules rules-test rename-test shift-test assets-check assets-test mod mod-test n64crc-test equiv equiv-test sigdb sigscan-test sigscan-check FORCE
 
 OBJDIFF  := tools/objdiff/objdiff-cli
 
@@ -153,6 +153,17 @@ rules-test:
 # Struct member rename, driven by the compiler's errors: python3 tools/rename_member.py TYPE OLD NEW [--note ...]
 rename-test:
 	python3 tools/rename_member_tests/run.py
+
+# Library signatures (docs/library-reuse.md): `make sigdb` rebuilds config/signatures/ from the build; `sigscan-test`
+# needs no ROM; `sigscan-check` scans rom.z64 and holds every linked library function to its address in the build.
+sigdb: all
+	python3 tools/sigscan/build_db.py
+
+sigscan-test:
+	python3 tools/sigscan_tests/run.py
+
+sigscan-check: all
+	python3 tools/sigscan/check.py
 
 # Assets (opt-in, not part of `make` or `make gate`): extract the ROM's files to assets_ext/, pack them back, compare
 assets-check:
