@@ -389,8 +389,9 @@ leave the matching build's bytes unchanged (`make gate`).
   Wayland, PipeWire, PulseAudio, ALSA, udev, D-Bus, IBus, KMSDRM), and holds the game and that `libSDL3.so.0`; glibc, the GL
   driver and the libraries SDL loads at run time come from the host (never libGL, libEGL, libdrm, libstdc++ or
   glibc). appimagetool (1.9.1) and the type-2 runtime (20251108) are pinned and checked by SHA-256. The tar.gz of
-  the system-SDL3 build (`package.sh linux`) is still made and smoke-tested on Fedora but no longer uploaded: it
-  needs the newest glibc and a system SDL3, which the AppImage doesn't. Gamepads under Steam Input reach SDL as
+  the system-SDL3 build (`package.sh linux`) is still made and smoke-tested on Fedora but not uploaded (user ruling): it
+  needs the newest glibc and a system SDL3, which the AppImage doesn't. The Linux download holds the AppImage and its
+  `README.txt` (user ruling), since an AppImage alone shows no instructions. Gamepads under Steam Input reach SDL as
   Steam's virtual controllers, and Steam hides the physical ones (`SDL_GAMECONTROLLER_IGNORE_DEVICES`); the port
   opens every gamepad SDL reports, up to four, with no filter of its own.
 - **macOS 15.0 as the minimum is accepted** (user ruling): the `.app`'s `LSMinimumSystemVersion` is what the
