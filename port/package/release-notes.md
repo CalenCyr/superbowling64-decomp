@@ -74,6 +74,10 @@ The game also looks for `rom.z64` in the data folder.
 - What has been tested: CI builds every package from this commit and runs it from the unpacked package with a ROM beside it (60 seconds of the attract mode, then two scripted replays of play, each run twice and compared with the expected frames, frame timing and sound): the Windows zip on a Windows Server runner with Mesa's software OpenGL, and the AppImage in Fedora 43 and Arch Linux containers with software OpenGL. The Steam Deck instructions have not been tried on real Steam Deck hardware.
 - The CI replays play with scripted keyboard input; gamepads and rumble are not tested in CI.
 
+## Licences
+
+The project's own work (its tools, the port's platform layer, packaging and documentation) is dedicated to the public domain under CC0 1.0. The reconstructed game code is not: the rights in Super Bowling 64 stay with their owners. Each package has a `licenses` folder (the Windows zip beside `sb64.exe`; the AppImage at `usr/share/doc/sb64/licenses/` inside it) with the project's `LICENSE.txt` and `NOTICE.txt`, which says exactly what CC0 covers, and the licences of what the package bundles: SDL3 (zlib), and in the Windows zip GNU libiconv (LGPL 2.1 or later) and the mingw-w64 runtime. `THIRD-PARTY-NOTICES.txt` there names each one's version and where its source is.
+
 ## Checksums
 
 ```

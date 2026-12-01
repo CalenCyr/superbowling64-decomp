@@ -14,8 +14,10 @@
 # found in neither fails. appimage: an AppImage (appimagetool and its runtime pinned, downloaded and checked) holding
 # the game and the SDL3 it was built against, leaving glibc and the GL driver to the host, with README.txt beside it.
 # macos: SB64.app with SDL3 in Contents/Frameworks, every reference to it through @rpath,
-# ad-hoc signed. Nothing but the files named here is copied, and a package holding a ROM-like file (by extension or
-# by the N64 header) fails: no ROM data ever ships.
+# ad-hoc signed. Every package has a folder licenses/ (in the AppImage, usr/share/doc/sb64/licenses/): the project's
+# LICENSE and NOTICE and the licences of the libraries it carries ("Licences" below). Nothing but the files named
+# here is copied, and a package holding a ROM-like file (by extension or by the N64 header) fails: no ROM data ever
+# ships.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -68,6 +70,179 @@ stage() {
     mkdir -p "$1"
 }
 
+# ===== Licences =====
+# Each package has a folder licenses/: the project's LICENSE.txt (CC0 1.0) and NOTICE.txt, and
+# THIRD-PARTY-NOTICES.txt naming each library the package carries, or links in statically with a notice to keep:
+# its version, where its source is and where this copy came from, with its licence files copied from where its
+# package installed them into licenses/<name>/. A licence file that isn't there fails the packaging, and so does a
+# bundled library this script has no entry for.
+
+root=$(cd "$here/../.." && pwd)
+
+# the licenses/ folder in dir, with the project's files and the notices' opening
+licenses_begin() {
+    local dir=$1/licenses
+    mkdir -p "$dir"
+    [ -f "$root/LICENSE" ] && [ -f "$root/NOTICE" ] || die "no LICENSE or NOTICE in $root"
+    cp "$root/LICENSE" "$dir/LICENSE.txt"
+    cp "$root/NOTICE" "$dir/NOTICE.txt"
+    cat > "$dir/THIRD-PARTY-NOTICES.txt" <<'EOF'
+Super Bowling 64 native port: third-party software
+==================================================
+
+LICENSE.txt (CC0 1.0) and NOTICE.txt are the project's. NOTICE.txt says what CC0 covers: not the game's
+reconstructed code, which is compiled into the program, and not ultralib's gu functions compiled into it (below).
+
+Below: each library this package carries or links in, with its version, licence and source. Its licence files are
+in the folder named.
+EOF
+    ultralib_entry "$1"
+}
+
+# a library's entry: the given licence files (each must exist) into licenses/<sub>/, and its lines
+license_entry() {
+    local dir=$1/licenses sub=$2 text=$3 f
+    shift 3
+    for f in "$@"; do
+        [ -e "$f" ] || die "licence file $f is missing"
+        mkdir -p "$dir/$sub"
+        cp -R "$f" "$dir/$sub/"
+    done
+    printf '\n%s\n' "$text" >> "$dir/THIRD-PARTY-NOTICES.txt"
+    [ $# = 0 ] || echo "package.sh: licenses/$sub: $(cd "$dir/$sub" && find . -type f | sed 's|^\./||' | sort | paste -sd' ' -)"
+}
+
+# ultralib's entry: every package's program holds its gu functions. The commit is the submodule's pin.
+ultralib_entry() {
+    local commit
+    commit=$(git -c safe.directory="$root" -C "$root" ls-tree HEAD lib/ultralib 2> /dev/null | awk '{ print $3 }')
+    [ -n "$commit" ] || die "can't read lib/ultralib's pinned commit from the repository"
+    license_entry "$1" ultralib "ultralib, decompals' libultra (https://github.com/decompals/ultralib), commit $commit:
+  the gu (graphics utility) functions compiled into the program (coss, cosf, lookat, lookatref, mtxcatf,
+  mtxcatl, mtxutil, normalize, ortho, perspective, position, random, rotate, rotaterpy, scale, sinf, sins,
+  translate), and the headers it is built against. Credit to decompals and ultralib's contributors.
+  licence: none; the repository has no licence file. The source files keep their own notices: the gu files carry
+    Silicon Graphics, Inc. copyright notices from 1994 and 1995 (NOTICE.txt, section 3)
+  source: https://github.com/decompals/ultralib/tree/$commit/src/gu"
+}
+
+# the package that installed a file, "name version-release" (pacman on MSYS2, rpm on Fedora), or nothing
+owner() {
+    local p
+    if command -v pacman > /dev/null && p=$(pacman -Qqo "$1" 2> /dev/null); then
+        pacman -Q "$p"
+    elif command -v rpm > /dev/null && p=$(rpm -qf --qf '%{NAME} %{VERSION}-%{RELEASE}\n' "$1" 2> /dev/null); then
+        echo "$p"
+    fi
+}
+
+# where a library's copy came from, given a file its package installed
+provenance() {
+    local file=$1 pkg base
+    case $file in
+    */Cellar/*/*/*)
+        echo "Homebrew's formula $(echo "$file" | sed -E 's|.*/Cellar/([^/]*)/([^/]*)/.*|\1 \2|')"
+        return
+        ;;
+    esac
+    pkg=$(owner "$file")
+    if [ -n "$pkg" ] && command -v pacman > /dev/null; then
+        # the package's base name drops the environment: mingw-w64-ucrt-x86_64-libiconv -> mingw-w64-libiconv
+        base=$(echo "${pkg%% *}" | sed -E 's/^mingw-w64-(ucrt-x86_64|x86_64|clang-x86_64|clang-aarch64|i686)-/mingw-w64-/')
+        echo "MSYS2's package $pkg, built from https://mirror.msys2.org/mingw/sources/$base-${pkg#* }.src.tar.zst"
+        echo "    (recipe: https://github.com/msys2/MINGW-packages/tree/master/$base)"
+    elif [ -n "$pkg" ]; then
+        echo "Fedora's package $pkg, built from $(rpm -qf --qf '%{SOURCERPM}' "$file")"
+    else
+        echo "built from that source (not a system package)"
+    fi
+}
+
+# a CMake cache entry of the build
+cache_var() {
+    sed -n "s|^$2:[A-Z]*=||p" "$1/CMakeCache.txt" 2> /dev/null | head -1
+}
+
+# the install prefix of the SDL3 the build used: through SDL3's CMake package (<prefix>/lib/cmake/SDL3), or
+# pkg-config's (SDL3_PREFIX)
+sdl3_prefix() {
+    local d
+    d=$(cache_var "$1" SDL3_DIR)
+    if [ -n "$d" ] && [ -d "$d" ]; then
+        d=$(cd "$d" && pwd -P)
+        echo "${d%/lib*/cmake/SDL3}"
+        return
+    fi
+    d=$(cache_var "$1" SDL3_PREFIX)
+    [ -n "$d" ] && [ -d "$d" ] || die "$1's CMake cache names neither SDL3_DIR nor SDL3_PREFIX"
+    echo "$d"
+}
+
+# SDL3's entry, for the copy under prefix: the version from its sdl3.pc, the licence from SDL's own install
+# (share/licenses/SDL3), Fedora's mingw licence folder or the Homebrew keg's top
+sdl3_license() {
+    local out=$1 prefix=$2 what=$3 pc version lic f places
+    pc=$(ls "$prefix"/lib*/pkgconfig/sdl3.pc 2> /dev/null | head -1)
+    [ -n "$pc" ] || die "no sdl3.pc under $prefix: can't tell SDL3's version"
+    version=$(sed -n 's/^Version: *//p' "$pc")
+    [ -n "$version" ] || die "$pc names no version"
+    places=("$prefix/share/licenses/SDL3/LICENSE.txt")
+    case $prefix in
+    */x86_64-w64-mingw32/sys-root/mingw) places+=(/usr/share/licenses/mingw64-SDL3/LICENSE.txt) ;;   # Fedora's mingw64
+    */Cellar/*) places+=("$prefix/LICENSE.txt") ;;
+    esac
+    lic=
+    for f in "${places[@]}"; do
+        [ -f "$f" ] && lic=$f && break
+    done
+    [ -n "$lic" ] || die "SDL3's LICENSE.txt is not in ${places[*]}"
+    license_entry "$out" SDL3 "SDL3 $version (Simple DirectMedia Layer, https://libsdl.org/): $what
+  licence: zlib licence, in SDL3/LICENSE.txt
+  source: https://github.com/libsdl-org/SDL/releases/tag/release-$version
+  this copy: $(provenance "$pc")" "$lic"
+}
+
+# the upstream version of a package's "name version-release" (no release, no pacman epoch)
+upstream_version() {
+    local v=${1#* }
+    v=${v%-*}
+    echo "${v#*:}"
+}
+
+# libiconv's entry (Windows: MSYS2's SDL3.dll imports libiconv-2.dll): the version and the licence files from the
+# package that installed the DLL
+libiconv_license() {
+    local out=$1 dll=$2 pkg version licdir
+    pkg=$(owner "$dll")
+    [ -n "$pkg" ] || die "no package database knows $dll: can't tell libiconv's version and source"
+    version=$(upstream_version "$pkg")
+    licdir=$(dirname "$(dirname "$dll")")/share/licenses/libiconv
+    [ -f "$licdir/COPYING.LIB" ] || die "no $licdir/COPYING.LIB (libiconv's LGPL)"
+    license_entry "$out" libiconv "GNU libiconv $version (https://www.gnu.org/software/libiconv/): libiconv-2.dll, which SDL3.dll imports
+  licence: GNU Lesser General Public License 2.1 or later, in libiconv/COPYING.LIB (libiconv/ holds the rest of
+    the package's licence files; COPYING, the GPL 3, covers libiconv's programs, which this package does not carry)
+  source: https://ftp.gnu.org/gnu/libiconv/libiconv-$version.tar.gz
+  this copy: $(provenance "$dll")
+  libiconv-2.dll is a separate library: you may replace it with your own build of libiconv." "$licdir"/*
+}
+
+# the mingw-w64 runtime's entry (Windows): its start-up code and C runtime helpers are linked into sb64.exe. Its
+# licence files are in MSYS2's crt package (<prefix>/share/licenses/crt) or Fedora's mingw64-crt.
+mingw_runtime_license() {
+    local out=$1 dlldir=$2 d licdir= pkg
+    for d in ${MINGW_PREFIX:+"$MINGW_PREFIX/share/licenses/crt"} ${dlldir:+"$(dirname "$dlldir")/share/licenses/crt"} \
+        /usr/share/licenses/mingw64-crt; do
+        [ -f "$d/COPYING" ] && licdir=$d && break
+    done
+    [ -n "$licdir" ] || die "the mingw-w64 runtime's licence (share/licenses/crt/COPYING) is not found"
+    pkg=$(owner "$licdir/COPYING")
+    [ -n "$pkg" ] || die "no package database knows $licdir/COPYING: can't tell the mingw-w64 runtime's version"
+    license_entry "$out" mingw-w64 "mingw-w64 runtime $(upstream_version "$pkg") (https://www.mingw-w64.org/): start-up code and C runtime helpers linked into sb64.exe
+  licence: Zope Public License 2.1, with the parts marked public domain, BSD or LGPL, in mingw-w64/
+  source: https://github.com/mingw-w64/mingw-w64
+  this copy: $(provenance "$licdir/COPYING")" "$licdir"/*
+}
+
 # ===== Linux =====
 
 package_linux() {
@@ -78,6 +253,8 @@ package_linux() {
     strip "$out/$name/sb64" 2>/dev/null || true
     glibc=$(objdump -T "$out/$name/sb64" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -t. -k1,1n -k2,2n | tail -1)
     readme linux "$out/$name" "Alt+Return" "GLIBC=$glibc"
+    licenses_begin "$out/$name"
+    printf '\nNo library is bundled: SDL3, OpenGL and the C library are the system'"'"'s.\n' >> "$out/$name/licenses/THIRD-PARTY-NOTICES.txt"
     no_rom "$out/$name"
     tar -C "$out" -czf "$out/$name.tar.gz" "$name"
     echo "package.sh: $out/$name.tar.gz"
@@ -173,6 +350,8 @@ EOF
     cp "$here/sb64.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/sb64.svg"
     ln -s usr/share/icons/hicolor/scalable/apps/sb64.svg "$appdir/sb64.svg"
     readme appimage "$appdir/usr/share/doc/sb64" "Alt+Return" "GLIBC=$glibc"
+    licenses_begin "$appdir/usr/share/doc/sb64"
+    sdl3_license "$appdir/usr/share/doc/sb64" "$(sdl3_prefix "$build")" "usr/lib/$lib in the AppImage"
     no_rom "$appdir"
     stage "$out/$name"
     ARCH=x86_64 "$tools/squashfs-root/AppRun" --no-appstream --runtime-file "$tools/runtime-x86_64" "$appdir" \
@@ -204,7 +383,7 @@ pe_imports() {
 }
 
 package_windows() {
-    local build=$1 out=$2 dlldir=${3:-} name=sb64-windows-x64 dir pe dll found changed
+    local build=$1 out=$2 dlldir=${3:-} name=sb64-windows-x64 dir pe dll found changed bundled=()
     [ -f "$build/sb64.exe" ] || die "no $build/sb64.exe"
     if [ -z "$dlldir" ] && command -v clang > /dev/null; then
         dlldir=$(dirname "$(command -v clang)")
@@ -228,6 +407,7 @@ package_windows() {
                 fi
                 [ -n "$found" ] || die "$(basename "$pe") imports $dll, which is neither Windows' nor found"
                 cp "$found" "$dir/"
+                bundled+=("$found")
                 echo "package.sh: bundled $(basename "$found") (imported by $(basename "$pe"))"
                 changed=1
             done
@@ -235,6 +415,15 @@ package_windows() {
     done
     readme windows "$dir" "Alt+Enter"
     sed -i.bak 's/$/\r/' "$dir/README.txt" && rm -f "$dir/README.txt.bak"   # Notepad's line ends
+    licenses_begin "$dir"
+    for dll in "${bundled[@]}"; do
+        case $(basename "$dll" | tr 'A-Z' 'a-z') in
+        sdl3.dll) sdl3_license "$dir" "$(sdl3_prefix "$build")" "SDL3.dll" ;;
+        libiconv-2.dll) libiconv_license "$dir" "$dll" ;;
+        *) die "$(basename "$dll") is bundled, but package.sh has no licence entry for it (see \"Licences\")" ;;
+        esac
+    done
+    mingw_runtime_license "$dir" "$dlldir"
     no_rom "$dir"
     for pe in "$dir"/*.exe "$dir"/*.dll; do
         echo "package.sh: $(basename "$pe") imports $(pe_imports "$pe" | sort -u | paste -sd' ' -)"
@@ -356,6 +545,8 @@ package_macos() {
     plutil -lint "$app/Contents/Info.plist"
     sign_app "$app"
     readme macos "$dir" "Option+Return" "ARCH=$arch" "MINOS=$minos"
+    licenses_begin "$dir"
+    sdl3_license "$dir" "$(sdl3_prefix "$build")" "SB64.app/Contents/Frameworks/$sdlname"
     no_rom "$dir"
     rm -f "$out/$name.zip"
     ditto -c -k --keepParent "$dir" "$out/$name.zip"
@@ -386,6 +577,10 @@ package_macos_universal() {
     check_macho_refs "$app"
     sign_app "$app"
     readme macos "$dir" "Option+Return" "ARCH=Apple silicon and Intel" "MINOS=$minos"
+    # the two packages' licences, which must agree (the same libraries, joined)
+    diff -r "$tmp/arm64/sb64-macos-arm64/licenses" "$tmp/x86_64/sb64-macos-x64/licenses" > /dev/null ||
+        die "the arm64 and x64 packages' licenses/ differ (different SDL3 versions?)"
+    ditto "$tmp/arm64/sb64-macos-arm64/licenses" "$dir/licenses"
     no_rom "$dir"
     rm -rf "$tmp"
     rm -f "$out/$name.zip"
