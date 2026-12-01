@@ -235,6 +235,8 @@ function that names it first, then its order there.
 #define FILE_IMG_GA_DRAW_AIM_PANEL_2             FILE_NUM( 0x086D, 0x0AD1 )
 #define FILE_IMG_GA_DRAW_AIM_PANEL_3             FILE_NUM( 0x086C, 0x0AD2 )
 #define FILE_IMG_GA_DRAW_AIM_PANEL_4             FILE_NUM( 0x086B, 0x0AD3 )
+#define FILE_IMG_GA_DRAW_AIM_PANEL_5             FILE_NUM( 0x09F0, 0x097E )
+#define FILE_IMG_GA_DRAW_AIM_PANEL_6             FILE_NUM( 0x09EF, 0x097F )
 
 /* GA_DrawFramePanel (gacode/3E350.c) */
 #define FILE_IMG_GA_DRAW_FRAME_PANEL_0           FILE_NUM( 0x0AB7, 0x09C7 )
@@ -251,6 +253,8 @@ function that names it first, then its order there.
 /* GA_DrawParPanel (gacode/3E350.c) */
 #define FILE_IMG_GA_DRAW_PAR_PANEL_0             FILE_NUM( 0x0A3B, 0x0991 )
 #define FILE_IMG_GA_DRAW_PAR_PANEL_1             FILE_NUM( 0x0A19, 0x0867 )
+#define FILE_IMG_GA_DRAW_PAR_PANEL_2             FILE_NUM( 0x0A1B, 0x0865 )
+#define FILE_IMG_GA_DRAW_PAR_PANEL_3             FILE_NUM( 0x0A1A, 0x0866 )
 
 /* GA_DrawParkedPrompt (gacode/3E350.c) */
 #define FILE_IMG_GA_DRAW_PARKED_PROMPT           FILE_NUM( 0x0891, 0x09CB )
