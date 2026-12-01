@@ -40,8 +40,9 @@ typedef struct {
    gamepad input while the window has no focus (a hidden window) */
 void IN_Init( int background );
 void IN_Shutdown( void );
-/* handles the pending window, keyboard and gamepad events; returns 0 once the user closed the window */
-int IN_Poll( void );
+/* handles the pending window, keyboard and gamepad events; returns 0 once the user closed the window or the
+   system asked the program to quit (SDL_EVENT_QUIT: SIGINT, SIGTERM, log-off), with *quit set to which */
+int IN_Poll( const char **quit );
 /* the state of port (0-based) from every device bound to it; returns 0 when no device is */
 int IN_Read( int port, inPad_t *pad );
 /* whether port's gamepad can rumble (and rumble is on in the config) */
@@ -62,13 +63,17 @@ typedef enum {
     IN_HOT_SCREENSHOT,                  /* F12 */
     IN_HOT_FAST_FORWARD,                /* Tab, held */
     IN_HOT_FULLSCREEN,                  /* Alt+Return */
+    IN_HOT_QUIT,                        /* Ctrl+Q; gamepad leftstick+rightstick (L3+R3) */
     IN_NUM_HOTKEYS
 } inHotkey_t;
 
 /* whether hotkey is held now */
 int IN_HotkeyHeld( inHotkey_t hotkey );
-/* whether hotkey went down since the last call */
+/* whether hotkey went down since the last call (a gamepad chord: when its last input joined the others) */
 int IN_TakeHotkey( inHotkey_t hotkey );
+/* the binding, as the config file names it (Ctrl+Q, leftstick+rightstick), behind the last IN_TakeHotkey of hotkey
+   that returned 1 */
+const char *IN_HotkeyBy( inHotkey_t hotkey );
 /* whether the window has the focus, by its focus events (1 until it loses it) */
 int IN_Focused( void );
 

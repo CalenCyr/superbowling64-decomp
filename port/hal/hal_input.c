@@ -344,7 +344,10 @@ void hal_input_shutdown( void ) {
     free( hal_presses );
 }
 
+/* the first quit request is printed (sb64.log in a packaged build); hal_os.c then stops */
 s32 hal_input_poll( void ) {
+    static s32 quit;
+    const char *by = "";
     s32 open, port;
 
     Hal_RunScript( hal_retrace_count() );
@@ -352,7 +355,15 @@ s32 hal_input_poll( void ) {
         hal_log( "hal_input: focus back at retrace %u\n", hal_retrace_count() );
         IN_InjectFocus( TRUE );
     }
-    open = IN_Poll();
+    open = IN_Poll( &by );
+    if ( IN_TakeHotkey( IN_HOT_QUIT ) && open ) {
+        by = IN_HotkeyBy( IN_HOT_QUIT );
+        open = FALSE;
+    }
+    if ( !open && !quit ) {
+        hal_print( "sb64: quit (%s) at retrace %u\n", by, hal_retrace_count() );
+        quit = TRUE;
+    }
     for ( port = 0; port < MAXCONTROLLERS; port++ ) {
         if ( IN_TakePakSwap( port ) ) {
             Hal_PakSwap( port );

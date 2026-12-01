@@ -102,7 +102,7 @@ s32 hal_gfx_ci4_tile( Gfx **gdl, s32 x, s32 y, const u8 *image, s32 imageWidth, 
 void hal_gfx_hud_view( Gfx **gdl, s32 side );
 /* hal_input.c: the controllers (SB64_PRESS, the input config file) */
 void hal_input_init( void );
-s32 hal_input_poll( void );                 /* the window's and the devices' events; FALSE once it was closed */
+s32 hal_input_poll( void );                 /* the window's and the devices' events; FALSE once the user quits */
 s32 hal_input_paused( void );               /* pause_on_focus_loss, and the window has no focus */
 s32 hal_input_fast_forward( void );         /* the fast forward key is held */
 void hal_input_shutdown( void );
@@ -117,6 +117,8 @@ u32 hal_pak_generation( s32 port );
 /* osMotorInit for the save path's check (Cont_Thread's CONT_REQ_MOTOR_INIT) whether a Rumble Pak is in instead of
    the Controller Pak: with both in, the Controller Pak answers (PFS_ERR_DEVICE) */
 s32 hal_pak_save_motor_init( OSMesgQueue *mq, OSPfs *pfs, int channel );
+/* hal_pak.c: whether the game is between making its note (all zeros) and writing its save into it */
+s32 hal_pak_busy( void );
 
 /* hal_ai.c: the audio interface on an SDL audio stream (SB64_AUDIO, SB64_WAV); the device opens at
    osAiSetFrequency */

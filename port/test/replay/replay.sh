@@ -7,8 +7,9 @@
 # same with a Controller Pak whose save unlocks every lane, the forest lane picked; forest-save.sh writes that save
 # into the run's folder just before it starts: no save file is kept in the repository). Each runs with SB64_FAST (a
 # retrace whenever the game's threads are idle, so the run does not depend on the host's speed), every setting at its
-# default but SB64_SCALE=1 (320x240 targets: software renderers draw them quickly), and its own save and settings
-# folder in <out-dir>/<replay>/<run> (on Windows a relative <out-dir>, a path the game reads as it is).
+# default but SB64_SCALE=1 (320x240 targets: software renderers draw them quickly) and the quit key unbound, and its
+# own save and settings folder in <out-dir>/<replay>/<run> (on Windows a relative <out-dir>, a path the game reads as
+# it is).
 # With REPLAY_RUNS=n each replay runs n times and every run must repeat the first: timing and WAV always, the pixel
 # hashes too unless REPLAY_PIXELS_MAY_VARY=1 (a renderer known not to repeat itself: the differing frames are then
 # only counted). Exit 1 if one does not. POSIX sh: Linux, macOS, MSYS2.
@@ -91,7 +92,8 @@ for name in "$@"; do
         if [ $name = forest ]; then
             sh "$here/forest-save.sh" "$d/saves/NBWE-port1.bin"
         fi
-        printf 'controller_pak = %s\n' "$pak" > "$d/input.cfg"
+        # no quit key: the hidden window takes a gamepad's input in the background, and a replay runs to its end
+        printf 'controller_pak = %s\nkeyboard.quit = none\ngamepad.quit = none\n' "$pak" > "$d/input.cfg"
         if ! env SB64_INPUT="$d/input.cfg" SB64_SETTINGS="$d/settings.cfg" SB64_SAVES="$d/saves" SB64_HIDDEN=1 \
                 SB64_FAST=1 SB64_AUDIO=0 SB64_SCALE=1 SB64_SECONDS=$seconds SB64_PRESS="@$here/$name.txt" \
                 SB64_FRAMEHASH="$d/hashes.txt" SB64_WAV="$d/out.wav" "$exe" "$rom" > "$d/log.txt" 2>&1; then

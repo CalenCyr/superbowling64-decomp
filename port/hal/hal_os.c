@@ -10,6 +10,12 @@ completions that the task calls left pending, and sleeps when no thread is ready
 
 A thread that lowers itself to OS_PRIORITY_IDLE (Boot_Thread, whose idle loop spins) is never resumed: the
 scheduler loop is the idle thread.
+
+Quitting (the window closed, Ctrl+Q or L3+R3, SIGINT or SIGTERM: hal_input_poll) is seen at a retrace, in the
+scheduler loop, so no game thread is in the middle of a call: a Controller Pak write has either happened or not
+(hal_pak.c). The loop then returns to main, which closes the audio, the input and the window (exit status 0); while
+the game is between making its save note and writing it (hal_pak_busy), the game runs on until it has written it,
+for at most HAL_QUIT_WAIT retraces.
 */
 
 #if defined( __APPLE__ )
@@ -50,6 +56,7 @@ scheduler loop is the idle thread.
 #define HAL_MAX_THREADS     16
 #define HAL_STACK_SIZE      ( 1 << 20 )
 #define HAL_RETRACE_NS      ( 1000000000LL / 60 )
+#define HAL_QUIT_WAIT       600         /* retraces a quit waits at most for the game's save note to be written */
 #define HAL_INTERP_MIN_NS   ( 1000000000LL / 360 )  /* frame_interpolation = display: frames 1/360 s apart at least */
 
 typedef struct {
@@ -518,8 +525,8 @@ OSIntMask osSetIntMask( OSIntMask mask ) {
 /* ===== The scheduler loop ===== */
 
 /* pause_on_focus_loss: while the window has no focus nothing runs, neither the threads nor the retraces, and the
-   audio device stops where it is; the window is still redrawn and its events handled. Returns FALSE once the window
-   was closed. */
+   audio device stops where it is; the window is still redrawn and its events handled. Returns FALSE once the user
+   quits. */
 static s32 Hal_Pause( void ) {
     s32 open = TRUE;
 
@@ -545,6 +552,7 @@ void hal_os_run( void ) {
     s32 fast = getenv( "SB64_FAST" ) != NULL;
     const char *seconds = getenv( "SB64_SECONDS" );
     s64 interval = HAL_RETRACE_NS;
+    u32 quitBy = 0;                 /* a quit was asked: the retrace by which it is taken */
 
 #ifdef HAL_FIBERS
     if ( ( hal_schedFiber = ConvertThreadToFiber( NULL ) ) == NULL ) {
@@ -574,17 +582,25 @@ void hal_os_run( void ) {
                 hal_log( "hal_os: %u retraces, stopping\n", hal_retraces );
                 return;
             }
-            if ( !hal_input_poll() ) {
-                hal_log( "hal_os: window closed, stopping\n" );
-                return;
+            if ( !hal_input_poll() && quitBy == 0 ) {
+                quitBy = hal_retraces + HAL_QUIT_WAIT;
+                if ( hal_pak_busy() ) {
+                    hal_print( "sb64: quitting once the Controller Pak save is written\n" );
+                }
             }
-            if ( hal_input_paused() ) {
+            if ( quitBy == 0 && hal_input_paused() ) {
                 if ( !Hal_Pause() ) {
-                    hal_log( "hal_os: window closed, stopping\n" );
-                    return;
+                    quitBy = hal_retraces + HAL_QUIT_WAIT;
                 }
                 /* the clock goes on from now: no time passed for the game */
                 nextRetrace = Hal_Now() + interval;
+            }
+            if ( quitBy != 0 && ( !hal_pak_busy() || hal_retraces >= quitBy ) ) {
+                if ( hal_pak_busy() ) {
+                    hal_print( "sb64: quitting without the Controller Pak save: the game did not write it\n" );
+                }
+                hal_log( "hal_os: quit at retrace %u\n", hal_retraces );
+                return;
             }
             if ( hal_input_fast_forward() != hal_fastForward ) {
                 hal_fastForward = !hal_fastForward;

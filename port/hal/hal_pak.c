@@ -17,7 +17,11 @@ table is modelled: each call gives the game the result it would give for that pa
   - The note's data is checked by the game itself (Save_Checksum), so a file of the right size with bad bytes
     reads back as it is and the game reports the data damaged.
   - A write goes to NBWE-port<n>.bin.tmp, flushed to the disk, then renamed over the note, so the file is always
-    either the old note or the new one.
+    either the old note or the new one. Each call completes within the game thread's turn (the threads are the
+    scheduler's coroutines, hal_os.c), so a quit, taken between turns, never meets a write half done.
+  - A new note is two requests some frames apart (Cont_Thread): osPfsAllocateFile makes it, all zeros, and
+    osPfsReadWriteFile then writes the save. Until that write, hal_pak_busy holds a quit back (hal_os.c), so that
+    quitting while the game creates its note does not leave an empty one, which the game would find damaged.
   - osPfsNumFiles and osPfsFreeBlocks report a 16-note pak of 123 free pages less the note's.
 */
 
@@ -75,6 +79,11 @@ typedef enum {
 } halNote_t;
 
 static u32 hal_pakInitGeneration[MAXCONTROLLERS];  /* hal_pak_generation at the port's last osPfsInitPak */
+static u32 hal_pakNewNote;                          /* bit per port whose note was allocated and not yet written */
+
+s32 hal_pak_busy( void ) {
+    return hal_pakNewNote != 0;
+}
 
 /* ===== The note's file ===== */
 
@@ -306,6 +315,7 @@ s32 osPfsAllocateFile( OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_nam
     if ( Hal_WriteNote( pfs->channel, disk ) != 0 ) {
         return PFS_ERR_CONTRFAIL;
     }
+    hal_pakNewNote |= 1u << pfs->channel;
     *file_no = 0;
     return 0;
 }
@@ -340,7 +350,11 @@ s32 osPfsReadWriteFile( OSPfs *pfs, s32 file_no, u8 flag, s32 offset, s32 nbytes
     }
     memcpy( &note, data_buffer, sizeof( note ) );
     Hal_SwapNote( &note );
-    return Hal_WriteNote( pfs->channel, (const u8 *)&note ) == 0 ? 0 : PFS_ERR_CONTRFAIL;
+    if ( Hal_WriteNote( pfs->channel, (const u8 *)&note ) != 0 ) {
+        return PFS_ERR_CONTRFAIL;
+    }
+    hal_pakNewNote &= ~( 1u << pfs->channel );
+    return 0;
 }
 
 s32 osPfsDeleteFile( OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8 *ext_name ) {
@@ -357,6 +371,7 @@ s32 osPfsDeleteFile( OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name,
     if ( remove( path ) != 0 ) {
         return Hal_NoFile() ? PFS_ERR_INVALID : PFS_ERR_CONTRFAIL;
     }
+    hal_pakNewNote &= ~( 1u << pfs->channel );
     hal_log( "hal_pak: deleted %s\n", path );
     return 0;
 }

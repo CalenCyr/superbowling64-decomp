@@ -23,7 +23,8 @@ Steam Deck (and other Steam setups)
      Programs. It then starts from Steam, in Game Mode too.
   The Deck's controls (and any controller Steam knows) reach the game as a gamepad through Steam Input; the
   default Steam Input layout ("Gamepad") is the one to use. The window fills the screen in Game Mode; for
-  fullscreen in Desktop Mode use Alt+Return, or fullscreen = 1 in settings.cfg.
+  fullscreen in Desktop Mode use Alt+Return, or fullscreen = 1 in settings.cfg. To quit, click both sticks
+  (L3+R3) together, or use Exit Game in Steam's menu.
 
 Files the game writes (its data folder)
   The folder holding the AppImage, when the game can write there: settings.cfg, input.cfg, saves/ (Controller

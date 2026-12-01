@@ -11,9 +11,10 @@ read through its Cfg_Read, which writes the file with the defaults below when it
 the defaults below; its format is in docs/porting.md (stage 4). The keyboard's state is kept from its key events rather than SDL's keyboard state, so that the events SB64_PRESS injects drive it
 the same way. Besides the N64 inputs, each port may own a Controller Pak (controller_pak), and has a pak swap input
 (hal_input.c swaps the pak in its controller, with pak_mode = swap). The port's own hotkeys (screenshot, fast
-forward, fullscreen) come from any device; a keyboard hotkey may be a chord with modifiers (Alt+Return), whose
-last key then belongs to the hotkey until it is released. The window's focus events are kept for
-pause_on_focus_loss.
+forward, fullscreen, quit) come from any device; a keyboard hotkey may be a chord with modifiers (Alt+Return),
+whose last key then belongs to the hotkey until it is released, and a gamepad hotkey a chord of inputs held
+together on one gamepad (leftstick+rightstick), each of which stays whatever N64 input it is bound to. The window's
+focus events are kept for pause_on_focus_loss.
 */
 
 #include <ctype.h>
@@ -29,6 +30,7 @@ pause_on_focus_loss.
 #include "port/log.h"
 
 #define IN_MAX_BINDS    4
+#define IN_MAX_CHORD    4               /* inputs of a gamepad hotkey's chord */
 
 /* ===== Bindings ===== */
 
@@ -112,19 +114,28 @@ static unsigned in_controllerPaks = 1;  /* bit per port (0-based) whose controll
 static int in_paksTogether = 1;        /* pak_mode: both (1) or swap (0) */
 
 /* the port's own keys (not N64 inputs): any device, any port. A keyboard binding may need modifiers
-   (Alt+Return); a key that completes such a chord is the hotkey's until it is released, not an N64 input. */
+   (Alt+Return); a key that completes such a chord is the hotkey's until it is released, not an N64 input. A
+   gamepad binding may be a chord of inputs joined by + (leftstick+rightstick), held together on one gamepad. */
 #define IN_MOD_ALT      1
 #define IN_MOD_CTRL     2
 #define IN_MOD_SHIFT    4
 
-static const char *const in_hotkeyNames[IN_NUM_HOTKEYS] = { "screenshot", "fast_forward", "fullscreen" };
-static const char *const in_defaultHotKeys[IN_NUM_HOTKEYS] = { "F12", "Tab", "Alt+Return" };
+static const char *const in_hotkeyNames[IN_NUM_HOTKEYS] = { "screenshot", "fast_forward", "fullscreen", "quit" };
+static const char *const in_defaultHotKeys[IN_NUM_HOTKEYS] = { "F12", "Tab", "Alt+Return", "Ctrl+Q" };
+/* quit: both sticks clicked (L3+R3), which no N64 input is bound to by default */
+static const char *const in_defaultHotPad[IN_NUM_HOTKEYS] = { "none", "none", "none", "leftstick+rightstick" };
+
+#define IN_BIND_TEXT    32              /* a binding as the config names it, for the log */
 
 static struct {
     SDL_Scancode key;
     uint8_t mods;
+    char text[IN_BIND_TEXT];
 } in_hotKeyBinds[IN_NUM_HOTKEYS][IN_MAX_BINDS];
-static inSrc_t in_hotPadBinds[IN_NUM_HOTKEYS][IN_MAX_BINDS];
+static struct {
+    inSrc_t chord[IN_MAX_CHORD];        /* held together; IN_SRC_NONE ends it */
+    char text[IN_BIND_TEXT];
+} in_hotPadBinds[IN_NUM_HOTKEYS][IN_MAX_BINDS];
 
 /* ===== Devices ===== */
 
@@ -138,6 +149,8 @@ static int in_swapHeld[IN_PORTS];           /* the pak swap input held at the la
 static int in_keyChord[SDL_SCANCODE_COUNT];  /* held, and completed a hotkey chord: not an N64 input */
 static int in_hotPressed[IN_NUM_HOTKEYS];    /* the hotkey's keys went down since the last IN_TakeHotkey */
 static int in_hotPadHeld[IN_NUM_HOTKEYS];    /* its gamepad inputs were held at the last IN_TakeHotkey */
+static const char *in_hotKeyBy[IN_NUM_HOTKEYS]; /* the keyboard binding that last pressed it */
+static const char *in_hotBy[IN_NUM_HOTKEYS];   /* the binding behind the last IN_TakeHotkey that returned 1 */
 static int in_focused = 1;                   /* the window's focus, from its events */
 
 static SDL_JoystickID in_virtualId;          /* SB64_PRESS's virtual gamepad, 0 when none */
@@ -186,6 +199,34 @@ static int IN_ParseSrc( const char *name, inSrc_t *src ) {
         }
     }
     return 0;
+}
+
+/* a gamepad chord, inputs joined by + (leftstick+rightstick); an axis's sign stays its own (+righty+east) */
+static int IN_ParseChord( const char *text, inSrc_t *chord ) {
+    char name[64];
+    const char *p = text;
+    int n = 0;
+
+    while ( *p != '\0' ) {
+        const char *start = p;
+
+        if ( *p == '+' || *p == '-' ) {
+            p++;
+        }
+        p += strcspn( p, "+" );
+        if ( n == IN_MAX_CHORD || p - start >= (int)sizeof( name ) ) {
+            return 0;
+        }
+        SDL_memcpy( name, start, (size_t)( p - start ) );
+        name[p - start] = '\0';
+        if ( !IN_ParseSrc( name, &chord[n++] ) ) {
+            return 0;
+        }
+        if ( *p == '+' && *++p == '\0' ) {
+            return 0;
+        }
+    }
+    return n != 0;
 }
 
 /* sets input's keyboard (gamepad: 0) or gamepad (1) bindings from a comma-separated list; "none" clears them */
@@ -244,7 +285,7 @@ static void IN_ParsePorts( const char *value, const char *where ) {
 }
 
 /* a hotkey's keyboard (gamepad: 0) or gamepad (1) bindings from a comma-separated list; a key may carry
-   modifiers, Alt+, Ctrl+ and Shift+ (either side's key) */
+   modifiers, Alt+, Ctrl+ and Shift+ (either side's key), and a gamepad binding be a chord (IN_ParseChord) */
 static void IN_BindHotkey( int gamepad, int hotkey, const char *list, const char *where ) {
     char buf[256];
     char *p;
@@ -266,8 +307,11 @@ static void IN_BindHotkey( int gamepad, int hotkey, const char *list, const char
         if ( *p == '\0' || SDL_strcasecmp( p, "none" ) == 0 ) {
             continue;
         }
+        if ( n < IN_MAX_BINDS ) {
+            SDL_strlcpy( gamepad ? in_hotPadBinds[hotkey][n].text : in_hotKeyBinds[hotkey][n].text, p, IN_BIND_TEXT );
+        }
         if ( gamepad ) {
-            ok = n < IN_MAX_BINDS && IN_ParseSrc( p, &in_hotPadBinds[hotkey][n] );
+            ok = n < IN_MAX_BINDS && IN_ParseChord( p, in_hotPadBinds[hotkey][n].chord );
         } else {
             for ( ;; ) {
                 if ( SDL_strncasecmp( p, "Alt+", 4 ) == 0 ) {
@@ -291,6 +335,9 @@ static void IN_BindHotkey( int gamepad, int hotkey, const char *list, const char
         if ( !ok ) {
             hal_print( "sb64: %s: no %s input \"%s\" (or more than %d)\n", where,
                        gamepad ? "gamepad" : "keyboard", p, IN_MAX_BINDS );
+            if ( gamepad && n < IN_MAX_BINDS ) {
+                memset( &in_hotPadBinds[hotkey][n], 0, sizeof( in_hotPadBinds[hotkey][n] ) );   /* a chord in part */
+            }
             return;
         }
         n++;
@@ -313,6 +360,7 @@ static void IN_HotkeyDown( SDL_Scancode key ) {
         for ( j = 0; j < IN_MAX_BINDS && in_hotKeyBinds[i][j].key != SDL_SCANCODE_UNKNOWN; j++ ) {
             if ( in_hotKeyBinds[i][j].key == key && ( mods & in_hotKeyBinds[i][j].mods ) == in_hotKeyBinds[i][j].mods ) {
                 in_hotPressed[i]++;
+                in_hotKeyBy[i] = in_hotKeyBinds[i][j].text;
                 if ( in_hotKeyBinds[i][j].mods != 0 ) {
                     in_keyChord[key] = 1;
                 }
@@ -375,7 +423,8 @@ static void IN_WriteConfig( FILE *f ) {
            "# at most 4 inputs, or none. Keyboard: SDL key names (Return, Left Shift, Keypad 8, F1, ...); the\n"
            "# port's keys may need Alt+, Ctrl+ or Shift+. Gamepad: south east west north start back guide\n"
            "# leftshoulder rightshoulder leftstick rightstick dpup dpdown dpleft dpright misc1, or an axis's\n"
-           "# half: +/-leftx, lefty, rightx, righty; lefttrigger, righttrigger.\n"
+           "# half: +/-leftx, lefty, rightx, righty; lefttrigger, righttrigger. A gamepad binding of the port's\n"
+           "# keys may be a chord, inputs held together: leftstick+rightstick.\n"
            "\n"
            "keyboard_port = 1              # 1-4: the port the keyboard plays on; 0: none\n"
            "gamepad.stick = left           # left or right: the stick that is the N64 stick\n",
@@ -400,7 +449,7 @@ static void IN_WriteConfig( FILE *f ) {
         fprintf( f, "keyboard.%s = %s\n", in_hotkeyNames[i], in_defaultHotKeys[i] );
     }
     for ( i = 0; i < IN_NUM_HOTKEYS; i++ ) {
-        fprintf( f, "gamepad.%s = none\n", in_hotkeyNames[i] );
+        fprintf( f, "gamepad.%s = %s\n", in_hotkeyNames[i], in_defaultHotPad[i] );
     }
 }
 
@@ -415,7 +464,7 @@ static void IN_ReadConfig( void ) {
     }
     for ( i = 0; i < IN_NUM_HOTKEYS; i++ ) {
         IN_BindHotkey( 0, i, in_defaultHotKeys[i], "defaults" );
-        IN_BindHotkey( 1, i, "none", "defaults" );
+        IN_BindHotkey( 1, i, in_defaultHotPad[i], "defaults" );
     }
     Cfg_Read( getenv( "SB64_INPUT" ), "input.cfg", IN_ConfigLine, IN_WriteConfig );
 }
@@ -524,14 +573,24 @@ void IN_Shutdown( void ) {
     SDL_QuitSubSystem( SDL_INIT_GAMEPAD );
 }
 
-int IN_Poll( void ) {
+int IN_Poll( const char **quit ) {
     SDL_Event event;
     int open = 1;
 
     while ( SDL_PollEvent( &event ) ) {
         switch ( event.type ) {
         case SDL_EVENT_QUIT:
+            /* the last window closed, or the system's request: SIGINT or SIGTERM (SDL's handlers), log-off */
+            if ( open ) {
+                *quit = "quit event";
+            }
+            open = 0;
+            break;
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            /* the window's close button, Alt+F4 */
+            if ( open ) {
+                *quit = "window closed";
+            }
             open = 0;
             break;
         case SDL_EVENT_KEY_DOWN:
@@ -664,19 +723,32 @@ int IN_TakePakSwap( int port ) {
     return held && !was;
 }
 
-/* whether a gamepad input of hotkey is held on any port */
-static int IN_HotPadHeld( int hotkey ) {
+/* whether every input of chord is held on pad */
+static int IN_ChordHeld( SDL_Gamepad *pad, const inSrc_t *chord ) {
+    int k;
+
+    for ( k = 0; k < IN_MAX_CHORD && chord[k].kind != IN_SRC_NONE; k++ ) {
+        if ( !IN_SrcHeld( pad, &chord[k] ) ) {
+            return 0;
+        }
+    }
+    return k != 0;
+}
+
+/* the gamepad binding of hotkey that is held on some port (every input of its chord on one gamepad), or NULL */
+static const char *IN_HotPadHeld( int hotkey ) {
     int port, j;
 
     for ( port = 0; port < IN_PORTS; port++ ) {
-        for ( j = 0; in_pads[port].pad != NULL && j < IN_MAX_BINDS && in_hotPadBinds[hotkey][j].kind != IN_SRC_NONE;
+        for ( j = 0; in_pads[port].pad != NULL && j < IN_MAX_BINDS &&
+                     in_hotPadBinds[hotkey][j].chord[0].kind != IN_SRC_NONE;
               j++ ) {
-            if ( IN_SrcHeld( in_pads[port].pad, &in_hotPadBinds[hotkey][j] ) ) {
-                return 1;
+            if ( IN_ChordHeld( in_pads[port].pad, in_hotPadBinds[hotkey][j].chord ) ) {
+                return in_hotPadBinds[hotkey][j].text;
             }
         }
     }
-    return 0;
+    return NULL;
 }
 
 int IN_HotkeyHeld( inHotkey_t hotkey ) {
@@ -689,16 +761,24 @@ int IN_HotkeyHeld( inHotkey_t hotkey ) {
             return 1;
         }
     }
-    return IN_HotPadHeld( hotkey );
+    return IN_HotPadHeld( hotkey ) != NULL;
 }
 
 int IN_TakeHotkey( inHotkey_t hotkey ) {
-    int padHeld = IN_HotPadHeld( hotkey );
-    int pressed = in_hotPressed[hotkey] != 0 || ( padHeld && !in_hotPadHeld[hotkey] );
+    const char *pad = IN_HotPadHeld( hotkey );
+    int padPressed = pad != NULL && !in_hotPadHeld[hotkey];
+    int pressed = in_hotPressed[hotkey] != 0 || padPressed;
 
+    if ( pressed ) {
+        in_hotBy[hotkey] = in_hotPressed[hotkey] != 0 ? in_hotKeyBy[hotkey] : pad;
+    }
     in_hotPressed[hotkey] = 0;
-    in_hotPadHeld[hotkey] = padHeld;
+    in_hotPadHeld[hotkey] = pad != NULL;
     return pressed;
+}
+
+const char *IN_HotkeyBy( inHotkey_t hotkey ) {
+    return in_hotBy[hotkey] != NULL ? in_hotBy[hotkey] : "";
 }
 
 int IN_Focused( void ) {

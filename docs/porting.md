@@ -411,6 +411,18 @@ leave the matching build's bytes unchanged (`make gate`).
   as tests; their packages are not released. A pushed tag `vX.Y.Z` makes a **draft** release of the packages CI
   built and tested for that main commit, never rebuilt and never published by the workflow: the owner reviews the
   draft and publishes it ("Releases").
+- **Quit: L3+R3 and Ctrl+Q** (user ruling; the original has no exit). The port's `quit` key, bindable in
+  `input.cfg` like the other port keys: `keyboard.quit = Ctrl+Q` (either Ctrl) and `gamepad.quit =
+  leftstick+rightstick`, both sticks clicked together on one gamepad (a gamepad binding of a port key may be a chord
+  of inputs joined by `+`). Neither stick click is an N64 input by default; one bound to an N64 input in `input.cfg`
+  still works alone, and the chord quits. Closing the window (its close button, Alt+F4) and SDL's quit event
+  (SIGINT, SIGTERM, a log-off) quit the same way. A quit is taken at a retrace, between the game threads' turns, so
+  no Controller Pak write is half done (each is a temporary file, flushed and renamed over the note: `hal_pak.c`);
+  while the game is between making a new note (all zeros) and writing its save into it, the game runs on until the
+  write, for at most 10 s (`hal_pak_busy`). The audio device plays out its queue and a 20 ms fade to silence. The
+  port prints `sb64: quit (Ctrl+Q) at retrace N` (or `leftstick+rightstick`, `window closed`, `quit event`; in
+  `sb64.log` in a packaged build) and exits with status 0; no settings or config file is written. The replays
+  unbind it (`replay.sh` writes `keyboard.quit = none` and `gamepad.quit = none`).
 - **Replay saves are generated at test time; no save file is committed** (user ruling). The forest replay's
   Controller Pak note is written by `port/test/replay/forest-save.sh` into the run's own save folder just before
   the game starts, field by field from `saveData_t` (`include/boot.h`) with `Save_Checksum`'s sum computed by the
@@ -598,6 +610,7 @@ leave the matching build's bytes unchanged (`make gate`).
    | screenshot (port key, below "Settings") | F12 | none |
    | fast forward, held (port key) | Tab | none |
    | fullscreen (port key) | Alt+Return | none |
+   | quit (port key) | Ctrl+Q | leftstick+rightstick (L3+R3: both sticks clicked) |
 
    In the game: Start leaves the title; A confirms and B goes back in the menus; in a throw, the stick moves the
    aim and then the stance, A confirms each, A at the swing releases the ball.
@@ -629,14 +642,20 @@ leave the matching build's bytes unchanged (`make gate`).
    keyboard.screenshot = F12      # the port's keys: any device, any port
    keyboard.fast_forward = Tab
    keyboard.fullscreen = Alt+Return   # a key may need Alt+, Ctrl+ or Shift+ (either side's)
+   keyboard.quit = Ctrl+Q
    gamepad.fast_forward = rightstick  # none by default
+   gamepad.quit = leftstick+rightstick   # a chord: inputs held together on one gamepad
    ```
 
    The N64 inputs are `a b z l r start up down left right cu cd cl cr` (`up` to `right` are the D-pad), then
    `pak_swap`, and for the keyboard also `stick_up stick_down stick_left stick_right stick_half`. The port's keys
-   are `screenshot fast_forward fullscreen`, for the keyboard and gamepads alike, read from every device whichever
+   are `screenshot fast_forward fullscreen quit`, for the keyboard and gamepads alike, read from every device whichever
    port it plays on; a keyboard binding with modifiers is a chord, and its last key is not an N64 input while it
-   completes one (Alt+Return does not also press Start). Unknown names are reported on stderr and skipped. The
+   completes one (Alt+Return does not also press Start, Ctrl+Q does not press L). A gamepad binding of a port key
+   may be a chord of up to 4 inputs joined by `+` (`leftstick+rightstick`, `back+start`; an axis keeps its own sign:
+   `-lefty+east`), pressed when its last input joins the others on one gamepad; each of its inputs stays whatever
+   N64 input it is bound to. A file without a binding line keeps that input's default, so an `input.cfg` written
+   before the `quit` key existed gets Ctrl+Q and L3+R3. Unknown names are reported on stderr and skipped. The
    file is read by the same reader as `settings.cfg` (`port/hal/settings.c`).
 
    **Scripted input** (`SB64_PRESS`, for automated runs): entries `[P:]NAME[VALUE]@[+]START[+FRAMES]`, separated by
@@ -908,7 +927,8 @@ release workflow on each release file ("Releases"); its platform `none` checks a
 `port/test/replay/` holds two scripted replays, input timings only (`SB64_PRESS` files), and `replay.sh`, a POSIX sh
 runner (Linux, macOS, MSYS2's bash). `replay.sh <sb64> <rom.z64> <out-dir> [full|forest]` runs each headless under
 `SB64_FAST` with every setting at its default but `SB64_SCALE=1` (320x240 targets, which CI's software renderers
-draw several times faster than 640x480) and a save and settings folder of its own, and prints one line: the frames
+draw several times faster than 640x480) and the `quit` key unbound (a hidden window takes a gamepad's input in the
+background), and a save and settings folder of its own, and prints one line: the frames
 shown, `timing` (the SHA-1 of its `SB64_FRAMEHASH` file without the pixel hashes: each frame's number and the
 retrace it was shown at), `wav` (the SHA-1 of its `SB64_WAV` recording) and `hashes` (the SHA-1 of the whole
 frame-hash file). `full` is stage 4's game (title, menus, a one-player game to the results, 330 s of retraces, no
