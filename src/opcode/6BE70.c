@@ -13,13 +13,21 @@ static u16 op_modeFrames; /* frames in the current mode */
 OP_Init
 
 Entry of the overlay: in mode 0xA, Start held selects mode 0xFE, and no controller in port 1 mode 0xFD.
+JP opens on its first logo (mode 0) instead, where Start held selects mode 0xFE and otherwise the logo's
+sound plays; it has no no-controller screen.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/opcode/6BE70", OP_Init);
-#else
 void OP_Init( void ) {
     op_modeFrames = 0;
+#if VERSION_JP
+    if ( op_nextMode == 0 ) {
+        if ( cont_allHeld & START_BUTTON ) {
+            op_nextMode = 0xFE;
+        } else {
+            Sound_PlaySe( 0x43, 0 );
+        }
+    }
+#else
     if ( op_nextMode == 10 ) {
         if ( cont_allHeld & START_BUTTON ) {
             op_nextMode = 0xFE;
@@ -28,8 +36,8 @@ void OP_Init( void ) {
             op_nextMode = 0xFD;
         }
     }
-}
 #endif
+}
 
 /*
 ================
@@ -37,16 +45,15 @@ OP_Frame
 
 The opening's modes: two logo screens, the title with its demo games, then OP_CheckSettings's and
 OP_PakScreen's screens. Each logo and the title count frames in op_modeFrames, then ask to leave.
+JP has one logo (mode 0, longer), no no-controller screen, and returns from the Controller Pak screen to it.
 ================
 */
 // RULE-EXCEPTION: s32 with no return value: retail keeps v0 live at the exit
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/opcode/6BE70", OP_Frame);
-#else
 s32 OP_Frame( void ) {
     s32 i;
 
     switch ( op_nextMode ) {
+#if !VERSION_JP
     case 10:
         Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
         Draw_Image( 0xB58, 0, 0 );
@@ -61,10 +68,15 @@ s32 OP_Frame( void ) {
             }
         }
         break;
+#endif
     case 0:
         Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
         Draw_Image( FILE_IMG_OP_FRAME_0, 0x3C, 0x58 );
+#if VERSION_JP
+        if ( ++op_modeFrames >= 80 ) {
+#else
         if ( ++op_modeFrames >= 70 ) {
+#endif
             game_leaveState = 1;
             if ( game_fade == 0xFF ) {
                 game_fade = 0x107;
@@ -80,7 +92,11 @@ s32 OP_Frame( void ) {
         }
         Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
         Draw_Image( FILE_IMG_OP_FRAME_1, 0, 0 );
+#if VERSION_JP
+        Draw_ImageScaled( FILE_IMG_OP_FRAME_2, 0x44, 0xA8, game_pulseAlpha, 1.0f, 1.0f );
+#else
         Draw_ImageScaled( FILE_IMG_OP_FRAME_2, 0x44, 0xA0, game_pulseAlpha, 1.0f, 1.0f );
+#endif
         if ( ++op_modeFrames >= 450 ) {
             game_leaveState = 1;
             if ( game_fade == 0xFF ) {
@@ -149,6 +165,17 @@ s32 OP_Frame( void ) {
             game_scene = 4;
         }
         break;
+#if VERSION_JP
+    case 0xFF:
+        /* an empty mode: the compiled switch tests for it and leaves */
+        break;
+    case 0xFE:
+        if ( !OP_PakScreen() ) {
+            Sound_PlaySe( 0x43, 0 );
+            op_nextMode = 0;
+        }
+        break;
+#else
     case 0xFD:
         Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
         Draw_Image( 0xB5A, 0x48, 0x60 );
@@ -158,7 +185,7 @@ s32 OP_Frame( void ) {
             op_nextMode = 10;
         }
         break;
+#endif
     }
 }
-#endif
 

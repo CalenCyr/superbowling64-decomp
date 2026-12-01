@@ -27,11 +27,10 @@ OP_CheckSettings
 Runs one frame of the settings check at boot, over a dimmed screen: asks the controller thread for the
 Controller Pak and the saved settings, and prompts to load, create or repair them. Returns FALSE when it is
 over: saving is then on (save_enabled) with the settings loaded, or off.
+JP lays its prompts out for its own text, and an unreadable pak (step 25) offers only to repair it or not:
+it has no third choice and none of US's steps 28 and 29.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/opcode/6C470", OP_CheckSettings);
-#else
 s32 OP_CheckSettings( void ) {
     s32 *checksum;
 
@@ -76,11 +75,17 @@ s32 OP_CheckSettings( void ) {
                 op_checkStep = 25;
             } else if ( cont_result == 2 ) {
                 op_checkStep = 5;
+#if VERSION_JP
+            } else {
+                op_checkStep = 30;
+            }
+#else
             } else if ( cont_result == 1 ) {
                 op_checkStep = 30;
             } else {
                 op_checkStep = 28;
             }
+#endif
         }
         break;
     case 7:
@@ -88,12 +93,21 @@ s32 OP_CheckSettings( void ) {
     case 9:
         break;
     case 10:
+#if VERSION_JP
+        save_choiceWidth[0] = save_choiceWidth[1] = 0x28;
+        save_choiceHeight[0] = save_choiceHeight[1] = 0xE;
+        save_choiceX[0] = 0x2C;
+        save_choiceY[0] = 0x1E;
+        save_choiceX[1] = 0x55;
+        save_choiceY[1] = 0x1E;
+#else
         save_choiceWidth[0] = save_choiceWidth[1] = 0x24;
         save_choiceHeight[0] = save_choiceHeight[1] = 0x10;
         save_choiceX[0] = 0x2E;
         save_choiceY[0] = 0x1C;
         save_choiceX[1] = 0x58;
         save_choiceY[1] = 0x1C;
+#endif
         if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_0, PROMPT_CHOICE2_H ) ) {
             if ( save_promptChoice == 0 ) {
                 save_enabled = 0;
@@ -133,6 +147,16 @@ s32 OP_CheckSettings( void ) {
         }
         break;
     case 21:
+#if VERSION_JP
+        save_choiceWidth[0] = 0x28;
+        save_choiceHeight[0] = 0xE;
+        save_choiceWidth[1] = 0x28;
+        save_choiceHeight[1] = 0xE;
+        save_choiceX[0] = 0x34;
+        save_choiceY[0] = 0x45;
+        save_choiceX[1] = 0x5C;
+        save_choiceY[1] = 0x45;
+#else
         save_choiceWidth[0] = 0x24;
         save_choiceHeight[0] = 0x10;
         save_choiceWidth[1] = 0x24;
@@ -141,6 +165,7 @@ s32 OP_CheckSettings( void ) {
         save_choiceY[0] = 0x44;
         save_choiceX[1] = 0x5E;
         save_choiceY[1] = 0x44;
+#endif
         if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_1, PROMPT_CHOICE2_H ) ) {
             if ( save_promptChoice == 0 ) {
                 op_contMsg = CONT_REQ_ALLOCATE_FILE;
@@ -173,7 +198,11 @@ s32 OP_CheckSettings( void ) {
         }
         break;
     case 23:
+#if VERSION_JP
+        if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_2, PROMPT_TIMED ) ) {
+#else
         if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_2, PROMPT_TIMED_LONG ) ) {
+#endif
             op_checkStep = 10;
         }
         break;
@@ -188,6 +217,29 @@ s32 OP_CheckSettings( void ) {
             op_checkStep = 27;
         }
         break;
+#if VERSION_JP
+    case 25:
+        save_choiceWidth[0] = 0x34;
+        save_choiceHeight[0] = 0xE;
+        save_choiceWidth[1] = 0x7D;
+        save_choiceHeight[1] = 0xE;
+        save_choiceX[0] = 0x15;
+        save_choiceY[0] = 0x36;
+        save_choiceX[1] = 0x4E;
+        save_choiceY[1] = 0x36;
+        if ( Save_ShowPrompt( FILE_IMG_OP_CHECK_SETTINGS_1, PROMPT_CHOICE2_H ) ) {
+            if ( save_promptChoice == 0 ) {
+                op_contMsg = CONT_REQ_REPAIR_ID;
+                osSendMesg( &cont_requestQueue, &op_contMsg, OS_MESG_NOBLOCK );
+                op_checkStep = 26;
+            }
+            if ( save_promptChoice == 1 ) {
+                save_promptChoice = 0;
+                op_checkStep = 15;
+            }
+        }
+        break;
+#else
     case 25:
         /* BUG: the rectangle arrays hold two entries; the third choice's stores land on the next
            globals (__osContLastCmd and game_ballState, cont_held[0], scene_twoCycle; the height lands in unused bss) */
@@ -240,6 +292,7 @@ s32 OP_CheckSettings( void ) {
             }
         }
         break;
+#endif
     case 26:
         if ( Save_ShowPrompt( FILE_IMG_OP_CHECK_SETTINGS_2, PROMPT_CLOSE ) ) {
             osRecvMesg( &cont_replyQueue, (OSMesg *)&op_contMsg, OS_MESG_BLOCK );
@@ -251,6 +304,7 @@ s32 OP_CheckSettings( void ) {
             op_checkStep = 10;
         }
         break;
+#if !VERSION_JP
     case 28:
         /* BUG: the rectangle arrays hold two entries; the third choice's stores land on the next
            globals (__osContLastCmd and game_ballState, cont_held[0], scene_twoCycle; the height lands in unused bss) */
@@ -281,6 +335,7 @@ s32 OP_CheckSettings( void ) {
             }
         }
         break;
+#endif
     case 30:
         if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_3, PROMPT_TIMED ) ) {
             op_checkStep = 10;
@@ -310,4 +365,3 @@ s32 OP_CheckSettings( void ) {
     }
     return TRUE;
 }
-#endif
