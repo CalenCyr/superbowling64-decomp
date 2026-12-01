@@ -73,6 +73,12 @@ function that names it first, then its order there.
 #define FILE_IMG_SCORE_DRAW_ALL_BOARDS_0         FILE_NUM( 0x0AD3, 0x0A49 )
 #define FILE_IMG_SCORE_DRAW_ALL_BOARDS_1         FILE_NUM( 0x09EB, 0x0983 )
 
+/* Score_DrawCardFrame, Score_DrawTotal (13490.c) */
+#define FILE_IMG_SCORE_DRAW_CARD_FRAME           FILE_NUM( 0x09EA, 0x0984 )
+#define FILE_IMG_SCORE_DRAW_TOTAL_0              FILE_NUM( 0x09ED, 0x0981 )
+#define FILE_IMG_SCORE_DRAW_TOTAL_1              FILE_NUM( 0x09E9, 0x0985 )
+#define FILE_IMG_SCORE_DRAW_TOTAL_2              FILE_NUM( 0x09EC, 0x0982 )
+
 /* Score_DrawFrame (13490.c) */
 #define FILE_IMG_SCORE_DRAW_FRAME_0              FILE_NUM( 0x087D, 0x0901 )
 #define FILE_IMG_SCORE_DRAW_FRAME_1              FILE_NUM( 0x085F, 0x0908 )
@@ -1023,6 +1029,9 @@ function that names it first, then its order there.
 #define FILE_IMG_RS_DUEL_RESULTS_1               FILE_NUM( 0x0869, 0x0B00 )
 #define FILE_IMG_RS_DUEL_RESULTS_2               FILE_NUM( 0x0870, 0x0B57 )
 #define FILE_MDL_RS_DUEL_RESULTS                 FILE_NUM( 0x086A, 0x0AFF )
+#define FILE_IMG_RS_DUEL_RESULTS_3               FILE_NUM( 0x0874, 0x0B01 )
+#define FILE_IMG_RS_DUEL_RESULTS_4               FILE_NUM( 0x0873, 0x0B02 )
+#define FILE_IMG_RS_DUEL_RESULTS_5               FILE_NUM( 0x0872, 0x0B03 )
 
 /* RS_FinishedMessage (rscode/56FF0.c) */
 #define FILE_IMG_RS_FINISHED_MESSAGE             FILE_NUM( 0x088C, 0x084B )

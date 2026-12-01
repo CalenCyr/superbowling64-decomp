@@ -695,7 +695,7 @@ the image of its game_secondRolls entry.
 ================
 */
 void Score_DrawCardFrame( s32 player, u8 frame, u8 kind, u8 all, s16 x, s16 y ) {
-    s16 images[3] = { -1, 0x9EA, 0x9EB };
+    s16 images[3] = { -1, FILE_IMG_SCORE_DRAW_CARD_FRAME, FILE_IMG_SCORE_DRAW_ALL_BOARDS_1 };
     s16 score;
     s32 sign;
 
@@ -720,7 +720,7 @@ on frames won, and by how many.
 ================
 */
 void Score_DrawTotal( s32 player, u8 duel, s16 x, s16 y ) {
-    s16 images[3] = { 0x9ED, 0x9E9, 0x9EC };
+    s16 images[3] = { FILE_IMG_SCORE_DRAW_TOTAL_0, FILE_IMG_SCORE_DRAW_TOTAL_1, FILE_IMG_SCORE_DRAW_TOTAL_2 };
     s16 digits[4];
     s16 score;
     s16 lead;

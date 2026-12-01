@@ -44,9 +44,6 @@ Frame of the overlay: reads the input, draws the background, runs the current st
 alpha.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_Frame);
-#else
 void RS_Frame( void ) {
     if ( !game_leaveState && rs_leaving ) {
         game_leaveState = 1;
@@ -80,7 +77,6 @@ void RS_Frame( void ) {
     Txt_SetupFont( &game_gfx, 0 );
     gDPSetCycleType( game_gfx++, G_CYC_1CYCLE );
 }
-#endif
 
 /*
 ================
@@ -180,9 +176,6 @@ RS_FinishedMessage
 Shows message FILE_IMG_RS_FINISHED_MESSAGE in a box for 300 frames or until A or Z, then goes to RS_ResultsPage2.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_FinishedMessage);
-#else
 void RS_FinishedMessage( void ) {
     Draw_RoundedBox( 0x26, 0x50, 0xF0, 0x40, 0xE0, 0xE0, 0xE0, rs_boxAlpha + 0x40 );
     Draw_Image( FILE_IMG_RS_FINISHED_MESSAGE, 0x26, 0x50 );
@@ -191,7 +184,6 @@ void RS_FinishedMessage( void ) {
         rs_state = RS_ResultsPage2;
     }
 }
-#endif
 
 /*
 ================
@@ -200,9 +192,6 @@ RS_PerfectMessage
 Shows message FILE_IMG_RS_PERFECT_MESSAGE in a box for 300 frames or until A or Z, then goes to RS_ScoreSheet.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_PerfectMessage);
-#else
 void RS_PerfectMessage( void ) {
     Draw_RoundedBox( 0x26, 0x50, 0xF0, 0x40, 0xE0, 0xE0, 0xE0, rs_boxAlpha + 0x40 );
     Draw_Image( FILE_IMG_RS_PERFECT_MESSAGE, 0x26, 0x50 );
@@ -211,7 +200,6 @@ void RS_PerfectMessage( void ) {
         rs_state = RS_ScoreSheet;
     }
 }
-#endif
 
 /*
 ================
@@ -255,9 +243,6 @@ Mode 0's results: the score sheet or the pin diagrams (left and right choose), t
 empty, down goes to the records of RS_Records.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_ScoreSheet);
-#else
 void RS_ScoreSheet( void ) {
     u16 images[2] = { FILE_IMG_RS_SCORE_SHEET_0, FILE_IMG_RS_SCORE_SHEET_1 };
     s16 y = 0x10;
@@ -303,7 +288,6 @@ void RS_ScoreSheet( void ) {
         rs_sheetPage += 2;
     }
 }
-#endif
 
 /*
 ================
@@ -313,9 +297,6 @@ Records of the characters, of this session or saved (left and right choose); up 
 RS_ScoreSheet.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_Records);
-#else
 void RS_Records( void ) {
     u16 images[2] = { FILE_IMG_RS_SCORE_SHEET_3, FILE_IMG_RS_SCORE_SHEET_4 };
     s16 y = 0x10;
@@ -354,7 +335,6 @@ void RS_Records( void ) {
         rs_sheetPage -= 2;
     }
 }
-#endif
 
 /*
 ================
@@ -363,9 +343,6 @@ RS_ResultsPage1
 Results page; A or Z opens the menu of RS_Menu, which comes back here.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_ResultsPage1);
-#else
 void RS_ResultsPage1( void ) {
     Draw_Image( FILE_IMG_RS_SCORE_SHEET_2, 0x64, 0x10 );
     Score_DrawParCard( game_mode >> 6, 1, 0x20, 0x28 );
@@ -375,7 +352,6 @@ void RS_ResultsPage1( void ) {
         rs_returnState = RS_ResultsPage1;
     }
 }
-#endif
 
 /*
 ================
@@ -384,9 +360,6 @@ RS_ResultsPage2
 Results page; A or Z opens the menu of RS_Menu, which comes back here.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_ResultsPage2);
-#else
 void RS_ResultsPage2( void ) {
     Draw_Image( FILE_IMG_RS_SCORE_SHEET_2, 0x64, 0x10 );
     Score_DrawAllBoards( 1, 0x18, 0x28 );
@@ -396,7 +369,6 @@ void RS_ResultsPage2( void ) {
         rs_returnState = RS_ResultsPage2;
     }
 }
-#endif
 
 /*
 ================
@@ -406,12 +378,8 @@ Results of a duel: the score of each game, the higher one marked, the games won,
 leaves when player 1 won (setting the bit of game_stage in save_data.unlocks), else opens the menu.
 ================
 */
-#if VERSION_JP
-INCLUDE_RODATA("asm/nonmatchings/rscode/56FF0", D_80114180_rscode);
-INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_DuelResults);
-#else
 void RS_DuelResults( void ) {
-    u16 images[3] = { 0x874, 0x873, 0x872 };
+    u16 images[3] = { FILE_IMG_RS_DUEL_RESULTS_3, FILE_IMG_RS_DUEL_RESULTS_4, FILE_IMG_RS_DUEL_RESULTS_5 };
     s16 x;
     s16 y;
     s16 left;
@@ -467,7 +435,6 @@ void RS_DuelResults( void ) {
         }
     }
 }
-#endif
 
 /*
 ================
@@ -476,9 +443,6 @@ RS_ResultsPage
 Results page; A or Z opens the menu of RS_Menu, which comes back here.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_ResultsPage);
-#else
 void RS_ResultsPage( void ) {
     Draw_Image( FILE_IMG_RS_SCORE_SHEET_2, 0x64, 0x10 );
     if ( rs_buttonsPressed & ( A_BUTTON | Z_TRIG ) ) {
@@ -487,7 +451,6 @@ void RS_ResultsPage( void ) {
         rs_returnState = RS_ResultsPage;
     }
 }
-#endif
 
 /*
 ================
@@ -586,9 +549,6 @@ Draws the pin diagram of a player's frame at (x, y): image FILE_IMG_RS_PIN_DIAGR
 else FILE_IMG_RS_PIN_DIAGRAM_SECOND for a pin of the second (game_secondBallPins). Declared inline: RS_DrawPinDiagrams repeats its body.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_DrawPinDiagram);
-#else
 inline void RS_DrawPinDiagram( s32 player, u8 frame, s16 x, s16 y ) {
     s32 pin;
 
@@ -601,7 +561,6 @@ inline void RS_DrawPinDiagram( s32 player, u8 frame, s16 x, s16 y ) {
         }
     }
 }
-#endif
 
 /*
 ================
