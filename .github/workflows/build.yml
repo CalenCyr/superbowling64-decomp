@@ -67,8 +67,11 @@ jobs:
 
   # ---- native port (docs/porting.md, "Platforms"): a Release build per host, packaged for others to run by
   # port/package/package.sh before any ROM is on the runner, then smoke-tested from an unpacked copy: the attract mode
-  # headless for 60 s of retraces with the baserom beside the game, which is deleted afterwards. Only the package is
-  # uploaded; no ROM data ever is.
+  # headless for 60 s of retraces with the baserom beside the game, then the scripted replays of port/test/replay
+  # (docs/porting.md, "Replay check": frame count and WAV must equal expected.txt everywhere; each replay runs twice and
+  # must repeat itself exactly, frame hashes included; frame hashes against the reference are reported, not required,
+  # since they are rendered pixels). The baserom is deleted afterwards. Only the package and the replays' per-frame hash
+  # text are uploaded; no ROM data, WAV or capture ever is.
 
   # the build against the system's SDL3 on a current distribution, as a developer makes it: packaged as a tar.gz and
   # smoke-tested, not uploaded (players get the AppImage)
@@ -107,7 +110,25 @@ jobs:
           SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 SB64_FRAMEHASH=../hashes.txt xvfb-run -a ./sb64
           echo "frames $(wc -l < ../hashes.txt), hashes $(sha1sum < ../hashes.txt | cut -c1-12)"
           grep -q "data folder .* (portable)" sb64.log
-          cd ../.. && rm -rf smoke
+
+      - name: Replay
+        run: |
+          s=0; mkdir -p replay
+          REPLAY_RUNS=2 xvfb-run -a port/test/replay/replay.sh smoke/sb64-linux-x86_64/sb64 smoke/sb64-linux-x86_64/rom.z64 replay > replay/results.txt || s=1
+          cat replay/results.txt
+          port/test/replay/replay.sh --check port/test/replay/expected.txt replay/results.txt || s=1
+          exit $s
+
+      - name: Delete the ROM
+        if: always()
+        run: rm -rf smoke baserom replay/*/*/out.wav
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-hashes-linux
+          path: replay/*/*/hashes.txt
+          if-no-files-found: ignore
 
   # the Linux package: an AppImage built on an old base (Ubuntu 22.04, glibc 2.35) with SDL3 built from a pinned
   # release and bundled; glibc and the GL driver come from the host
@@ -175,14 +196,21 @@ jobs:
       matrix:
         include:
           - distro: fedora:43
+            name: fedora
             install: dnf install -y git xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers mesa-libGL libX11 libXext libXcursor libXi libXrandr libXfixes libXScrnSaver findutils
           - distro: archlinux:latest
+            name: arch
             install: pacman -Syu --noconfirm --needed git openssh xorg-server-xvfb xorg-xauth mesa libglvnd libx11 libxext libxcursor libxi libxrandr libxfixes libxss findutils which
     runs-on: ubuntu-24.04
     container: ${{ matrix.distro }}
     steps:
       - name: Install tools
         run: ${{ matrix.install }}
+
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: port/test/replay
+          path: src
 
       - uses: actions/download-artifact@v4
         with:
@@ -208,7 +236,25 @@ jobs:
           test "$(wc -l < hashes.txt)" -gt 1000
           cat sb64.log
           grep -q "data folder $PWD/ (portable)" sb64.log
-          cd .. && rm -rf smoke
+
+      - name: Replay
+        run: |
+          s=0; mkdir -p replay
+          APPIMAGE_EXTRACT_AND_RUN=1 REPLAY_RUNS=2 xvfb-run -a src/port/test/replay/replay.sh smoke/sb64-linux-x86_64.AppImage smoke/rom.z64 replay > replay/results.txt || s=1
+          cat replay/results.txt
+          src/port/test/replay/replay.sh --check src/port/test/replay/expected.txt replay/results.txt || s=1
+          exit $s
+
+      - name: Delete the ROM
+        if: always()
+        run: rm -rf smoke baserom replay/*/*/out.wav
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-hashes-appimage-${{ matrix.name }}
+          path: replay/*/*/hashes.txt
+          if-no-files-found: ignore
 
   port-windows:
     runs-on: windows-latest
@@ -266,7 +312,27 @@ jobs:
           echo "frames $(wc -l < ../hashes.txt), hashes $(sha1sum < ../hashes.txt | cut -c1-12)"
           cat sb64.log
           grep -q "(portable)" sb64.log
-          cd ../.. && rm -rf smoke
+
+      # MSYS2's /usr/bin for the script's tools only (its DLLs are not the game's)
+      - name: Replay
+        run: |
+          s=0; mkdir -p replay
+          PATH=/usr/bin:/c/Windows/system32:/c/Windows GALLIUM_DRIVER=llvmpipe REPLAY_RUNS=2 \
+            port/test/replay/replay.sh smoke/sb64-windows-x86_64/sb64.exe smoke/sb64-windows-x86_64/rom.z64 replay > replay/results.txt || s=1
+          cat replay/results.txt
+          port/test/replay/replay.sh --check port/test/replay/expected.txt replay/results.txt || s=1
+          exit $s
+
+      - name: Delete the ROM
+        if: always()
+        run: rm -rf smoke baserom replay/*/*/out.wav
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-hashes-windows
+          path: replay/*/*/hashes.txt
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:
@@ -321,7 +387,26 @@ jobs:
             SB64_FRAMEHASH=smoke/hashes.txt $app/Contents/MacOS/sb64
           echo "frames $(wc -l < smoke/hashes.txt), hashes $(shasum < smoke/hashes.txt | cut -c1-12)"
           grep -q "(portable)" smoke/sb64-macos-${{ matrix.arch }}/sb64.log
-          rm -rf smoke
+
+      - name: Replay
+        run: |
+          s=0; mkdir -p replay
+          env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH REPLAY_RUNS=2 port/test/replay/replay.sh \
+            smoke/sb64-macos-${{ matrix.arch }}/SB64.app/Contents/MacOS/sb64 smoke/sb64-macos-${{ matrix.arch }}/rom.z64 replay > replay/results.txt || s=1
+          cat replay/results.txt
+          port/test/replay/replay.sh --check port/test/replay/expected.txt replay/results.txt || s=1
+          exit $s
+
+      - name: Delete the ROM
+        if: always()
+        run: rm -rf smoke baserom replay/*/*/out.wav
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-hashes-macos-${{ matrix.arch }}
+          path: replay/*/*/hashes.txt
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:

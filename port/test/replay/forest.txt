@@ -1,0 +1,17 @@
+# title: Start, then A through the menus (Player's Choice, Open, Single, 1 player, save slot, character, lane: D-pad right (D) three times to the forest lane, Rumble Pak prompt)
+key.Return@800
+key.X@1000
+key.X@1200
+key.X@1420
+key.X@1900
+key.X@2100
+key.X@2500
+key.X@2700
+key.X@2900
+key.X@3100
+key.X@3300
+key.D@3200
+key.D@3240
+key.D@3280
+key.X@3500
+key.X@3500

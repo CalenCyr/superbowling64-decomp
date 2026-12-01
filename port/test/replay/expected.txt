@@ -1,0 +1,7 @@
+# The scripted replays' expected results (replay.sh, docs/porting.md "Replay check"):
+#   <replay> frames <frames shown> wav <SHA-1 of the WAV> hashes <SHA-1 of the frame-hash file>...
+# The frame count and the WAV are the game's own work (logic, sound) and must be the same on every host. The frame
+# hashes are of rendered pixels, so they depend on the OpenGL driver; those listed are the ones known: Mesa radeonsi
+# (the reference, AMD Radeon 780M) first, then Mesa llvmpipe (LLVM 23, Fedora 45).
+full frames 9899 wav 3495338c176ffe24528be9f06db58eb2539a1c44 hashes 21ff125e48810110b385bd446b254a98804026b5 c20e5022ba9e6f1d408a0658b6841a5dceaf5d4c
+forest frames 7199 wav d38f4cd7d3eb8c7a9ab301b9a2c86dab97ff69b2 hashes d9f6d117cb5ee0940a4f8f31a67dd8fbbc4535fc 489b390e040b1da25f4e8a7c15b72e0a8e919655
