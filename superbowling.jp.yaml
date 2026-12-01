@@ -12,7 +12,7 @@ options:
   asm_path: asm/jp
   asset_path: assets/jp
   src_path: src
-  lib_path: build/jp/ultralib/I/libgultra_rom
+  lib_path: build/jp/ultralib
 
   ld_script_path: superbowling.jp.ld
   ld_dependencies: True
@@ -61,9 +61,330 @@ segments:
     bss_size: 0xA91E0
     subalign: null
     subsegments:
-      - [0x1050, asm]
-      - [0x31FB0, data]
-      - { type: bss, vram: 0x80060D80 }
+      - [0x1050, asm, 1060]
+      - [0x2DC0, asm, 2DF0]
+      - [0x3950, asm, 3990]
+      - [0x3A90, asm, 3AD0]
+      - [0x3D10, asm, 3D50]
+      - [0x47A0, asm, 47E0]
+      - [0x4850, asm, 4890]
+      - [0x4D80, asm, 4DC0]
+      - [0x51B0, asm, 51F0]
+      - [0x53C0, asm, 53B0]
+      - [0x7280, asm, 7250]
+      - [0xBF20, asm, BEF0]
+      - [0xC6A0, asm, C650]
+      - [0x11270, asm, 111A0]
+      - [0x12330, asm, 12260]
+      - [0x12BF0, asm, 12C70]
+      - [0x131B0, asm, 13230]
+      - [0x13410, asm, 13490]
+      - [0x16630, asm, 166B0]
+      - [0x19ED0, asm, 19F50]
+      - [0x1A720, asm, 1A7A0]
+      - [0x1AD20, asm, 1ADA0]
+      - [0x1AFE0, asm, 1B060]
+      - [0x1B120, asm, 1B1A0]
+      - [0x1B250, asm, 1B2D0]
+      - [0x1B810, asm, 1B890]
+      - [0x1C1E0, asm, 1C260]
+      - [0x1C900, asm, 1C980]
+      - [0x1CAE0, asm, 1CB60]
+      - [0x1D4D0, asm, 1D550]
+      - [0x1D550, asm, 1D5D0]
+      - [0x1D5A0, asm, 1D620]
+      - [0x1D780, asm, 1D800]
+      - [0x1D830, asm, 1D8B0]
+      - [0x1D8C0, asm, 1D940]
+      - [0x1D950, asm, 1D9D0]
+      - [0x1DA00, asm, 1DA80]
+      - [0x1DA90, asm, 1DB10]
+      - [0x1DB10, asm, 1DB90]
+      - [0x1E070, asm, 1E0F0]
+      - [0x1E0C0, asm, 1E140]
+      - [0x1E190, lib, libgultra_rom, sqrtf]
+      - [0x1E1A0, lib, libgultra_rom, cosf]
+      - [0x1E2F0, lib, libgultra_rom, coss]
+      - [0x1E320, lib, libgultra_rom, lookat]
+      - [0x1EA30, lib, libgultra_rom, lookatref]
+      - [0x1F020, lib, libgultra_rom, mtxutil]
+      - [0x1F2A0, lib, libgultra_rom, mtxcatf]
+      - [0x1F430, lib, libgultra_rom, mtxcatl]
+      - [0x1F530, lib, libgultra_rom, ortho]
+      - [0x1F7B0, lib, libgultra_rom, perspective]
+      - [0x1FB30, lib, libgultra_rom, rotate]
+      - [0x1FE10, lib, libgultra_rom, rotaterpy]
+      - [0x20130, lib, libgultra_rom, scale]
+      - [0x20210, lib, libgultra_rom, sinf]
+      - [0x203B0, lib, libgultra_rom, sins]
+      - [0x20410, lib, libgultra_rom, translate]
+      - [0x204E0, lib, libgultra_rom, position]
+      - [0x208A0, lib, libgultra_rom, random]
+      - [0x208D0, lib, libgultra_rom, invaldcache]
+      - [0x20980, lib, libgultra_rom, invalicache]
+      - [0x20A00, lib, libgultra_rom, parameters]
+      - [0x20A60, lib, libgultra_rom, setintmask]
+      - [0x20B00, lib, libgultra_rom, writebackdcache]
+      - [0x20B80, lib, libgultra_rom, writebackdcacheall]
+      - [0x20BB0, lib, libgultra_rom, createmesgqueue]
+      - [0x20BE0, lib, libgultra_rom, createthread]
+      - [0x20CB0, lib, libgultra_rom, gettime]
+      - [0x20D40, lib, libgultra_rom, recvmesg]
+      - [0x20E70, lib, libgultra_rom, sendmesg]
+      - [0x20FA0, lib, libgultra_rom, setthreadpri]
+      - [0x21070, lib, libgultra_rom, startthread]
+      - [0x21190, lib, libgultra_rom, thread]
+      - [0x211D0, lib, libgultra_rom, timerintr]
+      - [0x214D0, lib, libgultra_rom, virtualtophysical]
+      - [0x21530, lib, libgultra_rom, assert]
+      - [0x21540, lib, libgultra_rom, sl]
+      - [0x215F0, lib, libgultra_rom, heapinit]
+      - [0x21630, lib, libgultra_rom, heapalloc]
+      - [0x21680, lib, libgultra_rom, copy]
+      - [0x216C0, lib, libgultra_rom, syndelete]
+      - [0x216D0, lib, libgultra_rom, color]
+      - [0x216F0, lib, libgultra_rom, setattribute]
+      - [0x21700, lib, libgultra_rom, sprite]
+      - [0x23910, lib, libgultra_rom, aigetlen]
+      - [0x23920, lib, libgultra_rom, aigetstat]
+      - [0x23930, lib, libgultra_rom, aisetnextbuf]
+      - [0x239D0, lib, libgultra_rom, sptask]
+      - [0x23C10, lib, libgultra_rom, sptaskyield]
+      - [0x23C30, lib, libgultra_rom, sptaskyielded]
+      - [0x23C80, lib, libgultra_rom, vigetcurrframebuf]
+      - [0x23CC0, lib, libgultra_rom, vigetnextframebuf]
+      - [0x23D00, lib, libgultra_rom, visetevent]
+      - [0x23D60, lib, libgultra_rom, visetmode]
+      - [0x23DB0, lib, libgultra_rom, viswapbuf]
+      - [0x23E00, lib, libgultra_rom, contquery]
+      - [0x23EA0, lib, libgultra_rom, controller]
+      - [0x241B0, lib, libgultra_rom, contsetch]
+      - [0x24210, lib, libgultra_rom, pfsisplug]
+      - [0x244F0, lib, libgultra_rom, epidma]
+      - [0x24590, lib, libgultra_rom, epilinkhandle]
+      - [0x245E0, lib, libgultra_rom, bcopy]
+      - [0x24900, lib, libgultra_rom, bzero]
+      - [0x249A0, lib, libgultra_rom, string]
+      - [0x24A30, lib, libgultra_rom, sprintf]
+      - [0x24AC0, lib, libgultra_rom, sched]
+      - [0x25620, lib, libgultra_rom, drvrnew]
+      - [0x25E50, lib, libgultra_rom, env]
+      - [0x26B00, lib, libgultra_rom, reverb]
+      - [0x276A0, lib, libgultra_rom, save]
+      - [0x27770, lib, libgultra_rom, synthesizer]
+      - [0x27DB0, lib, libgultra_rom, aisetfreq]
+      - [0x27ED0, lib, libgultra_rom, cartrominit]
+      - [0x28050, lib, libgultra_rom, contreaddata]
+      - [0x28230, lib, libgultra_rom, epirawread]
+      - [0x283A0, lib, libgultra_rom, epirawwrite]
+      - [0x28510, lib, libgultra_rom, motor]
+      - [0x288A0, lib, libgultra_rom, pfsallocatefile]
+      - [0x28CD0, lib, libgultra_rom, pfsdeletefile]
+      - [0x28EF0, asm, libultra/pfsfilestate]
+      - [0x29080, lib, libgultra_rom, pfsfreeblocks]
+      - [0x29190, lib, libgultra_rom, pfsinitpak]
+      - [0x29460, asm, libultra/pfsnumfiles]
+      - [0x29560, asm, libultra/pfsreadwritefile]
+      - [0x299A0, lib, libgultra_rom, pfsrepairid]
+      - [0x29A00, asm, libultra/pfssearchfile]
+      - [0x29BA0, lib, libgultra_rom, pfsselectbank]
+      - [0x29C10, lib, libgultra_rom, pimgr]
+      - [0x29DA0, lib, libgultra_rom, pirawdma]
+      - [0x29E70, lib, libgultra_rom, sirawdma]
+      - [0x29F20, lib, libgultra_rom, sprawdma]
+      - [0x29FB0, lib, libgultra_rom, vimgr]
+      - [0x2A2F0, lib, libgultra_rom, visetspecial]
+      - [0x2A460, lib, libgultra_rom, viswapcontext]
+      - [0x2A770, lib, libgultra_rom, afterprenmi]
+      - [0x2A790, lib, libgultra_rom, exceptasm]
+      - [0x2B100, lib, libgultra_rom, getmemsize]
+      - [0x2B1A0, lib, libgultra_rom, initialize]
+      - [0x2B480, lib, libgultra_rom, interrupt]
+      - [0x2B510, lib, libgultra_rom, seteventmesg]
+      - [0x2B5C0, lib, libgultra_rom, normalize]
+      - [0x2B670, lib, libgultra_rom, getcause]
+      - [0x2B680, lib, libgultra_rom, getcount]
+      - [0x2B690, lib, libgultra_rom, getsr]
+      - [0x2B6A0, lib, libgultra_rom, probetlb]
+      - [0x2B760, lib, libgultra_rom, setcompare]
+      - [0x2B770, lib, libgultra_rom, setfpccsr]
+      - [0x2B780, lib, libgultra_rom, setsr]
+      - [0x2B790, lib, libgultra_rom, unmaptlball]
+      - [0x2B7E0, lib, libgultra_rom, maptlbrdb]
+      - [0x2B840, lib, libgultra_rom, destroythread]
+      - [0x2B910, lib, libgultra_rom, getthreadpri]
+      - [0x2B930, lib, libgultra_rom, jammesg]
+      - [0x2BA70, lib, libgultra_rom, settimer]
+      - [0x2BB10, lib, libgultra_rom, load]
+      - [0x2C620, lib, libgultra_rom, auxbus]
+      - [0x2C730, lib, libgultra_rom, filter]
+      - [0x2C750, lib, libgultra_rom, mainbus]
+      - [0x2C8C0, lib, libgultra_rom, resample]
+      - [0x2CB70, lib, libgultra_rom, synallocfx]
+      - [0x2CC10, lib, libgultra_rom, ai]
+      - [0x2CC30, lib, libgultra_rom, dpsetnextbuf]
+      - [0x2CCD0, lib, libgultra_rom, sp]
+      - [0x2CCF0, lib, libgultra_rom, spgetstat]
+      - [0x2CD00, lib, libgultra_rom, spsetstat]
+      - [0x2CD10, lib, libgultra_rom, spsetpc]
+      - [0x2CD40, lib, libgultra_rom, vi]
+      - [0x2CE50, lib, libgultra_rom, vigetcurrcontext]
+      - [0x2CE60, lib, libgultra_rom, viblack]
+      - [0x2CEC0, lib, libgultra_rom, siacs]
+      - [0x2CFB0, lib, libgultra_rom, pigetcmdq]
+      - [0x2CFD0, lib, libgultra_rom, piacs]
+      - [0x2D0C0, lib, libgultra_rom, bcmp]
+      - [0x2D1D0, lib, libgultra_rom, xprintf]
+      - [0x2DC00, lib, libgultra_rom, contpfs]
+      - [0x2E690, asm, libultra/contramread]
+      - [0x2E890, asm, libultra/contramwrite]
+      - [0x2EAB0, lib, libgultra_rom, crc]
+      - [0x2EBA0, lib, libgultra_rom, devmgr]
+      - [0x2EF60, lib, libgultra_rom, epirawdma]
+      - [0x2F150, asm, libultra/pfschecker]
+      - [0x2F870, lib, libgultra_rom, pfsgetstatus]
+      - [0x2FA80, lib, libgultra_rom, sirawread]
+      - [0x2FAD0, lib, libgultra_rom, sirawwrite]
+      - [0x2FB20, lib, libgultra_rom, resetglobalintmask]
+      - [0x2FB70, lib, libgultra_rom, setglobalintmask]
+      - [0x2FBB0, lib, libgultra_rom, yieldthread]
+      - [0x2FC00, lib, libgultra_rom, dp]
+      - [0x2FC20, lib, libgultra_rom, si]
+      - [0x2FC40, lib, libgultra_rom, xlitob]
+      - [0x2FE90, lib, libgultra_rom, xldtob]
+      - [0x30910, lib, libgultra_rom, ldiv]
+      - [0x30AD0, asm, libkmc/asin]
+      - [0x30C50, asm, libkmc/atan]
+      - [0x31090, asm, libkmc/atoi]
+      - [0x31150, asm, libkmc/memcmp]
+      - [0x31290, asm, libkmc/memmove]
+      - [0x314D0, asm, libkmc/rand]
+      - [0x31510, asm, libkmc/sqrt]
+      - [0x31730, asm, libkmc/strcat]
+      - [0x317E0, asm, libkmc/strncmp]
+      - [0x31940, asm, libkmc/mathexc]
+      - [0x319B0, asm, libkmc/llmath]
+      - [0x31FA0, asm, libkmc/matherr]
+      - [0x31FB0, bin, rspboot]
+      - [0x32080, data]
+      - [0x36390, data, 1060]
+      - [0x36440, data, 2DF0]
+      - [0x36460, data, 3D50]
+      - [0x37360, data, data]
+      - [0x37440, data, 7250]
+      - [0x37450, data, BEF0]
+      - [0x37480, data, C650]
+      - [0x37C30, data, 111A0]
+      - [0x37C40, data, 12260]
+      - [0x37C80, data, 12C70]
+      - [0x37CF0, data, 13230]
+      - [0x37D30, data, 13490]
+      - [0x37E20, data, 166B0]
+      - [0x37EE0, data, 19F50]
+      - [0x380F0, data, 1ADA0]
+      - [0x38110, data, 1B1A0]
+      - [0x38120, data, 1B2D0]
+      - [0x382B0, data, 1B890]
+      - [0x383B0, data, 1CB60]
+      - [0x383C0, data, 1D550]
+      - [0x383D0, lib, libgultra_rom, rotate, .data]
+      - [0x383E0, lib, libgultra_rom, rotaterpy, .data]
+      - [0x383F0, lib, libgultra_rom, sins, .data]
+      - [0x38BF0, lib, libgultra_rom, position, .data]
+      - [0x38C00, lib, libgultra_rom, random, .data]
+      - [0x38C10, lib, libgultra_rom, thread, .data]
+      - [0x38C30, lib, libgultra_rom, timerintr, .data]
+      - [0x38C40, lib, libgultra_rom, sl, .data]
+      - [0x38C50, lib, libgultra_rom, sprite, .data]
+      - [0x38C60, lib, libgultra_rom, aisetnextbuf, .data]
+      - [0x38C70, lib, libgultra_rom, controller, .data]
+      - [0x38C80, lib, libgultra_rom, sched, .data]
+      - [0x38C90, lib, libgultra_rom, drvrnew, .data]
+      - [0x38E20, lib, libgultra_rom, env, .data]
+      - [0x38F20, lib, libgultra_rom, reverb, .data]
+      - [0x38F40, lib, libgultra_rom, cartrominit, .data]
+      - [0x38F50, lib, libgultra_rom, pimgr, .data]
+      - [0x38F80, lib, libgultra_rom, vimgr, .data]
+      - [0x38FA0, lib, libgultra_rom, vitbl, .data]
+      - [0x3A120, lib, libgultra_rom, exceptasm, .data]
+      - [0x3A150, lib, libgultra_rom, initialize, .data]
+      - [0x3A170, lib, libgultra_rom, seteventmesg, .data]
+      - [0x3A180, lib, libgultra_rom, vi, .data]
+      - [0x3A1F0, lib, libgultra_rom, siacs, .data]
+      - [0x3A200, lib, libgultra_rom, vimodentsclan1, .data]
+      - [0x3A250, lib, libgultra_rom, vimodepallan1, .data]
+      - [0x3A2A0, lib, libgultra_rom, vimodempallan1, .data]
+      - [0x3A2F0, lib, libgultra_rom, piacs, .data]
+      - [0x3A300, lib, libgultra_rom, xprintf, .data]
+      - [0x3A350, lib, libgultra_rom, contpfs, .data]
+      - [0x3A360, data, libultra/contramread]
+      - [0x3A370, lib, libgultra_rom, xlitob, .data]
+      - [0x3A3A0, data, libkmc/atan]
+      - [0x3A5A0, data, libkmc/ctype]
+      - [0x3A6A0, data]
+      - [0x3B570, rodata, 1060]
+      - [0x3B648, rodata, 2DF0]
+      - [0x3B6A0, rodata, 53B0]
+      - [0x3B6B0, rodata, BEF0]
+      - [0x3B6D8, rodata, C650]
+      - [0x3B728, rodata, 111A0]
+      - [0x3B7E8, rodata, 12260]
+      - [0x3B830, rodata, 12C70]
+      - [0x3B854, rodata, 13230]
+      - [0x3B860, rodata, 13490]
+      - [0x3B870, rodata, 166B0]
+      - [0x3B950, rodata, 19F50]
+      - [0x3B960, rodata, 1B2D0]
+      - [0x3B990, rodata, 1B890]
+      - [0x3BA00, rodata, 1C980]
+      - [0x3BA10, rodata, 1CB60]
+      - [0x3BA50, rodata, 1DB90]
+      - [0x3BA70, lib, libgultra_rom, cosf, .rodata]
+      - [0x3BAD0, lib, libgultra_rom, lookat, .rodata]
+      - [0x3BAF0, lib, libgultra_rom, lookatref, .rodata]
+      - [0x3BB00, lib, libgultra_rom, perspective, .rodata]
+      - [0x3BB40, lib, libgultra_rom, sinf, .rodata]
+      - [0x3BBA0, lib, libgultra_rom, setintmask, .rodata]
+      - [0x3BC20, lib, libgultra_rom, sprite, .rodata]
+      - [0x3BC30, lib, libgultra_rom, sched, .rodata]
+      - [0x3BC60, lib, libgultra_rom, drvrnew, .rodata]
+      - [0x3BCA0, lib, libgultra_rom, env, .rodata]
+      - [0x3BD90, lib, libgultra_rom, reverb, .rodata]
+      - [0x3BDE0, lib, libgultra_rom, synthesizer, .rodata]
+      - [0x3BE00, lib, libgultra_rom, aisetfreq, .rodata]
+      - [0x3BE10, lib, libgultra_rom, viswapcontext, .rodata]
+      - [0x3BE20, lib, libgultra_rom, exceptasm, .rodata]
+      - [0x3BE70, lib, libgultra_rom, libm_vals, .rodata]
+      - [0x3BE80, lib, libgultra_rom, resample, .rodata]
+      - [0x3BEB0, lib, libgultra_rom, xprintf, .rodata]
+      - [0x3C028, lib, libgultra_rom, devmgr, .rodata]
+      - [0x3C050, lib, libgultra_rom, xldtob, .rodata]
+      - [0x3C0C0, rodata, libkmc/asin]
+      - [0x3C100, rodata, libkmc/atan]
+      - [0x3C160, rodata, libkmc/sqrt]
+      - { type: bss, vram: 0x80060D80, name: 1060 }
+      - { type: bss, vram: 0x80061890, name: 2DF0 }
+      - { type: bss, vram: 0x800618C0, name: 3D50 }
+      - { type: bss, vram: 0x800618D0, name: 4890 }
+      - { type: bss, vram: 0x800618E0, name: 4DC0 }
+      - { type: bss, vram: 0x80062900, name: 51F0 }
+      - { type: bss, vram: 0x80062950, name: 7250 }
+      - { type: bss, vram: 0x800639D0, name: 111A0 }
+      - { type: bss, vram: 0x800641F0, name: 12260 }
+      - { type: bss, vram: 0x80064200, name: 166B0 }
+      - { type: bss, vram: 0x80064270, name: 1A7A0 }
+      - { type: bss, vram: 0x800642C0, name: 1ADA0 }
+      - { type: bss, vram: 0x80064480, name: 1B060 }
+      - { type: bss, vram: 0x80064490, name: 1B1A0 }
+      - { type: lib, vram: 0x800644A0, name: libgultra_rom, object: sprite, section: .bss }
+      - { type: lib, vram: 0x800644B0, name: libgultra_rom, object: sptask, section: .bss }
+      - { type: lib, vram: 0x800644F0, name: libgultra_rom, object: motor, section: .bss }
+      - { type: lib, vram: 0x800645F0, name: libgultra_rom, object: pimgr, section: .bss }
+      - { type: lib, vram: 0x800657C0, name: libgultra_rom, object: vimgr, section: .bss }
+      - { type: lib, vram: 0x800669E0, name: libgultra_rom, object: siacs, section: .bss }
+      - { type: lib, vram: 0x800669F0, name: libgultra_rom, object: piacs, section: .bss }
+      - { type: bss, vram: 0x80066A00, name: libkmc/rand }
+      - { type: bss, vram: 0x80066A10, name: 80066B30 }
 
   - name: fat
     type: code
@@ -71,7 +392,8 @@ segments:
     vram: 0x80109F60
     follows_vram: main
     subsegments:
-      - [0x3C180, data]
+      - [0x3C180, data, fat/data]
+      - [0x3C290, rodata, fat/data]
 
   - name: knstatic
     type: code
@@ -79,7 +401,7 @@ segments:
     vram: 0x8010A130
     follows_vram: fat
     subsegments:
-      - [0x3C350, data]
+      - [0x3C350, data, knstatic/data]
 
   - name: rdpfifo
     type: code
@@ -88,7 +410,7 @@ segments:
     follows_vram: knstatic
     bss_size: 0x8000
     subsegments:
-      - { type: bss, vram: 0x8010A230 }
+      - { type: bss, vram: 0x8010A230, name: rdpfifo/data }
 
   - name: gacode
     type: code
@@ -99,9 +421,20 @@ segments:
     symbol_name_format: $VRAM_$SEG
     bss_size: 0x2580
     subsegments:
-      - [0x3C450, asm]
-      - [0x4D6E0, data]
-      - { type: bss, vram: 0x8012CC90 }
+      - [0x3C450, asm, gacode/3C570]
+      - [0x3E220, asm, gacode/3E350]
+      - [0x473A0, asm, gacode/474E0]
+      - [0x4C420, asm, gacode/4C560]
+      - [0x4D6E0, data, gacode/3C570]
+      - [0x4D770, data, gacode/data]
+      - [0x569E0, data, gacode/474E0]
+      - [0x56A00, data, gacode/4C560]
+      - [0x56AE0, rodata, gacode/3C570]
+      - [0x56AF0, rodata, gacode/3E350]
+      - [0x56D40, rodata, gacode/474E0]
+      - [0x56E90, rodata, gacode/4C560]
+      - { type: bss, vram: 0x8012CC90, name: gacode/4C560 }
+      - { type: bss, vram: 0x8012CCA0 }
 
   - name: rscode
     type: code
@@ -112,9 +445,10 @@ segments:
     symbol_name_format: $VRAM_$SEG
     bss_size: 0x20
     subsegments:
-      - [0x56EB0, asm]
-      - [0x58DC0, data]
-      - { type: bss, vram: 0x80114190 }
+      - [0x56EB0, asm, rscode/56FF0]
+      - [0x58DC0, data, rscode/56FF0]
+      - [0x58E00, rodata, rscode/56FF0]
+      - { type: bss, vram: 0x80114190, name: rscode/56FF0 }
 
   - name: gscode
     type: code
@@ -125,9 +459,42 @@ segments:
     symbol_name_format: $VRAM_$SEG
     bss_size: 0x2F0
     subsegments:
-      - [0x58E10, asm]
-      - [0x62110, data]
-      - { type: bss, vram: 0x80120760 }
+      - [0x58E10, asm, gscode/58F40]
+      - [0x59360, asm, gscode/59490]
+      - [0x599D0, asm, gscode/59B00]
+      - [0x59EF0, asm, gscode/5A020]
+      - [0x5A450, asm, gscode/5A580]
+      - [0x5A860, asm, gscode/5A990]
+      - [0x5AC20, asm, gscode/5AD50]
+      - [0x5E0E0, asm, gscode/5E2B0]
+      - [0x5EA30, asm, gscode/5EC00]
+      - [0x605C0, asm, gscode/605D0]
+      - [0x61630, asm, gscode/61640]
+      - [0x61C80, asm, gscode/61CA0]
+      - [0x62110, data, gscode/58F40]
+      - [0x62180, data, gscode/59490]
+      - [0x62280, data, gscode/59B00]
+      - [0x62310, data, gscode/5A020]
+      - [0x623A0, data, gscode/5A580]
+      - [0x62420, data, gscode/5A990]
+      - [0x624A0, data, gscode/5AD50]
+      - [0x62920, data, gscode/5E2B0]
+      - [0x66480, data, gscode/5EC00]
+      - [0x66860, data, gscode/605D0]
+      - [0x67000, data, gscode/61640]
+      - [0x67220, data, gscode/61CA0]
+      - [0x67230, rodata, gscode/58F40]
+      - [0x67270, rodata, gscode/59490]
+      - [0x672A0, rodata, gscode/5AD50]
+      - [0x672E0, rodata, gscode/5E2B0]
+      - [0x672F0, rodata, gscode/605D0]
+      - [0x67330, rodata, gscode/61640]
+      - { type: bss, vram: 0x80120760, name: gscode/58F40 }
+      - { type: bss, vram: 0x80120770, name: gscode/5AD50 }
+      - { type: bss, vram: 0x80120780, name: gscode/5EC00 }
+      - { type: bss, vram: 0x80120840, name: gscode/605D0 }
+      - { type: bss, vram: 0x80120A00, name: gscode/61640 }
+      - { type: bss, vram: 0x80120A40, name: gscode/61CA0 }
 
   - name: cacode
     type: code
@@ -138,9 +505,10 @@ segments:
     symbol_name_format: $VRAM_$SEG
     bss_size: 0x29260
     subsegments:
-      - [0x67340, asm]
-      - [0x6A350, data]
-      - { type: bss, vram: 0x80115510 }
+      - [0x67340, asm, cacode/67370]
+      - [0x6A350, data, cacode/67370]
+      - [0x6A540, rodata, cacode/67370]
+      - { type: bss, vram: 0x80115510, name: cacode/67370 }
 
   - name: pvcode
     type: code
@@ -150,8 +518,10 @@ segments:
     exclusive_ram_id: ovl
     symbol_name_format: $VRAM_$SEG
     subsegments:
-      - [0x6A620, asm]
-      - [0x6A920, data]
+      - [0x6A620, asm, pvcode/6A650]
+      - [0x6A910, asm, pvcode/6A940]
+      - [0x6A920, data, pvcode/6A650]
+      - [0x6BA10, rodata, pvcode/6A650]
 
   - name: mgcode
     type: code
@@ -162,9 +532,10 @@ segments:
     symbol_name_format: $VRAM_$SEG
     bss_size: 0x1000
     subsegments:
-      - [0x6BA60, asm]
-      - [0x6BC60, data]
-      - { type: bss, vram: 0x80112610 }
+      - [0x6BA60, asm, mgcode/6BA90]
+      - [0x6BC60, data, mgcode/6BA90]
+      - [0x6BE00, rodata, mgcode/6BA90]
+      - { type: bss, vram: 0x80112610, name: mgcode/6BA90 }
 
   - name: opcode
     type: code
@@ -175,9 +546,15 @@ segments:
     symbol_name_format: $VRAM_$SEG
     bss_size: 0x2B0
     subsegments:
-      - [0x6BE40, asm]
-      - [0x6D980, data]
-      - { type: bss, vram: 0x80114010 }
+      - [0x6BE40, asm, opcode/6BE70]
+      - [0x6C370, asm, opcode/6C470]
+      - [0x6CA40, asm, opcode/6CC50]
+      - [0x6D980, data, opcode/6C470]
+      - [0x6D990, data, opcode/6CC50]
+      - [0x6DB80, rodata, opcode/6C470]
+      - { type: bss, vram: 0x80114010, name: opcode/6BE70 }
+      - { type: bss, vram: 0x80114020, name: opcode/6C470 }
+      - { type: bss, vram: 0x80114030, name: opcode/6CC50 }
 
   - name: idx
     type: bin

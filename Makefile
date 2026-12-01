@@ -12,7 +12,6 @@ ASM_DIR  := asm
 ASSET_DIR := assets
 UNDEF_SYMS := undefined_syms.txt
 AUTO_DIR :=
-LIBULTRA_VERSION := K
 VERSION_DEFINE := -DVERSION_US=1
 else ifeq ($(VERSION),jp)
 BUILD    := build/jp
@@ -23,7 +22,6 @@ ASM_DIR  := asm/jp
 ASSET_DIR := assets/jp
 UNDEF_SYMS := config/jp/undefined_syms.txt
 AUTO_DIR := asm/jp/
-LIBULTRA_VERSION := I
 VERSION_DEFINE := -DVERSION_JP=1
 else
 $(error VERSION must be us or jp)
@@ -35,6 +33,7 @@ CROSS    := mips64-linux-gnu-
 AS       := $(CROSS)as
 LD       := $(CROSS)ld -m elf32btsmip
 OBJCOPY  := $(CROSS)objcopy
+AR       := $(CROSS)ar
 
 ASFLAGS  := -EB -march=vr4300 -mabi=32 -G0 -I include
 
@@ -50,16 +49,34 @@ $(BUILD)/src/libkmc/%.o: CFLAGS := $(subst -O2,-O,$(CFLAGS))
 # subsegments place its members; the link pulls them from the archive by symbol, as the original link did.
 # MDEBUG_FILES= assembles monutil.s (IDO-only, unused here) with KMC as instead of IDO.
 ULTRALIB  := lib/ultralib
-LIBULTRA  := $(BUILD)/ultralib/$(LIBULTRA_VERSION)/libgultra_rom/libgultra_rom.a
-ULTRALIB_FLAGS := TARGET=libgultra_rom VERSION=$(LIBULTRA_VERSION) COMPARE=0 CROSS=$(CROSS) COMPILER_DIR=$(CURDIR)/$(GCC_DIR) \
+ultralib_a = $(BUILD)/ultralib/$(1)/libgultra_rom/libgultra_rom.a
+ultralib_flags = TARGET=libgultra_rom VERSION=$(1) COMPARE=0 CROSS=$(CROSS) COMPILER_DIR=$(CURDIR)/$(GCC_DIR) \
 	MDEBUG_FILES= BUILD_ROOT=../../$(BUILD)/ultralib
+ifeq ($(VERSION),us)
+LIBULTRA  := $(call ultralib_a,K)
+$(LIBULTRA): FORCE
+	$(MAKE) -s --no-print-directory -C $(ULTRALIB) $(call ultralib_flags,K) -j$(shell nproc)
+else
+# JP links 2.0I with Nintendo's patch members (2.0I_patch, which ultralib does not build): ultralib's 2.0J sources
+# give the patched members, its 2.0I sources the members config/jp/libultra_2.0I.txt lists. The two archives are
+# merged into one: 2.0J's, with those members replaced by 2.0I's.
+LIBULTRA_I_MEMBERS := $(shell cat config/jp/libultra_2.0I.txt)
+LIBULTRA  := $(BUILD)/ultralib/libgultra_rom.a
+$(BUILD)/ultralib/%/libgultra_rom/libgultra_rom.a: FORCE
+	$(MAKE) -s --no-print-directory -C $(ULTRALIB) $(call ultralib_flags,$*) -j$(shell nproc)
+$(LIBULTRA): $(call ultralib_a,I) $(call ultralib_a,J) config/jp/libultra_2.0I.txt
+	rm -rf $(BUILD)/ultralib/2.0I && mkdir -p $(BUILD)/ultralib/2.0I
+	cd $(BUILD)/ultralib/2.0I && $(AR) x $(CURDIR)/$(call ultralib_a,I) $(LIBULTRA_I_MEMBERS)
+	cp $(call ultralib_a,J) $@.tmp
+	$(AR) r $@.tmp $(addprefix $(BUILD)/ultralib/2.0I/,$(LIBULTRA_I_MEMBERS))
+	mv $@.tmp $@
+endif
 
-# asm/jp/ and assets/jp/ are JP's (splat output, like asm/ and assets/); a US build leaves them out
-S_FILES   := $(shell find $(ASM_DIR) -name '*.s' -not -path '$(ASM_DIR)/nonmatchings/*' -not -path 'asm/jp/*' 2>/dev/null) \
-	$(if $(filter jp,$(VERSION)),$(shell find asm/jp -name '*.s' -not -path 'asm/jp/nonmatchings/*' 2>/dev/null))
+# asm/jp/ and assets/jp/ are JP's splat output (asm/ and assets/ US's); a US build leaves them out
+OTHER_VERSIONS := $(if $(filter us,$(VERSION)),-not -path '*/jp/*')
+S_FILES   := $(shell find $(ASM_DIR) -name '*.s' -not -path '$(ASM_DIR)/nonmatchings/*' $(OTHER_VERSIONS) 2>/dev/null)
 C_FILES   := $(shell find src -name '*.c' 2>/dev/null)
-BIN_FILES := $(shell find $(ASSET_DIR) -name '*.bin' -not -path 'assets/jp/*' 2>/dev/null) \
-	$(if $(filter jp,$(VERSION)),$(shell find assets/jp -name '*.bin' 2>/dev/null))
+BIN_FILES := $(shell find $(ASSET_DIR) -name '*.bin' $(OTHER_VERSIONS) 2>/dev/null)
 O_FILES   := $(S_FILES:%.s=$(BUILD)/%.o) $(C_FILES:%.c=$(BUILD)/%.o) $(BIN_FILES:%.bin=$(BUILD)/%.o)
 
 .PHONY: all split gate clean expected report diff rules rules-test rename-test shift-test assets-check assets-test mod mod-test n64crc-test equiv equiv-test sigdb sigscan-test sigscan-check FORCE
@@ -82,9 +99,6 @@ $(BUILD)/%.o: %.c
 $(BUILD)/%.o: %.bin
 	@mkdir -p $(dir $@)
 	$(LD) -r -b binary -o $@ $<
-
-$(LIBULTRA): FORCE
-	$(MAKE) -s --no-print-directory -C $(ULTRALIB) $(ULTRALIB_FLAGS) -j$(shell nproc)
 
 # splat's undefined_*_auto.txt pin every symbol the asm references outside an asm-defined label to its retail
 # address, including symbols the C defines; a plain assignment would override the C definition, so the link takes

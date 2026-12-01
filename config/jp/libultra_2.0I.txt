@@ -1,0 +1,5 @@
+sprite.o
+sched.o
+aisetnextbuf.o
+destroythread.o
+assert.o
