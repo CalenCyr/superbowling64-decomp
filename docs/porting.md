@@ -889,14 +889,16 @@ What is compared, and why:
 - **Pixel hashes: each host must repeat itself, and are compared with the known renderers' only for information.**
   They hash rendered pixels, which depend on the OpenGL driver and its version: radeonsi, llvmpipe with LLVM 21
   (Fedora 43) and llvmpipe with LLVM 23 (Arch Linux, Fedora 45 and MSYS2's Mesa on Windows,
-  the same bytes on all three) all differ. `expected.txt` lists the known ones; a match is reported, a mismatch is reported as
+  the same bytes on all three) all differ, and Apple's software renderer on x86_64 differs again (the same bytes on
+  two runners). `expected.txt` lists the known ones; a match is reported, a mismatch is reported as
   renderer-dependent and does not fail (`FRAMES_MUST_MATCH=1` makes it fail, for a developer on a listed driver).
   Apple's software renderer, which CI's macOS runners use (they have no GPU), does not always repeat itself: on
   arm64 the second run of a build differs from the first in a few scattered frames (62 to 84 of 9899 in `full`, 5
   to 12 of 7199 in `forest`), the same frames with the same two hashes on two runners (frame 1591: `93617DD9733AF2A3` in
   the first run, `2ABFFE52EBBBF2A3` in the second), while frames, timing and WAV stay identical to each other and to
-  Linux, and a third and fourth run gave identical pixels; on x86_64 both runs were identical. That is the renderer's
-  state (most likely its shaders, compiled anew in the first run and cached after it), not the game's. So on macOS (`REPLAY_PIXELS_MAY_VARY=1`)
+  Linux, and a third and fourth run gave identical pixels; on x86_64 every run was identical (four, on two
+  runners). That is the renderer's
+  state (most likely its shaders, compiled anew in the first run and cached after it), not the game's. So on macOS arm64 (`REPLAY_PIXELS_MAY_VARY=1`)
   differing pixel hashes are counted and printed, not failed. It is also why the 60-second attract-mode smoke
   test's frame hashes differed from run to run on macOS arm64; the smoke test's differences between Linux hosts are
   those of llvmpipe's versions (Fedora 43's LLVM 21 against Arch's and MSYS2's LLVM 23).
