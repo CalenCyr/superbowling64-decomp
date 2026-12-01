@@ -43,6 +43,14 @@ Advisory (never fail a match): R7 placeholder and address-like names, argN inclu
 globals, types and members referenced); R8 Table 1 style (K&R braces, spaces inside parentheses,
 `Prefix_VerbNoun` functions, `lowerCamel` locals); R33 missing header comment; R35 braceless bodies;
 R25 block-scope `extern` of a function; R37 `#if 0`.
+  - R7's placeholders are the profile's splat names (`func_`, `D_`, `jtbl_`, `L` plus 8 hex digits, with an
+    overlay's `_<seg>` suffix), the catalogue's generic prefixes (`unk_`, `FUN_`, `local_`, ...) and address-like
+    names, whose 6 to 8 hex digits stand as a whole `_`-separated part (`lbl_80012345`); a hex-looking tail inside a
+    word (ultralib's `GPACK_RGBA5551`) is not one.
+  - R8's spaces inside parentheses apply to calls, conditions and parenthesised `return`/`sizeof` operands, not to
+    a cast after `return` (`return (s32)x;`) or a declarator after a type name (`void (*view)( s32 )`).
+  - K&R definitions (`void f( a ) s16 a; {`) are functions: their parameter declarations belong to the head, so
+    the next function's header comment is found, and their `{` on its own line is not an R8 brace finding.
 
 What it cannot detect (Section F of the catalogue; these need the reader test by hand):
   - one variable reused for unrelated values (R30), or a meaningless temporary that only splits an
@@ -237,14 +245,17 @@ PLACEHOLDER_RE = re.compile(
     r"^(func_[0-9A-Fa-f]{8}|D_[0-9A-Fa-f]{8}|jtbl_[0-9A-Fa-f]{8}|L[0-9A-Fa-f]{8})(_\w+)?$"
     r"|^(FUN_|DAT_|sub_|unk_|unk[0-9A-F]|Unk|local_|param_|field_0x|uStack|iVar|m_Unk|UnkType_)"
     r"|^(var|temp|tmp|ptr|result|v|arg)\d+$")
-ADDRESS_RE = re.compile(r"\b[A-Za-z_]*?_?(?=[0-9a-fA-F]*[0-9])[0-9a-fA-F]{6,8}\b")
+# An address-like name carries a run of 6 to 8 hex digits (at least one a decimal digit) as a whole word part:
+# at the start of the name or after `_`, and at the end or before `_` (`lbl_80012345`, `sub_401000`,
+# `D_800E8078_gacode`). A hex-looking tail inside a word is not an address: `GPACK_RGBA5551` (ultralib's gbi.h).
+ADDRESS_RE = re.compile(r"(?:^|_)(?:0x)?(?=[0-9a-fA-F]*[0-9])[0-9a-fA-F]{6,8}(?:_|$)")
 LOWER_CAMEL_RE = re.compile(r"^[a-z][A-Za-z0-9]*$")
 FUNC_STYLE_RE = re.compile(r"^([A-Z][A-Za-z0-9]*_)?[A-Z][A-Za-z0-9]*(_f)?$")
 NO_SPACE_AFTER = {"if", "while", "for", "switch", "return", "sizeof"}
 
 
 def placeholder(name):
-    return bool(PLACEHOLDER_RE.search(name) or ADDRESS_RE.fullmatch(name))
+    return bool(PLACEHOLDER_RE.search(name) or ADDRESS_RE.search(name))
 
 
 # ---------------------------------------------------------------- findings
@@ -331,12 +342,32 @@ class Unit:
                     continue
                 i = j + 1           # aggregate or initializer body; keep the statement going
                 continue
+            if t.text == ";" and self._knr_head(toks[start:i]):
+                i += 1              # a K&R parameter declaration: the definition's `{` is still to come
+                continue
             if t.text == ";":
                 self.decls.append(Decl(self.src, toks[start:i]))
                 i += 1
                 start = i
                 continue
             i += 1
+
+    def _knr_head(self, head):
+        """`head` is a K&R definition up to one of its parameter declarations: `T NAME ( a, b ) T a` (a
+        declaration ends at the `)` instead, or holds types in its list)."""
+        for k, x in enumerate(head):
+            if x.text in ("=", "{"):
+                return False
+            if x.text == "(" and k > 0 and head[k - 1].kind == "ident" \
+                    and head[k - 1].text not in STMT_KW | TAG_KW | {"__attribute__"}:
+                close = match_close(head, k)
+                ids = head[k + 1:close]
+                if not ids or close + 1 >= len(head) or head[close + 1].kind != "ident":
+                    return False
+                return all(y.text == "," if n % 2 else (y.kind == "ident" and y.text not in self.known_types
+                                                         and y.text not in BASE_TYPES | QUALIFIERS)
+                           for n, y in enumerate(ids))
+        return False
 
     def _function_name(self, head):
         if not head or any(x.text == "=" for x in head):
@@ -1078,14 +1109,16 @@ class Checker:
         # R8 layout: spaces inside parentheses (Table 1: `if ( cond ) {`), K&R braces
         tight = [t for k, t in enumerate(body[:-1]) if t.text == "(" and not t.space_after
                  and body[k + 1].text != ")" and k > 0 and
-                 (body[k - 1].text in NO_SPACE_AFTER or body[k - 1].kind == "ident")]
+                 (body[k - 1].text in NO_SPACE_AFTER or body[k - 1].kind == "ident")
+                 and not self._type_paren(body, k)]
         if tight:
             self.add(src, tight[0].line, "R8", "advisory",
                      f"layout: no spaces inside parentheses at {len(tight)} site(s) (Table 1 writes `if ( x )`)",
                      func=fn)
         allman = [t for k, t in enumerate(body) if t.text == "{" and k > 0 and body[k - 1].line < t.line
                   and body[k - 1].text in (")", "else", "do")]
-        if fn.head and fn.head[-1].line < fn.src.tokens[fn.open_i].line:
+        # (a K&R definition's parameter declarations end in `;`, and its `{` takes the next line)
+        if fn.head and fn.head[-1].text != ";" and fn.head[-1].line < fn.src.tokens[fn.open_i].line:
             allman.insert(0, fn.src.tokens[fn.open_i])
         if allman:
             self.add(src, allman[0].line, "R8", "advisory", f"layout: brace on its own line at {len(allman)} "
@@ -1100,6 +1133,19 @@ class Checker:
                     self.add(src, t.line, "R35", "advisory", f"braceless {t.text} body", func=fn)
             if t.text == "else" and k + 1 < len(body) and body[k + 1].text not in ("{", "if"):
                 self.add(src, t.line, "R35", "advisory", "braceless else body", func=fn)
+
+    def _type_paren(self, body, k):
+        """The `(` at body[k] opens no call and no statement condition: a cast after `return`
+        (`return (s32)x;`; R8 wants `return ( x )` only for a parenthesised expression), or the parenthesised
+        declarator after a type name (`void (*view)( s32 )`, `s32 (*rows)[4]`)."""
+        prev = body[k - 1]
+        if prev.text in BASE_TYPES or prev.text in self.known_types:
+            return True
+        if prev.text == "return":
+            inner = body[k + 1:match_close(body, k)]
+            p = type_prefix_len(inner, self.known_types)
+            return p > 0 and all(x.text in ("*", "const", "volatile") for x in inner[p:])
+        return False
 
     @staticmethod
     def _closes_do(body, k):
