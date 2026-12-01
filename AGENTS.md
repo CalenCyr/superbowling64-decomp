@@ -178,7 +178,9 @@ objdiff measures US.
   reproduce the patched members and its 2.0I sources the members `config/jp/libultra_2.0I.txt` lists (the Makefile
   merges the two archives into `build/jp/ultralib/libgultra_rom.a`). Seven pfs and controller-pak members
   (pfsfilestate, pfsnumfiles, pfsreadwritefile, pfssearchfile, contramread, contramwrite, pfschecker) match no
-  ultralib build and are asm (`ver/jp/asm/libultra/`).
+  ultralib build and are asm (`ver/jp/asm/libultra/`). The game's code is compiled against 2.0J's declarations in
+  JP and 2.0K's in US (`include/libultra.h`, `BUILD_VERSION`): `osInitialize()` is 2.0K's macro over
+  `__osInitialize_common` and `__osInitialize_autodetect`, and the function `osInitialize` before it.
 - **Asset file numbers differ.** JP's str/idx files are numbered differently, so code and tables that name a file
   by number differ between the versions. The shared source names each file by a constant of `include/files.h`,
   `#define FILE_IMG_GLYPH_SHEET FILE_NUM( 0x09CE, 0x08B1 )` (US index, JP index; `FILE_NUM` picks the build's).
@@ -194,7 +196,7 @@ objdiff measures US.
   (`Cache_ReleaseData`, after its loop), `prim.c` 201 (`Scene_InsertEntry` inlined in `Scene_AddToDrawList`) and
   809 (`Scene_StartPuff`), `gs_entry.c` 495 (`GS_PlayerSetup`). `__FILE__` is the bare original name, so a unit
   listed in `config/source_names.txt` is compiled under that name (Makefile), and `__LINE__` is the line in our
-  file: the file's layout keeps each assert on its original line (R23; never `#line` or a literal). Done: `mem.c`.
+  file: the file's layout keeps each assert on its original line (R23; never `#line` or a literal). Done: `mem.c`, `main.c`.
 - **Regenerating JP's config.** `tools/jp/` derived `config/jp/symbol_addrs.txt` and `superbowling.jp.yaml` from the
   two ROMs and the US build; `make jp-gen-check` reruns it and must print `JPGEN OK` (docs/building.md, "The JP
   version's tools"). A unit switched to C in the yaml stays C on regeneration.

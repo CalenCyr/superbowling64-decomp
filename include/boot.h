@@ -8,27 +8,8 @@
 #include "structs.h"
 #include "functions.h"
 
-#define BOOT_STACK_SIZE     0x200       /* bytes of stack of each boot thread */
-#ifndef TARGET_NATIVE
-#define RAM_END             0x80400000  /* end of the 4 MB of RDRAM, in KSEG0 */
-#else
-#define RAM_END             ( (uintptr_t)port_ram + PORT_RAM_SIZE )  /* the native port's (port/include/port/port.h) */
-#endif
 #define SCREEN_WIDTH        320         /* pixels of the framebuffers of sched_framebuffers */
 #define SCREEN_HEIGHT       240
-#define SCREEN_FB_SIZE      ( SCREEN_WIDTH * SCREEN_HEIGHT * 2 )  /* bytes of one RGBA5551 framebuffer */
-
-/* The RAM above the link: the heap from HEAP_START, then the three framebuffers filling the top of RDRAM. Plain
-   numbers, not linker symbols: main loads them as lui/ori constants. The link asserts that everything it places
-   (the largest overlay's bss) ends at or below HEAP_START (undefined_syms.txt). */
-#ifndef TARGET_NATIVE
-#define HEAP_START          0x80150000
-#else
-/* the native port: the same layout in a host allocation (port/include/port/port.h) */
-#define HEAP_START          ( (uintptr_t)port_ram )
-#endif
-#define SCHED_FRAMEBUFFER( i )  ( RAM_END - ( 3 - ( i ) ) * SCREEN_FB_SIZE )  /* framebuffer i of 3 */
-#define HEAP_END            ( SCHED_FRAMEBUFFER( 0 ) - 1 )  /* the heap's last byte, below the framebuffers */
 
 /* A player's record (RS_AddToRecord), kept four at a time in save_data and game_sessionRecords. Name invented. */
 typedef struct {
@@ -92,15 +73,8 @@ extern s32 sound_bgmDelay;          /* frames until the BGM sound_nextBgm starts
 extern s32 sound_bgmStartVolume;    /* volume it starts at; nonzero while it waits */
 extern seqHeader_t *sound_nextBgm;  /* the BGM Sound_PlayBgm loaded */
 
-/* The main thread (Main_Thread) schedules the RSP and RDP; these are its messages, queues and state. */
-#define SCHED_MSG_RETRACE   0           /* VI retrace (sched_msgRetrace) */
-#define SCHED_MSG_SP_DONE   1           /* RSP task done (sched_msgSpDone) */
-#define SCHED_MSG_DP_DONE   2           /* RDP done (sched_msgDpDone) */
-#define SCHED_MSG_PRENMI    3           /* reset button pressed (sched_msgPreNmi) */
-#define SCHED_MSG_GFX       4           /* the game thread finished a display list (sched_msgGfx) */
-#define SCHED_MSG_AUDIO     5           /* the audio thread asks for its task (sched_msgAudio) */
-
-/* each message is a pointer to its code */
+/* The main thread (Main_Thread) schedules the RSP and RDP; these are its messages (codes in main.c), queues and
+   state. Each message is a pointer to its code. */
 extern s32 sched_msgRetrace;
 extern s32 sched_msgSpDone;
 extern s32 sched_msgDpDone;
@@ -156,10 +130,6 @@ extern OSTime sched_drawStartTime;  /* when the game thread was told to draw */
 void Game_Thread( void *arg );
 
 /* The game thread (Game_Thread): its state. */
-#define CURSOR_MIN_X        16          /* bounds of the cursor game_cursorX */
-#define CURSOR_MAX_X        303
-#define CURSOR_MIN_Y        16
-#define CURSOR_MAX_Y        227
 extern u8 game_pulseAlpha;          /* pulses between 75 and 255 by game_pulseStep a frame */
 extern s16 game_cursorX;            /* a cursor's x, moved by the stick; 160 at boot */
 extern s16 game_cursorY;            /* its y; 120 at boot */

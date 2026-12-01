@@ -18,6 +18,79 @@
 #include "dbgtext.h"
 #include "overlay.h"
 #include "files.h"
+#include <assert.h>
+
+#define BOOT_STACK_SIZE     0x200       /* bytes of stack of each boot thread */
+
+/* ===== Memory map ===== */
+
+/*
+The RAM above the link: the heap from HEAP_START, then the three framebuffers filling the top of RDRAM. Plain
+numbers, not linker symbols: main loads them as lui/ori constants. The link asserts that everything it places
+(the largest overlay's bss) ends at or below HEAP_START (undefined_syms.txt). main clears all of it, from
+knstatic_VRAM up to RAM_END, before it sets up the heap.
+*/
+#ifndef TARGET_NATIVE
+#define RAM_END             0x80400000  /* end of the 4 MB of RDRAM, in KSEG0 */
+#define HEAP_START          0x80150000
+#else
+/* the native port: the same layout in a host allocation (port/include/port/port.h) */
+#define RAM_END             ( (uintptr_t)port_ram + PORT_RAM_SIZE )
+#define HEAP_START          ( (uintptr_t)port_ram )
+#endif
+#define SCREEN_FB_SIZE      ( SCREEN_WIDTH * SCREEN_HEIGHT * 2 )  /* bytes of one RGBA5551 framebuffer */
+#define SCHED_FRAMEBUFFER( i )  ( RAM_END - ( 3 - ( i ) ) * SCREEN_FB_SIZE )  /* framebuffer i of 3 */
+#define HEAP_END            ( SCHED_FRAMEBUFFER( 0 ) - 1 )  /* the heap's last byte, below the framebuffers */
+
+/* ===== Scheduler ===== */
+
+/*
+Main_Thread waits on sched_queue for the codes below. The VI, the RSP, the RDP and the reset button post them
+through osViSetEvent and osSetEventMesg; the game thread posts SCHED_MSG_GFX when a display list is complete, and
+the audio thread SCHED_MSG_AUDIO when its command list is ready.
+*/
+#define SCHED_MSG_RETRACE   0           /* VI retrace (sched_msgRetrace) */
+#define SCHED_MSG_SP_DONE   1           /* RSP task done (sched_msgSpDone) */
+#define SCHED_MSG_DP_DONE   2           /* RDP done (sched_msgDpDone) */
+#define SCHED_MSG_PRENMI    3           /* reset button pressed (sched_msgPreNmi) */
+#define SCHED_MSG_GFX       4           /* the game thread finished a display list (sched_msgGfx) */
+#define SCHED_MSG_AUDIO     5           /* the audio thread asks for its task (sched_msgAudio) */
+
+/*
+The graphics task (sched_gfxState). The RSP runs one task at a time: an audio request that finds the graphics
+task running makes it yield, runs the audio task, and resumes the graphics task when the audio task is done.
+*/
+#define GFX_IDLE            0           /* no display list on the RSP or the RDP */
+#define GFX_RUNNING         1           /* started; its RDP part ends with SCHED_MSG_DP_DONE */
+#define GFX_YIELDED         2           /* yielded to the audio task, to be restarted after it */
+
+/* The audio task (sched_audioState). */
+#define AUDIO_IDLE          0
+#define AUDIO_WAITING       1           /* asked for while the RSP was busy: starts when the graphics task yields */
+#define AUDIO_RUNNING       2           /* on the RSP; SCHED_MSG_SP_DONE ends it */
+
+/*
+Each of the three framebuffers (sched_fbState). On a retrace the shown one is released, and the next one in
+turn (sched_nextFb) is shown once the RDP has finished drawing it.
+*/
+#define FB_DRAWN            1           /* finished by the RDP, waiting to be shown */
+#define FB_SHOWN            4           /* shown, or released: free to be drawn */
+
+/*
+Each of the two display lists of sched_gfxFrames (sched_listState): the game thread builds one while the RSP
+runs the other.
+*/
+#define LIST_BUILDING       0           /* the game thread is writing it */
+#define LIST_BUILT          1           /* complete (SCHED_MSG_GFX), waiting for the RSP */
+#define LIST_RUNNING        2           /* the graphics task runs it */
+#define LIST_DONE           3           /* finished by the RDP: free to be built */
+
+/* ===== Game thread ===== */
+
+#define CURSOR_MIN_X        16          /* bounds of the cursor game_cursorX */
+#define CURSOR_MAX_X        303
+#define CURSOR_MIN_Y        16
+#define CURSOR_MAX_Y        227
 
 /* ===== Data ===== */
 
@@ -34,11 +107,11 @@ s32 sched_frameRate = 0;
 static s32 sched_rspBusy = 0;           /* a task runs on the RSP */
 static s32 sched_yieldAsked = 0;        /* the graphics task was asked to yield */
 static s32 sched_building = 0;          /* the game thread is building a list */
-static s32 sched_gfxState = 0;          /* graphics task state: 0 idle, 1 running, 2 yielded */
-static s32 sched_audioState = 0;        /* 2: the audio task runs; 1: it waits for the graphics task to yield */
-static s32 sched_fbState[3] = { 4, 4, 4 };  /* state of each framebuffer of sched_framebuffers: 1 drawn, 4 shown */
+static s32 sched_gfxState = GFX_IDLE;   /* GFX_*: the graphics task's state */
+static s32 sched_audioState = AUDIO_IDLE;  /* AUDIO_*: the audio task's state */
+static s32 sched_fbState[3] = { FB_SHOWN, FB_SHOWN, FB_SHOWN };  /* FB_*: each framebuffer of sched_framebuffers */
 static s32 sched_runList = 0;           /* index in sched_gfxFrames of the list the RSP runs */
-static s32 sched_listState[2] = { 3, 3 };  /* state of each list of sched_gfxFrames: 0 building, 1 built, 2 running, 3 done */
+static s32 sched_listState[2] = { LIST_DONE, LIST_DONE };  /* LIST_*: each list of sched_gfxFrames */
 static s32 sched_retraces = 0;          /* retraces since the last swap */
 static s32 sched_swaps = 0;             /* swaps this second */
 /* pixels a frame the cursor moves by, from the least to the most tilt */
@@ -83,8 +156,7 @@ records, and starts the boot thread.
 void main( void ) {
     s32 i;
 
-    __osInitialize_common();
-    __osInitialize_autodetect();
+    osInitialize();
     boot_largeFrameCache = 0;
 #ifndef TARGET_NATIVE
     memset( knstatic_VRAM, 0, RAM_END - (u32)knstatic_VRAM );
@@ -141,7 +213,7 @@ sound_bgmStartVolume when it reaches zero.
 ================
 */
 void Main_StartAudioTask( void ) {
-    sched_audioState = 2;
+    sched_audioState = AUDIO_RUNNING;
     sched_audioTask.t.type = M_AUDTASK;
     sched_audioTask.t.flags = 0;
     sched_audioTask.t.ucode_boot = rspbootTextStart;
@@ -186,6 +258,7 @@ void Main_Thread( void *arg ) {
     osCreateMesgQueue( &cont_requestQueue, cont_requestMsgs, 1 );
     osCreateMesgQueue( &cont_replyQueue, cont_replyMsgs, 1 );
     osCreateMesgQueue( &game_drawQueue, game_drawMsgs, 1 );
+    /* each event message is a pointer to its code */
     sched_msgSpDone = SCHED_MSG_SP_DONE;
     sched_msgDpDone = SCHED_MSG_DP_DONE;
     sched_msgPreNmi = SCHED_MSG_PRENMI;
@@ -197,6 +270,7 @@ void Main_Thread( void *arg ) {
     osSetEventMesg( OS_EVENT_PRENMI, &sched_queue, &sched_msgPreNmi );
     osViSetEvent( &sched_queue, &sched_msgRetrace, 1 );
 
+    /* the file table first, by its own DMA: FAT_ReadFile finds every other file through it */
     osInvalDCache( &fat_table, fat_ROM_END - fat_ROM_START );
     boot_dmaRequest.hdr.pri = OS_MESG_PRI_NORMAL;
     boot_dmaRequest.hdr.retQueue = &boot_dmaQueue;
@@ -209,6 +283,7 @@ void Main_Thread( void *arg ) {
 #else
     Port_LoadFatTable();    /* the file's 32-bit name pointers become host pointers */
 #endif
+    /* then the index of the str files (IDX) and KNSTATICSYS: the viewport and the RSP and RDP init lists */
     FAT_ReadFile( "IDX     SYS", str_files, FAT_GetFileSize( "IDX     SYS" ), 0 );
 #ifdef TARGET_NATIVE
     Port_ConvertIdx( str_files, FAT_GetFileSize( "IDX     SYS" ) );
@@ -218,6 +293,7 @@ void Main_Thread( void *arg ) {
 #ifdef TARGET_NATIVE
     Port_ConvertStaticFile();   /* the viewport and the two display lists, in host order with 16-byte Gfx */
 #endif
+    /* the controller thread runs above the game thread (priority 0x11 to 8), both below this one (20) */
     Cont_Init();
     osContStartReadData( &cont_siQueue );
     osCreateThread( &boot_contThread, 2, Cont_Thread, arg, &boot_contStack[CONT_STACK_SIZE / sizeof( u64 )], 0x11 );
@@ -226,16 +302,19 @@ void Main_Thread( void *arg ) {
     osStartThread( &boot_gameThread );
     Sound_Init();
 
+    /* each message, then start whatever work it made possible */
     for ( ;; ) {
         osRecvMesg( &sched_queue, &msg, OS_MESG_BLOCK );
         switch ( *(s32 *)msg ) {
         case SCHED_MSG_PRENMI:
+            /* start no more tasks; osAfterPreNMI fails while the RSP runs one, and SCHED_MSG_SP_DONE retries */
             sched_reset[0] = TRUE;
             if ( osAfterPreNMI() == 0 ) {
                 sched_reset[1] = TRUE;
             }
             break;
         case SCHED_MSG_RETRACE:
+            /* the audio thread makes a frame every other retrace */
             if ( sched_frameCount & 1 ) {
                 osSendMesg( &sound_frameQueue, &msg, OS_MESG_NOBLOCK );
             }
@@ -245,9 +324,10 @@ void Main_Thread( void *arg ) {
                 sched_frameRate = sched_swaps;
                 sched_swaps = 0;
             }
+            /* at most every other retrace: release the shown framebuffer, and show the next one once drawn */
             if ( sched_retraces++ != 0 ) {
-                sched_fbState[sched_shownFb] = 4;
-                if ( sched_fbState[sched_nextFb] == 1 ) {
+                sched_fbState[sched_shownFb] = FB_SHOWN;
+                if ( sched_fbState[sched_nextFb] == FB_DRAWN ) {
                     osViSwapBuffer( sched_framebuffers[sched_nextFb] );
                     sched_shownFb = sched_nextFb;
                     if ( ++sched_nextFb == 3 ) {
@@ -259,37 +339,40 @@ void Main_Thread( void *arg ) {
             }
             break;
         case SCHED_MSG_SP_DONE:
+            /* the audio task ended (resume a yielded graphics task), or the graphics task yielded to a waiting
+               audio task, or the graphics task's RSP part ended (its time) */
             sched_rspBusy = 0;
             if ( sched_reset[0] == TRUE && sched_reset[1] == FALSE ) {
                 if ( osAfterPreNMI() == 0 ) {
                     sched_reset[1] = TRUE;
                 }
-            } else if ( sched_audioState == 2 ) {
-                sched_audioState = 0;
-                if ( sched_gfxState == 2 ) {
+            } else if ( sched_audioState == AUDIO_RUNNING ) {
+                sched_audioState = AUDIO_IDLE;
+                if ( sched_gfxState == GFX_YIELDED ) {
                     sched_rspBusy = 1;
-                    sched_gfxState = 1;
+                    sched_gfxState = GFX_RUNNING;
                     osSpTaskLoad( &sched_gfxTask );
                     osSpTaskStartGo( &sched_gfxTask );
                 }
                 osSendMesg( &sound_doneQueue, &msg, OS_MESG_NOBLOCK );
-            } else if ( sched_audioState == 1 ) {
+            } else if ( sched_audioState == AUDIO_WAITING ) {
                 if ( sched_yieldAsked != 0 ) {
                     sched_yieldAsked = 0;
                     if ( osSpTaskYielded( &sched_gfxTask ) ) {
-                        sched_gfxState = 2;
+                        sched_gfxState = GFX_YIELDED;
                     }
                 }
                 Main_StartAudioTask();
-            } else if ( sched_gfxState == 1 ) {
+            } else if ( sched_gfxState == GFX_RUNNING ) {
                 sched_rspTime = OS_CYCLES_TO_USEC( osGetTime() - sched_gfxStartTime );
             }
             break;
         case SCHED_MSG_DP_DONE:
-            sched_listState[sched_runList] = 3;
-            sched_fbState[sched_gfxFrames[sched_runList].fbIndex] = 1;
-            sched_gfxState = 0;
-            if ( sched_fbState[sched_nextFb] != 1 ) {
+            /* the list is done and its framebuffer drawn; in host mode, Z held with L takes a screenshot */
+            sched_listState[sched_runList] = LIST_DONE;
+            sched_fbState[sched_gfxFrames[sched_runList].fbIndex] = FB_DRAWN;
+            sched_gfxState = GFX_IDLE;
+            if ( sched_fbState[sched_nextFb] != FB_DRAWN ) {
                 sched_nextFb = sched_gfxFrames[sched_runList].fbIndex;
             }
             sched_rdpTime = OS_CYCLES_TO_USEC( osGetTime() - sched_gfxStartTime );
@@ -298,27 +381,32 @@ void Main_Thread( void *arg ) {
             }
             break;
         case SCHED_MSG_AUDIO:
+            /* a busy RSP yields first, and the audio task starts on its SCHED_MSG_SP_DONE; the continue skips
+               the checks below meanwhile */
             if ( sched_reset[0] == FALSE ) {
                 if ( sched_rspBusy != 0 ) {
                     osSpTaskYield();
                     sched_yieldAsked = 1;
-                    sched_audioState = 1;
+                    sched_audioState = AUDIO_WAITING;
                     continue;
                 }
                 Main_StartAudioTask();
             }
             break;
         case SCHED_MSG_GFX:
+            /* the game thread's list is complete */
             sched_building = 0;
-            sched_listState[sched_bufferIndex] = 1;
+            sched_listState[sched_bufferIndex] = LIST_BUILT;
             break;
+        default:
+            assert( FALSE );
         }
 
         index = sched_drawFb + 1;
         if ( index == 3 ) {
             index = 0;
         }
-        if ( sched_building == 0 && sched_listState[( sched_bufferIndex + 1 ) & 1] == 3 ) {
+        if ( sched_building == 0 && sched_listState[( sched_bufferIndex + 1 ) & 1] == LIST_DONE ) {
             if ( ++sched_drawFb == 3 ) {
                 sched_drawFb = 0;
             }
@@ -326,18 +414,18 @@ void Main_Thread( void *arg ) {
                 sched_bufferIndex = 0;
             }
             sched_building = 1;
-            sched_listState[sched_bufferIndex] = 0;
+            sched_listState[sched_bufferIndex] = LIST_BUILDING;
             sched_gfxFrames[sched_bufferIndex].fbIndex = sched_drawFb;
             osSendMesg( &game_drawQueue, &index, OS_MESG_NOBLOCK );
             sched_drawStartTime = osGetTime();
         }
-        if ( sched_rspBusy == 0 && sched_gfxState == 0 && sched_reset[0] == FALSE ) {
+        if ( sched_rspBusy == 0 && sched_gfxState == GFX_IDLE && sched_reset[0] == FALSE ) {
             index = ( sched_runList + 1 ) & 1;
-            if ( sched_listState[index] != 0 &&
+            if ( sched_listState[index] != LIST_BUILDING &&
                  sched_framebuffers[sched_gfxFrames[index].fbIndex] != osViGetCurrentFramebuffer() &&
                  sched_framebuffers[sched_gfxFrames[index].fbIndex] != osViGetNextFramebuffer() ) {
                 sched_runList = ( sched_runList + 1 ) & 1;
-                sched_listState[sched_runList] = 2;
+                sched_listState[sched_runList] = LIST_RUNNING;
                 sched_gfxTask.t.flags = OS_TASK_LOADABLE;
                 sched_gfxTask.t.ucode_boot_size = (u8 *)rspbootTextEnd - (u8 *)rspbootTextStart;
                 sched_gfxTask.t.ucode_boot = (u64 *)rspbootTextStart;
@@ -346,7 +434,7 @@ void Main_Thread( void *arg ) {
                 sched_gfxTask.t.data_ptr = (u64 *)sched_gfxFrames[sched_runList].list;
                 sched_gfxTask.t.data_size = sched_gfxFrames[sched_runList].size;
                 sched_rspBusy = 1;
-                sched_gfxState = 1;
+                sched_gfxState = GFX_RUNNING;
                 osWritebackDCacheAll();
                 osSpTaskLoad( &sched_gfxTask );
                 osSpTaskStartGo( &sched_gfxTask );
@@ -402,6 +490,10 @@ void Game_Thread( void *arg ) {
         gSPEndDisplayList( game_gfx++ );
         osSendMesg( &sched_queue, &sched_msgGfx, OS_MESG_NOBLOCK );
     }
+#if VERSION_JP
+    /* Japan's televisions are NTSC */
+    osViSetMode( &osViModeTable[OS_VI_NTSC_LPN1] );
+#else
     if ( osTvType == OS_TV_NTSC ) {
         osViSetMode( &osViModeTable[OS_VI_NTSC_LPN1] );
     } else if ( osTvType == OS_TV_MPAL ) {
@@ -410,6 +502,7 @@ void Game_Thread( void *arg ) {
         for ( ;; ) {
         }
     }
+#endif
     osViSetSpecialFeatures( OS_VI_GAMMA_OFF | OS_VI_DITHER_FILTER_ON );
     Cont_ReadPads();
     i = Str_ReadFile( FILE_GRID_GA_STAGES_0, (u8 *)&game_floorGrids[0] );

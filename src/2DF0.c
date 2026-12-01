@@ -15,7 +15,9 @@
 
 u8 cont_standardMask = 0;
 u8 cont_pollStatus = 0;
-s32 cont_noController = 0;
+#if !VERSION_JP
+s32 cont_noController = 0;              /* US only: JP has no check for a missing controller */
+#endif
 u8 game_cursorLocked = 0;
 static s32 D_8005B19C = 0;              /* unreferenced */
 static u16 cont_lastStickDpad[NUM_PLAYERS] = { 0 };  /* stick as D-pad bits, last frame */
@@ -95,9 +97,6 @@ zone and as D-pad bits, and D-pad presses that repeat every 4 frames once held f
 the two ports.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/2DF0", Cont_ReadPads);
-#else
 void Cont_ReadPads( void ) {
     s32 i;
     OSContPad *pad;
@@ -151,9 +150,11 @@ void Cont_ReadPads( void ) {
         } else {
             cont_pressed[i] = 0;
             cont_held[i] = 0;
+#if !VERSION_JP
             if ( i == 0 ) {
                 cont_noController = 1;
             }
+#endif
         }
     }
     if ( cont_held[0] != 0 ) {
@@ -201,7 +202,6 @@ void Cont_ReadPads( void ) {
         }
     }
 }
-#endif
 
 /*
 ================

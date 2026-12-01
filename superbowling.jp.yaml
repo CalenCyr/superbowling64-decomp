@@ -66,7 +66,7 @@ segments:
     bss_size: 0xA91E0
     subalign: null
     subsegments:
-      - [0x1050, asm, 1060]
+      - [0x1050, c, 1060]
       - [0x2DC0, c, 2DF0]
       - [0x3950, c, 3990]
       - [0x3A90, c, 3AD0]
@@ -272,7 +272,7 @@ segments:
       - [0x31FA0, c, libkmc/matherr]
       - [0x31FB0, bin, rspboot]
       - [0x32080, data]
-      - [0x36390, data, 1060]
+      - [0x36390, .data, 1060]
       - [0x36440, .data, 2DF0]
       - [0x36460, .data, 3D50]
       - [0x37360, data, data]
@@ -327,7 +327,7 @@ segments:
       - [0x3A3A0, .data, libkmc/atan]
       - [0x3A5A0, data, libkmc/ctype]
       - [0x3A6A0, data]
-      - [0x3B570, rodata, 1060]
+      - [0x3B570, .rodata, 1060]
       - [0x3B648, .rodata, 2DF0]
       - [0x3B678, .rodata, 51F0]
       - [0x3B690, .rodata, 53B0]
@@ -368,7 +368,7 @@ segments:
       - [0x3C0C0, .rodata, libkmc/asin]
       - [0x3C100, .rodata, libkmc/atan]
       - [0x3C160, .rodata, libkmc/sqrt]
-      - { type: bss, vram: 0x80060D80, name: 1060 }
+      - { type: .bss, vram: 0x80060D80, name: 1060 }
       - { type: bss, vram: 0x80061890, name: 2DF0 }
       - { type: .bss, vram: 0x800618C0, name: 3D50 }
       - { type: .bss, vram: 0x800618D0, name: 4890 }

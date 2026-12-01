@@ -35,9 +35,17 @@ typedef volatile s64 vs64;
 /* the game's microcode is F3DEX 2.08 */
 #define F3DEX_GBI_2
 
-/* libultra 2.0K: selects the SDK's 2.0J-and-later declarations (osMotorStart as a macro, and so on) */
+/*
+US links libultra 2.0K; JP links 2.0I with the 2.0J patch members, so it is built against 2.0J's declarations.
+Both get the 2.0J-and-later ones (osMotorStart as a macro, and so on); only 2.0K makes osInitialize() a macro over
+__osInitialize_common and __osInitialize_autodetect, where 2.0J calls the function osInitialize.
+*/
 #include <PR/os_version.h>
+#if VERSION_JP
+#define BUILD_VERSION VERSION_J
+#else
 #define BUILD_VERSION VERSION_K
+#endif
 
 #include <PR/rcp.h>
 #include <PR/os.h>
