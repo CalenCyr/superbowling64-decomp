@@ -181,6 +181,34 @@ recomputes the header checksum with `tools/n64crc.py` (the CIC-6102 algorithm ov
 build keeps the pad and retail's checksum constant in the header asm, so a grown ROM from `make` is larger than
 8 MB and fails the gate.
 
+## The JP version's tools
+
+Both need `baserom.jp.z64` (and `rom.z64`); neither writes anything from the ROMs into the repository.
+
+- `make filemap-check` (`tools/filemap.py --check include/files.h`) maps the US str files to JP's by content and
+  checks each `FILE_NUM( us, jp )` constant of `include/files.h` against the map; `python3 tools/filemap.py --lookup
+  <US index>` and `--reverse <JP index>` look up one file. AGENTS.md, "Versions", has the scheme.
+- `make jp-gen-check` reruns the generator of JP's splat config, `tools/jp/generate.sh`, into `build/jp-gen/`, and
+  compares its `symbol_addrs.txt` and `superbowling.jp.yaml` with the committed `config/jp/symbol_addrs.txt` and
+  `superbowling.jp.yaml` (`JPGEN OK` when both are unchanged). Its inputs: both ROMs, the US build
+  (`build/superbowling.elf`, `build/ultralib/K/`), JP's ultralib archives (`build/jp/ultralib/{I,J}/`, which the
+  target builds), `superbowling.yaml` and `symbol_addrs.txt`. The steps, in `tools/jp/`:
+
+  | script | output (in `build/jp-gen/`) |
+  |---|---|
+  | `fmap.py` | `fmap.json`: each US function's place in the JP ROM, by masked instruction match |
+  | `addrmap.py` | `addrmap.json`: US-to-JP ROM intervals (code and data) and pairs of addresses the code references |
+  | `members.py` | `members.json`: where each ultralib 2.0I, 2.0J and 2.0K member's `.text` matches the JP ROM |
+  | `place.py` | `place.json`, `symrefs.json`: the linked members and their sections' JP addresses |
+  | `gensyms.py` | `symbol_addrs.txt`: libultra's symbols, then US's names at their JP addresses (`lookup.py`); `gensyms-unmapped.txt` lists the names it could not place |
+  | `genyaml.py` | `superbowling.jp.yaml`: US's segments and units at their JP offsets; a unit is `c` where the committed JP yaml has it `c` (or per a JSON `{unit: "c"}` argument) |
+
+  The scripts hold, by hand, what the map cannot derive: the JP main `.rodata` split and a few offsets
+  (`genyaml.py`'s `TEXT_FIX`, `MAIN_RODATA_JP`, `BSS_FIX`), the libultra members placed by hand or skipped
+  (`place.py`), and the entry, `main`, fat and opcode symbols (`gensyms.py`'s `MANUAL`). `classify.py <units.json>
+  <out.json>` compiles units for JP and reports, per function and per data section, what still differs from the JP
+  ROM; `cmp.py <US elf> <US rom> <JP rom>` lists the US functions whose masked bytes the JP ROM lacks.
+
 ## Compiler flags
 
 All C is compiled with `-c -G0 -mips3 -mgp32 -mfp32 -O2` (plus `-Wa,-N`, KMC `as`'s N64 alignment of common

@@ -83,7 +83,7 @@ endif
 BIN_FILES := $(shell find $(ASSET_DIR) -name '*.bin' 2>/dev/null)
 O_FILES   := $(S_FILES:%.s=$(BUILD)/%.o) $(C_FILES:%.c=$(BUILD)/%.o) $(BIN_FILES:%.bin=$(BUILD)/%.o)
 
-.PHONY: all split gate clean expected report diff rules rules-test rename-test shift-test assets-check assets-test mod mod-test n64crc-test equiv equiv-test sigdb sigscan-test sigscan-check FORCE
+.PHONY: jp-gen-check filemap-check all split gate clean expected report diff rules rules-test rename-test shift-test assets-check assets-test mod mod-test n64crc-test equiv equiv-test sigdb sigscan-test sigscan-check FORCE
 
 OBJDIFF  := tools/objdiff/objdiff-cli
 
@@ -229,6 +229,16 @@ sigscan-test:
 
 sigscan-check: all
 	python3 tools/sigscan/check.py
+
+# JP's config, regenerated from both ROMs and the US build (opt-in; needs baserom.jp.z64): must equal the committed
+# config/jp/symbol_addrs.txt and superbowling.jp.yaml. filemap-check: include/files.h's US/JP file index pairs.
+jp-gen-check:
+	$(MAKE) --no-print-directory all
+	$(MAKE) --no-print-directory VERSION=jp build/jp/ultralib/I/libgultra_rom/libgultra_rom.a build/jp/ultralib/J/libgultra_rom/libgultra_rom.a
+	sh tools/jp/generate.sh && echo "JPGEN OK: the JP config regenerates unchanged"
+
+filemap-check:
+	python3 tools/filemap.py --check include/files.h
 
 # Assets (opt-in, not part of `make` or `make gate`): extract the ROM's files to assets_ext/, pack them back, compare
 assets-check:
