@@ -476,7 +476,7 @@ segments:
       - [0x5E0E0, asm, gscode/5E2B0]
       - [0x5EA30, asm, gscode/5EC00]
       - [0x605C0, c, gscode/605D0]
-      - [0x61630, asm, gscode/61640]
+      - [0x61630, c, gscode/61640]
       - [0x61C80, c, gscode/61CA0]
       - [0x62110, .data, gscode/58F40]
       - [0x62180, .data, gscode/59490]
@@ -488,19 +488,19 @@ segments:
       - [0x62920, data, gscode/5E2B0]
       - [0x66480, data, gscode/5EC00]
       - [0x66860, .data, gscode/605D0]
-      - [0x67000, data, gscode/61640]
+      - [0x67000, .data, gscode/61640]
       - [0x67220, .data, gscode/61CA0]
       - [0x67230, .rodata, gscode/58F40]
       - [0x67270, .rodata, gscode/59490]
       - [0x672A0, rodata, gscode/5AD50]
       - [0x672E0, rodata, gscode/5E2B0]
       - [0x672F0, .rodata, gscode/605D0]
-      - [0x67330, rodata, gscode/61640]
+      - [0x67330, .rodata, gscode/61640]
       - { type: .bss, vram: 0x80120760, name: gscode/58F40 }
       - { type: bss, vram: 0x80120770, name: gscode/5AD50 }
       - { type: bss, vram: 0x80120780, name: gscode/5EC00 }
       - { type: .bss, vram: 0x80120840, name: gscode/605D0 }
-      - { type: bss, vram: 0x80120A00, name: gscode/61640 }
+      - { type: .bss, vram: 0x80120A00, name: gscode/61640 }
       - { type: .bss, vram: 0x80120A40, name: gscode/61CA0 }
 
   - name: cacode

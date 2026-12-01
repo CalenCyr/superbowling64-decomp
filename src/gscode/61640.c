@@ -35,8 +35,8 @@ static s16 gs_menuPortraits[8] = {
 
 /* the scene of the character menu */
 static objParams_t gs_menuScene[] = {
-    { 1.0f, 0.0f, { 2056.0f, 320.0f, 240.0f } },
-    { 0.0f, 10.0f, { 568.0f, 2032.0f, -100.0f, -100.0f, 300.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -0.5f } },
+    { 1.0f, 0.0f, { FILE_CAM_GA_STAGE_SCENE0, 320.0f, 240.0f } },
+    { 0.0f, 10.0f, { FILE_MDL_GA_CHARACTER_6, FILE_ANIM_GS_ANIM_FILES_3, -100.0f, -100.0f, 300.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -0.5f } },
     { -2.0f, 0.0f },
 };
 
@@ -57,20 +57,23 @@ static u8 gs_animCounts[8] = {
 
 /* per character: files of its animations; [0] the idle one */
 static s16 gs_animFiles[8][6] = {
-    { 0x7D8, 0x7FE, 0x7D5, 0x7D7, 0x7D9, 0x7FE },
-    { 0x7DB, 0x7DE, 0x7DD, 0x7E0, 0x7DA, 0x7E1 },
-    { 0x7F9, 0x7F7, 0x7F6, 0x7F8, 0x7F5, 0x7FA },
-    { 0x7F0, 0x7ED, 0x7EC, 0x7EE, 0x7F1, 0x7ED },
-    { 0x7B3, 0x7B5, 0x7B4, 0x7B7, 0x7B2, 0x7B8 },
-    { 0x7C8, 0x7CA, 0x7C9, 0x7CC, 0x7CC, 0x7CA },
-    { 0x7EA, 0x7E7, 0x7E6, 0x7E8, 0x7E5, 0x7EB },
-    { 0x7C2, 0x7C4, 0x7C3, 0x7C6, 0x7C1, 0x7C3 },
+    { FILE_ANIM_GS_ANIM_FILES_0, FILE_ANIM_GA_CHARACTER_1, FILE_ANIM_GA_CHARACTER_2, FILE_ANIM_GA_CHARACTER_3, FILE_ANIM_GA_CHARACTER_4, FILE_ANIM_GA_CHARACTER_1 },
+    { FILE_ANIM_GS_ANIM_FILES_1, FILE_ANIM_GA_CHARACTER_6, FILE_ANIM_GA_CHARACTER_7, FILE_ANIM_GA_CHARACTER_8, FILE_ANIM_GA_CHARACTER_9, FILE_ANIM_GA_CHARACTER_10 },
+    { FILE_ANIM_GS_ANIM_FILES_2, FILE_ANIM_GA_CHARACTER_12, FILE_ANIM_GA_CHARACTER_13, FILE_ANIM_GA_CHARACTER_14, FILE_ANIM_GA_CHARACTER_15, FILE_ANIM_GA_CHARACTER_16 },
+    { FILE_ANIM_GS_ANIM_FILES_3, FILE_ANIM_GA_CHARACTER_18, FILE_ANIM_GA_CHARACTER_19, FILE_ANIM_GA_CHARACTER_20, FILE_ANIM_GA_CHARACTER_21, FILE_ANIM_GA_CHARACTER_18 },
+    { FILE_ANIM_GS_ANIM_FILES_4, FILE_ANIM_GA_CHARACTER_23, FILE_ANIM_GA_CHARACTER_24, FILE_ANIM_GA_CHARACTER_25, FILE_ANIM_GA_CHARACTER_26, FILE_ANIM_GA_CHARACTER_27 },
+    { FILE_ANIM_GS_ANIM_FILES_5, FILE_ANIM_GA_CHARACTER_29, FILE_ANIM_GA_CHARACTER_30, FILE_ANIM_GA_CHARACTER_31, FILE_ANIM_GA_CHARACTER_31, FILE_ANIM_GA_CHARACTER_29 },
+    { FILE_ANIM_GS_ANIM_FILES_6, FILE_ANIM_GA_CHARACTER_33, FILE_ANIM_GA_CHARACTER_34, FILE_ANIM_GA_CHARACTER_35, FILE_ANIM_GS_ANIM_FILES_7, FILE_ANIM_GA_CHARACTER_36 },
+    { FILE_ANIM_GS_ANIM_FILES_8, FILE_ANIM_GA_CHARACTER_38, FILE_ANIM_GA_CHARACTER_39, FILE_ANIM_GA_CHARACTER_40, FILE_ANIM_GA_CHARACTER_41, FILE_ANIM_GA_CHARACTER_39 },
 };
 
-/* per character: image of its name */
+#if !VERSION_JP
+/* per character: image of its name (JP's names are numbered in character order: GS_CharacterMenu adds) */
 static s16 gs_menuNames[8] = {
-    0xA95, 0xA94, 0xA93, 0xA92, 0xA91, 0xA90, 0xA8F, 0xA8E,
+    FILE_IMG_GS_MENU_NAMES_0, FILE_IMG_GS_MENU_NAMES_1, FILE_IMG_GS_MENU_NAMES_2, FILE_IMG_GS_MENU_NAMES_3,
+    FILE_IMG_GS_MENU_NAMES_4, FILE_IMG_GS_MENU_NAMES_5, FILE_IMG_GS_MENU_NAMES_6, FILE_IMG_GS_MENU_NAMES_7,
 };
+#endif
 
 static u8 gs_menuSlideStep = 30; /* slide step of the character menu */
 static u8 gs_menuChoice = 0; /* CHOICE_IN etc. */
@@ -97,7 +100,11 @@ it has slid out, 1 when a character was taken and 2 for backing out.
 s32 GS_CharacterMenu( void ) {
     s32 i;
 
+#if VERSION_JP
+    Menu_SetItem( gs_menuItems, 10, FILE_IMG_GS_MENU_NAMES_0 + gs_menuCharacter, MENU_NONE, MENU_NONE, MENU_NONE );
+#else
     Menu_SetItem( gs_menuItems, 10, gs_menuNames[gs_menuCharacter], MENU_NONE, MENU_NONE, MENU_NONE );
+#endif
     for ( i = 0; i < 8; i++ ) {
         if ( save_data.unlocks & ( 1 << i ) ) {
             Menu_SetItem( gs_menuItems, i, gs_menuPortraits[i], MENU_NONE, MENU_NONE, MENU_NONE );
