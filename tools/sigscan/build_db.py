@@ -4,8 +4,9 @@
   libultra.json  every function of build/ultralib/K/libgultra_rom/libgultra_rom.a (ultralib, 2.0K libgultra_rom,
                  KMC gcc 2.7.2); the members the game links carry their address and linked hash
   libkmc.json    every function of build/src/libkmc/*.o (KMC's C runtime, libm, llmath)
-  n_audio.json   the functions symbol_addrs.txt names n_* (n_audio SDK names), from the game objects that define
-                 them
+  n_audio.json   every function of the game's n_audio objects (N_AUDIO_UNITS): the SDK names (n_alSyn*, and
+                 __n_allocParam/__n_freeParam, whose bodies are libaudio's __allocParam/__freeParam) and this
+                 project's Synth_* names for the rest
 
 The gate proves those objects' bytes equal retail, so the signatures describe the retail code. No code bytes are
 written: only sizes, relocated fields, masked SHA-1s and index keys (sigdb.py).
@@ -51,12 +52,12 @@ HEADERS = {
     "n_audio": {
         "library": "n_audio",
         "version": "as linked in Super Bowling 64 (USA)",
-        "variant": "n_audio synthesizer calls under their SDK names",
-        "source": "this project's clean-room reconstruction (src/1D5D0.c ... src/1DB10.c)",
+        "variant": "the n_audio synthesizer: SDK names (n_*, __n_*) and this project's Synth_* names",
+        "source": "this project's clean-room reconstruction (src/1B2D0.c ... src/1E140.c)",
         "compiler": "KMC GCC 2.7.2 (N64 SDK) + KMC as 2.6",
         "flags": "-c -G0 -mips3 -mgp32 -mfp32 -O2 (the flags that reproduce these bytes)",
-        "notes": "only the functions symbol_addrs.txt names n_*; the rest of n_audio has game-style names or is "
-                 "not yet identified",
+        "notes": "every function of the game's n_audio units; Synth_* names are this project's (invented, "
+                 "config/names.txt), the SDK's own names for them are not known",
     },
 }
 
@@ -120,34 +121,40 @@ def build_libkmc(root, tmap, rom):
     return funcs
 
 
-def n_audio_names(root):
+# the game's n_audio units (ROM 0x1B2D0-0x1E210, before libultra's setintmask): src/<unit>.c
+N_AUDIO_UNITS = ("1B2D0", "1B890", "1C260", "1C980", "1CB60", "1D550", "1D5D0", "1D620", "1D800", "1D8B0", "1D940",
+                 "1D9D0", "1DA80", "1DB10", "1DB90", "1E0F0", "1E140")
+N_AUDIO_NAME = re.compile(r"^(n_|__n_|Synth_)\w+$")
+
+
+def symbol_addrs(root):
+    """{name: address} of the functions symbol_addrs.txt places."""
     names = {}
     with open(os.path.join(root, "symbol_addrs.txt")) as fp:
         for line in fp:
-            m = re.match(r"^(n_\w+)\s*=\s*0x([0-9A-Fa-f]+);.*type:func", line)
+            m = re.match(r"^(\w+)\s*=\s*0x([0-9A-Fa-f]+);.*type:func", line)
             if m:
                 names[m.group(1)] = int(m.group(2), 16)
     return names
 
 
 def build_n_audio(root, tmap, rom):
-    wanted = n_audio_names(root)
+    placed = symbol_addrs(root)
     funcs = []
-    for obj, base in sorted(tmap.items(), key=lambda kv: kv[1]):
-        if not obj.startswith("build/src/") or "(" in obj:
-            continue
-        path = os.path.join(root, obj)
-        fs = [f for f in sigdb.signatures_from_object(open(path, "rb").read(), os.path.basename(obj))
-              if f["name"] in wanted]
-        link(fs, base, rom)
+    for unit in N_AUDIO_UNITS:
+        obj = "build/src/%s.o" % unit
+        if obj not in tmap:
+            raise SystemExit("n_audio: %s is not in the link map" % obj)
+        fs = sigdb.signatures_from_object(open(os.path.join(root, obj), "rb").read(), os.path.basename(obj))
+        link(fs, tmap[obj], rom)
         for f in fs:
-            if int(f["linked"]["vram"], 16) != wanted[f["name"]]:
-                raise SystemExit("n_audio: %s linked at %s, symbol_addrs.txt says 0x%08X"
-                                 % (f["name"], f["linked"]["vram"], wanted[f["name"]]))
+            if not N_AUDIO_NAME.match(f["name"]):
+                raise SystemExit("n_audio: %s in %s has no n_audio name (n_*, __n_*, Synth_*)" % (f["name"], obj))
+            vram = int(f["linked"]["vram"], 16)
+            if f["name"] in placed and vram != placed[f["name"]]:
+                raise SystemExit("n_audio: %s linked at 0x%08X, symbol_addrs.txt says 0x%08X"
+                                 % (f["name"], vram, placed[f["name"]]))
         funcs += fs
-    missing = set(wanted) - {f["name"] for f in funcs}
-    if missing:
-        raise SystemExit("n_audio: no object defines " + ", ".join(sorted(missing)))
     return funcs
 
 

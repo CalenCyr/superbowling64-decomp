@@ -89,9 +89,11 @@ retail.
 - **libultra:** every function in `build/ultralib/K/libgultra_rom/libgultra_rom.a`: 590 functions from the archive's
   425 members, both those the game links and those it doesn't.
 - **libkmc:** every function of `build/src/libkmc/*.o`: 29 functions.
-- **n_audio:** the functions `symbol_addrs.txt` gives n_audio SDK names (`n_alSyn*`), from the game objects that
-  define them: 8 functions. The rest of this game's n_audio code has game-style names (`Synth_*`) and is not in
-  the database.
+- **n_audio:** every function of the game's n_audio units (`src/1B2D0.c` to `src/1E140.c`, listed in
+  `build_db.py`): 42 functions. Ten carry SDK names: the eight `n_alSyn*` calls and `__n_allocParam`/`__n_freeParam`
+  (bodies identical to libaudio's `__allocParam`/`__freeParam`; the `__n_` prefix is inferred). The other 32 carry
+  this project's invented `Synth_*` names (`config/names.txt`): their SDK names are not known, so a match reports
+  the code, not the SDK's name for it.
 
 The databases contain no code bytes. Each file starts with a header and then lists one function per line:
 
@@ -151,7 +153,8 @@ code.
   fails if the databases are stale or if any function is missing, misplaced or misnamed. It lists ambiguities,
   false positives, and library bodies it finds inside the game's own code. In this ROM, n_audio's `__n_allocParam` and
   `__n_freeParam` have the bodies of libaudio's `__allocParam` and `__freeParam` (which the game also links, from
-  ultralib); that is where their names come from.
+  ultralib); that is where their names come from. The game's own synthesizer set-up (`src/19F50.c`) holds two more
+  n_audio bodies: `Synth_Create` is `Synth_BuildSynth`'s and `Synth_CreateFx` is `Synth_NewFx`'s.
 
 ## Limits
 
