@@ -46,7 +46,11 @@ static opImage_t op_pakImages[] = {
     { FILE_IMG_OP_PAK_3, 36, 126, 0xC8 },
     { FILE_IMG_OP_PAK_3, 36, 144, 0xC8 },
     { FILE_IMG_OP_PAK_4, 40, 168, 0xC8 },
+#if VERSION_JP
+    { FILE_IMG_OP_PAK_5, 184, 168, 0xC8 },
+#else
     { FILE_IMG_OP_PAK_5, 178, 168, 0xC8 },
+#endif
     { FILE_IMG_OP_PAK_6, 32, 12, 0xFF },
     { -1, 0, 0, 0xFF },
 };
@@ -97,7 +101,8 @@ u16 OP_ConvertPakChar( u8 code ) {
 OP_PakScreen
 
 Runs one frame of the Controller Pak screen: lists the pak's notes, and deletes the one picked once the player
-confirms. Returns FALSE when the screen is over.
+confirms. Returns FALSE when the screen is over. JP prints the free notes and pages at fixed places, the pages
+with four digits, and lays the prompt out for its own text.
 ================
 */
 s32 OP_PakScreen( void ) {
@@ -180,6 +185,12 @@ s32 OP_PakScreen( void ) {
                 Txt_DrawGlyphs( &game_gfx, 0xF9, 0x49 + i * 18, 8, glyphs );
             }
         }
+#if VERSION_JP
+        Txt_NumberToGlyphs( glyphs, op_freeNotes, 2 );
+        Txt_DrawGlyphs( &game_gfx, 0x74, 0xA9, 8, glyphs );
+        Txt_NumberToGlyphs( glyphs, op_freePages, 4 );
+        Txt_DrawGlyphs( &game_gfx, 0xF4, 0xA9, 8, glyphs );
+#else
         i = op_freeNotes < 10;
         Txt_NumberToGlyphs( glyphs, op_freeNotes, 2 );
         Txt_DrawGlyphs( &game_gfx, 0x74 + i * 8, 0xA9, 8, glyphs );
@@ -192,6 +203,7 @@ s32 OP_PakScreen( void ) {
         }
         Txt_NumberToGlyphs( glyphs, op_freePages, 3 );
         Txt_DrawGlyphs( &game_gfx, 0xFE + i * 8, 0xA9, 8, glyphs );
+#endif
         if ( game_leaveState == 0 ) {
             switch ( op_pakState ) {
             case 0:
@@ -251,12 +263,21 @@ s32 OP_PakScreen( void ) {
             case 2:
                 Draw_Image( op_cursorImages[sched_frameCount / 5 % 3], 0x12, op_cursorLine * 18 + 0x48 );
                 Draw_RectOutline( 0x25, op_cursorLine * 18 + 0x48, 0xF6, 0x11, 0xFF, 0, 0, game_pulseAlpha );
+#if VERSION_JP
+                save_choiceWidth[0] = save_choiceWidth[1] = 0x28;
+                save_choiceHeight[0] = save_choiceHeight[1] = 0xE;
+                save_choiceX[0] = 0x36;
+                save_choiceY[0] = 0x20;
+                save_choiceX[1] = 0x5F;
+                save_choiceY[1] = 0x20;
+#else
                 save_choiceWidth[0] = save_choiceWidth[1] = 0x24;
                 save_choiceHeight[0] = save_choiceHeight[1] = 0x10;
                 save_choiceX[0] = 0x24;
                 save_choiceY[0] = 0x1E;
                 save_choiceX[1] = 0x4E;
                 save_choiceY[1] = 0x1E;
+#endif
                 Draw_FillRect( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0, 0, 0, 0x80 );
                 if ( Save_ShowPrompt( FILE_MDL_OP_PAK_SCREEN, PROMPT_CHOICE2_H ) ) {
                     if ( save_promptChoice == 0 ) {

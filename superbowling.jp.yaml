@@ -558,13 +558,13 @@ segments:
     subsegments:
       - [0x6BE40, c, opcode/6BE70]
       - [0x6C370, c, opcode/6C470]
-      - [0x6CA40, asm, opcode/6CC50]
+      - [0x6CA40, c, opcode/6CC50]
       - [0x6D980, .data, opcode/6C470]
-      - [0x6D990, data, opcode/6CC50]
+      - [0x6D990, .data, opcode/6CC50]
       - [0x6DB80, .rodata, opcode/6C470]
       - { type: .bss, vram: 0x80114010, name: opcode/6BE70 }
       - { type: .bss, vram: 0x80114020, name: opcode/6C470 }
-      - { type: bss, vram: 0x80114030, name: opcode/6CC50 }
+      - { type: .bss, vram: 0x80114030, name: opcode/6CC50 }
 
   - name: idx
     type: bin
