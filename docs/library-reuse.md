@@ -12,9 +12,9 @@ functions in a new ROM.
 KMC's C runtime as the KMC GCC 2.7.2 toolchain links it: `asin`/`acos`, `atan`/`atan2`, `atoi`/`atol`, `memcmp`,
 `memmove`/`memset`, `rand`/`srand`, `sqrt`, `strcat`, `strncmp`, the SVID `matherr` hook and its error dispatcher,
 the `_ctype` table, and `llmath`, the hand-written long long helpers (`__divdi3`, `__moddi3`, `__udivdi3`,
-`__umoddi3`, `__fixdfdi`, `__floatdidf` and three internal division routines). It is reconstructed C, compiled
-with `-c -G0 -mips3 -mgp32 -mfp32 -O` (not `-O2`; see the Makefile), except `llmath`, which was assembly in the
-original and stays so. Declarations are in `include/libc.h`.
+`__umoddi3`, `__fixdfdi`, `__floatdidf`, two internal division routines and an unreferenced multiply). It is
+reconstructed C, compiled with `-c -G0 -mips3 -mgp32 -mfp32 -O` (not `-O2`; see the Makefile), except `llmath`,
+which was assembly in the original and stays so. Declarations are in `include/libc.h`.
 
 To reuse it, copy `src/libkmc/` and `include/libc.h` and build them with the same compiler and flags. Expect
 differences:
@@ -22,7 +22,9 @@ differences:
 - KMC shipped more than this game links. Only the functions here are reconstructed.
 - `strcat` calls `strcpy`; in this game `strcpy` is the game's own routine (unit 4890), so another game must
   supply one.
-- Placeholder names (`func_800559A0`, ...) mark KMC internals whose names are unknown.
+- KMC internals whose original names are unknown carry invented names (`__atan_cordic`, `__math_error`, `__bcopy`,
+  `__bfill`, `__memcpy_backward`, the `llmath` division and multiply helpers; `config/names.txt` marks them
+  `invented:`); the lone `nop` at the start of `llmath` keeps its placeholder `func_80056700`.
 
 ### libultra: link it from ultralib, placed by splat `lib` subsegments
 

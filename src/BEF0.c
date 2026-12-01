@@ -116,7 +116,7 @@ void *Cache_GetFile( s16 index, s16 type ) {
         file3 = cache_files[index].data;
         file3->frames = FILE_RELOC( file3, file3->frames );
         file3->light = FILE_RELOC( file3, file3->light );
-        file3->unk_50 = FILE_RELOC( file3, file3->unk_50 );
+        file3->image = FILE_RELOC( file3, file3->image );
         break;
     }
 #endif

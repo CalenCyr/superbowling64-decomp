@@ -173,7 +173,7 @@ assets-check:
 assets-test:
 	python3 tools/assets_tests/run.py
 
-# make diff UNIT=src/166B0 FUNC=func_8003C0B0  (text diff; `$(OBJDIFF) diff -u <unit> <func>` for the TUI)
+# make diff UNIT=src/166B0 FUNC=Snd_SetFxType  (text diff; `$(OBJDIFF) diff -u <unit> <func>` for the TUI)
 diff: all
 	python3 tools/fdiff.py $(BUILD)/$(UNIT).o $(FUNC)
 

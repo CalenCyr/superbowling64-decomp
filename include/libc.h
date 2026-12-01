@@ -43,9 +43,9 @@ size_t strlen( const char *s );                       /* libultra's */
 int memcmp( const void *s1, const void *s2, size_t n );
 void *memmove( void *dst, const void *src, size_t n );
 void *memset( void *dst, int c, size_t n );
-void *func_80055FE0( void *dst, const void *src, size_t n );
-void func_8005612C( const void *src, void *dst, size_t n );
-void *func_800561F0( void *dst, size_t n, int c );
+void *__memcpy_backward( void *dst, const void *src, size_t n );
+void __bcopy( const void *src, void *dst, size_t n );
+void *__bfill( void *dst, size_t n, int c );
 void strcpy( u8 *dst, const u8 *src ); /* the game's own (unit 4890); returns nothing */
 char *strcat( char *dst, const char *src );
 int strncmp( const char *s1, const char *s2, size_t n );
@@ -78,13 +78,13 @@ struct exception {
 };
 
 int matherr( struct exception *exc );
-double func_80056690( int type, char *name, double arg1, double arg2, double retval );
+double __math_error( int type, char *name, double arg1, double arg2, double retval );
 
 double asin( double x );
 double acos( double x );
 double atan( double x );
 double atan2( double y, double x );
 double sqrt( double x );
-void func_800559A0( long long x0, long long y0, double *angle );
+void __atan_cordic( long long x0, long long y0, double *angle );
 
 #endif

@@ -4,14 +4,14 @@
 
 /*
 ================
-func_80056690
+__math_error
 
 Reports a libm error of the given SVID type for the function name with its arguments, and returns the
 function's result: retval, or whatever matherr put there. Unless matherr claims the error, errno becomes
 ERANGE for OVERFLOW and UNDERFLOW and EDOM for the rest.
 ================
 */
-double func_80056690( int type, char *name, double arg1, double arg2, double retval ) {
+double __math_error( int type, char *name, double arg1, double arg2, double retval ) {
     struct exception exc;
 
     exc.type = type;

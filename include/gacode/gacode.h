@@ -124,7 +124,7 @@ typedef struct {
 /* What gaCharacter_t.data points to. Name invented. */
 typedef struct {
     /* 0x00 */ s16 *fileIndices;            /* file indices */
-    /* 0x04 */ f32 unk_04;                  /* objParams_t.args[4] of the player's scene object */
+    /* 0x04 */ f32 posZ;                    /* objParams_t.args[4] of the player's scene object */
     /* 0x08 */ s8 ballJoint;                /* +-: a joint of the player's object */
     /* 0x09 */ u8 unk_09[0x03];
     /* 0x0C */ vec3_t ballOffset;           /* offset of the ball from that joint */
@@ -224,8 +224,8 @@ typedef struct {
     /* 0x04 */ u16 image;
 } gaPinSetup_t;                         /* size 0x6 */
 
-extern gaPinSetup_t ga_setupPinSets[];   /* for GA_ScoreSetupGame, by game_setup.unk_04[] */
-extern gaPinSetup_t ga_parPinSets[];   /* for GA_ScorePar, by game_setup.unk_04[] */
+extern gaPinSetup_t ga_setupPinSets[];   /* for GA_ScoreSetupGame, by game_setup.frameSetups[] */
+extern gaPinSetup_t ga_parPinSets[];   /* for GA_ScorePar, by game_setup.frameSetups[] */
 extern u16 ga_editorPins;              /* pins of GA_ScorePinEditor */
 
 /* Handler of a player: the game mode (ga_gameMode) or what starts a turn (ga_endThrowFunc). */
@@ -239,7 +239,7 @@ extern u16 ga_splits3[1 + 42];
 extern u16 ga_splits4[1 + 57];
 extern u16 ga_splits5[1 + 23];
 extern u16 ga_splits6[1 + 1];
-extern f32 ga_cpuThrows[16][4];     /* unk_98, unk_9C, unk_2C, unk_30 of a player, by game_setup.unk_04[] */
+extern f32 ga_cpuThrows[16][4];     /* cpuAim, cpuStance, character.speed and character.spin of a player (GA_SetCpuThrow), by game_setup.frameSetups[] */
 extern s16 ga_calloutImages[];
 extern vec3_t ga_spotOffset;      /* (0, 24, 0) (GA_PhysicsStep) */
 /* sound ids: by game_strikeRun[] up to 10 (GA_ScoreBattle), and from PAR_SOUNDS on by score against par

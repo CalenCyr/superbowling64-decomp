@@ -43,13 +43,13 @@ static long long atanTable[64] = {
 
 /*
 ================
-func_800559A0
+__atan_cordic
 
 CORDIC vectoring: rotates the vector ( x0, y0 ), both 4.60 fixed point, onto the x axis and stores the angle
 it turned through, atan( y0 / x0 ) in radians, at *angle.
 ================
 */
-void func_800559A0( long long x0, long long y0, double *angle ) {
+void __atan_cordic( long long x0, long long y0, double *angle ) {
     long long x;
     long long y;
     long long z;
@@ -101,7 +101,7 @@ double atan( double x ) {
             fixX = 0x1000000000000000LL;
             fixY = x * FIX_ONE;
         }
-        func_800559A0( fixX, fixY, &angle );
+        __atan_cordic( fixX, fixY, &angle );
     } else {
         angle = x;
     }
@@ -119,7 +119,7 @@ double atan2( double y, double x ) {
     double angle;
 
     if ( x == 0.0 && y == 0.0 ) {
-        return func_80056690( DOMAIN, "atan2", x, y, 0.0 );
+        return __math_error( DOMAIN, "atan2", x, y, 0.0 );
     }
     if ( x == 0.0 ) {
         return y > 0.0 ? 1.57079632679489661923 : -1.57079632679489661923;

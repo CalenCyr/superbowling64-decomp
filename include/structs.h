@@ -52,7 +52,7 @@ typedef struct {
 typedef struct {
     /* 0x00 */ s32 unk_00;
     /* 0x04 */ s32 numTracks;       /* entries in trackCmds, trackVolStreams and trackBendStreams */
-    /* 0x08 */ s32 unk_08;
+    /* 0x08 */ s32 numPrograms;     /* entries in programs (Snd_GetNumPrograms) */
     /* 0x0C */ u8 **trackCmds;      /* command stream of each track; NULL: unused track */
     /* 0x10 */ u8 **trackVolStreams;    /* volume step stream of each track (Snd_StepVolumeStream) */
     /* 0x14 */ u8 **trackBendStreams;   /* pitch bend step stream of each track (Snd_StepBendStream) */
@@ -77,10 +77,10 @@ typedef union {
  * in ROM. Channels play from sndChannel_t.waveBank.
  */
 typedef struct {
-    /* 0x00 */ u8 unk_00[0x10];
+    /* 0x00 */ u8 magic[0x10];       /* "N64 PtrTablesV2"; never read */
     /* 0x10 */ s32 flags;           /* WAVEBANK_RELOCATED */
     /* 0x14 */ u8 unk_14[0x20 - 0x14];
-    /* 0x20 */ s32 numWaves;        /* entries in unk_24, tunes and waves */
+    /* 0x20 */ s32 numWaves;        /* entries in tuneDigits, tunes and waves */
     /* 0x24 */ u8 *tuneDigits;      /* '0'-based digits added to the tunes */
     /* 0x28 */ waveTune_t *tunes;
     /* 0x2C */ ALWaveTable **waves;
@@ -102,7 +102,7 @@ typedef struct {
 typedef struct {
     /* 0x00 */ s32 numEntries;      /* entries in entries */
     /* 0x04 */ s32 unk_04;          /* returned by func_8003C1C0 */
-    /* 0x08 */ s32 unk_08;
+    /* 0x08 */ s32 numPrograms;     /* entries in programs (Snd_GetNumPrograms) */
     /* 0x0C */ s32 flags;           /* SETABLE_RELOCATED */
     /* 0x10 */ waveBank_t *waveBank;    /* set by Snd_SetSeWaveBank; NULL: snd_nextWaveBank or the default */
     /* 0x14 */ u16 *programs;       /* wave of each program */
@@ -111,7 +111,7 @@ typedef struct {
 
 /* Configuration passed to Snd_Init; filled on the stack by its caller. 0x28 to 0x3C are Audio_Init's. */
 typedef struct {
-    /* 0x00 */ s32 unk_00;
+    /* 0x00 */ s32 sampleFlags;      /* audio_sampleFlags: SAMPLES_IN_RAM etc. */
     /* 0x04 */ s32 numVoices;       /* NUM_MASTER_CHANNELS more channels are added */
     /* 0x08 */ OSSched *sched;          /* the scheduler the audio thread's client registers with */
     /* 0x0C */ s32 voicePriority;       /* also the audio thread's priority */

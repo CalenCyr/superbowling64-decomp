@@ -36,6 +36,7 @@ Snd_GetSeTable	0x8003C1E0	invented: returns snd_seTable
 Snd_SetSeWaveBank	0x8003C1EC	invented: sets an SE table's wave bank (called with the SEPTR table and the SEWBK bank)
 Snd_GetSeWaveBank	0x8003C1F4	invented: returns an SE table's wave bank
 Snd_GetProgramTable	0x8003C26C	invented: returns the program-to-wave table of the id's sequence or SE table
+Snd_GetNumPrograms	0x8003C208	invented: returns numPrograms of the id's sequence or SE table, Snd_GetProgramTable's pair
 Snd_SetMarkerCallback	0x8003C2E4	invented: sets snd_markerCallback, called by command 0xAB
 Snd_InitMessages	0x8003C2F0	invented: allocates the message ring buffer
 Snd_HandleMessage	0x8003C354	invented: executes one posted message
@@ -115,7 +116,7 @@ n_alSynSetPitch	0x80042540	evidence: n_audio; posts AL_FILTER_SET_PITCH (7) with
 n_alSynSetVol	0x800425D0	evidence: n_audio; posts AL_FILTER_SET_VOLUME (11) with _timeToSamples of the time
 n_alSynStartVoice	0x80042680	evidence: n_audio; posts AL_FILTER_START_VOICE (14) with the wave table and unityPitch
 n_alSynStopVoice	0x80042710	evidence: n_audio; posts AL_FILTER_STOP_VOICE (15)
-Snd_InitHeap	0x8003FC60	invented: clears the area, then alHeapInit on the audio heap D_800645A0
+Snd_InitHeap	0x8003FC60	invented: clears the area, then alHeapInit on the audio heap snd_heap
 Snd_Alloc	0x8003FCAC	invented: alHeapAlloc( &heap, 1, size ) (alHeapDBAlloc( 0, 0, ... ))
 Snd_HeapUsed	0x8003FCDC	invented: returns heap.cur - heap.base
 Snd_MemMove	0x8003FD2C	invented: overlap-safe byte copy ( dst, src, len )
@@ -357,17 +358,25 @@ sndMsgType_t	166B0.c	invented: SNDMSG_PAUSE, SNDMSG_RESUME, SNDMSG_SETFX, the Sn
 asin	0x80055820	evidence: passes "asin" to the matherr path; returns atan2(x, sqrt(1-x*x)), DOMAIN outside [-1,1]
 acos	0x800558F8	evidence: passes "acos" to the matherr path; returns pi/2 - asin(x)
 atan	0x80055B58	evidence: behaviour (odd function, CORDIC on x or 1/x); called by atan2 with y/x
+__atan_cordic	0x800559A0	invented: atan's CORDIC vectoring kernel on 4.60 fixed-point coordinates
 atan2	0x80055C70	evidence: passes "atan2" to the matherr path; quadrant correction by +-pi, +-pi/2 on x == 0
 atoi	0x80055DE0	evidence: wraps atol (ANSI pairing)
 atol	0x80055DFC	evidence: behaviour: skip ctype space, optional sign, decimal digits
 memcmp	0x80055EA0	evidence: behaviour matches ANSI memcmp (unsigned byte difference, length-bounded, no terminator)
 memmove	0x800560E4	evidence: forward copy via libultra memcpy when src >= dst, else backward copy
+__memcpy_backward	0x80055FE0	invented: memmove's backward copy for a move to a higher address
+__bcopy	0x8005612C	invented: memmove with bcopy's argument order (src, dst, n); libultra's bcopy is the linked bcopy
 memset	0x80056150	evidence: behaviour matches ANSI memset (byte replicated to words), returns dst
+__bfill	0x800561F0	invented: memset with the count before the fill byte (dst, n, c)
 rand	0x80056220	evidence: 1103515245/12345 LCG returning 15 bits
 srand	0x80056254	evidence: stores its argument into rand's state
 sqrt	0x80056260	evidence: passes "sqrt" to the matherr path; called by GCC's inline sqrt.d NaN fallback
 strcat	0x80056480	evidence: finds dst's terminator then calls strcpy(end, src), returns dst
 strncmp	0x80056530	evidence: behaviour matches ANSI strncmp (stops at terminator, n-bounded); called with n=11 by the FAT lookup FAT_GetFileSize
+__math_error	0x80056690	invented: libm's error path: fills a struct exception, calls matherr, sets errno (EDOM/ERANGE) unless matherr claims it
+__llmul	0x80056704	invented: unreferenced llmath routine: three multu forming a 64-bit product in v0:v1 (the low product takes a0*a2, so each operand's low word is the first register of its pair, unlike the division helpers)
+__udivmod64by64	0x80056738	invented: llmath's shift-subtract unsigned division for a divisor with a nonzero high word: quotient in v0:v1, remainder in a0:a1 (__udivdi3, __umoddi3)
+__udivmod64by32	0x80056834	invented: llmath's unsigned division for a divisor below 2^32: quotient in v0:v1, remainder in t1 (__udivdi3, __umoddi3)
 __divdi3	0x80056900	evidence: called by libultra (ldiv.o) under this name
 __moddi3	0x800569B0	evidence: signed counterpart of __divdi3 returning the remainder; branches to __umoddi3
 __udivdi3	0x80056A70	evidence: called by libultra under this name
@@ -426,7 +435,7 @@ gaPlayer_t	gacode.h	invented: 0xA0-byte player (four, ga_players): character, sc
 gaState_t	gacode.h	invented: main-loop state function of the overlay (ga_state)
 gaPlayerFunc_t	gacode.h	invented: per-player handler (game mode ga_gameMode, ga_endThrowFunc)
 gaCharacterData_t	gacode.h	invented: what gaCharacter_t.unk_00 points to (a byte table indexed by gaLane_t.unk_B26)
-gaStage_t	gacode.h	invented: 0x34-byte stage configuration (ga_stages); its last member is a per-frame function (func_80122470_gacode ...)
+gaStage_t	gacode.h	invented: 0x34-byte stage configuration (ga_stages); its last member is a per-frame function (GA_StageFrame0 ...)
 gaSprite_t	gacode.h	invented: sprite of a main resource with a 256-colour palette copy (GA_SetupSprite)
 GA_ScoreResult	3E350.c	invented: the inline helper of GA_ScorePar that maps 2 + a frame's score against par to the game mode's result (1 par, 2 one under, 3 else)
 unkImage_t	gacode.h	invented: image a resource points to: 0x10-byte header, then a 256-colour palette
@@ -441,8 +450,8 @@ fileType2_t	include/filecache.h	invented: file relocated by Cache_GetFile type 2
 fileType3_t	include/filecache.h	invented: file relocated by Cache_GetFile type 3
 FILE3_FOG	include/filecache.h	invented: fileType3_t.unk_38 bit Scene_BeginView tests before drawing fog
 fileType3_t.fogColor, fogNear, fogFar	include/filecache.h	invented: the gDPSetFogColor and gSPFogPosition arguments of Scene_BeginView
-bmpHeader_t	include/gamesnd.h	evidence: dbg_shotHeader is a BMP file and info header ("BM", 54-byte offset, 320x240, 24 bpp) written by func_80037E30
-bmpFile_t	include/gamesnd.h	evidence: func_80037E30 writes the header and 320x240 BGR pixels to the host as "BW%3.3d.BMP"
+bmpHeader_t	include/gamesnd.h	evidence: dbg_shotHeader is a BMP file and info header ("BM", 54-byte offset, 320x240, 24 bpp) written by Dbg_ScreenShot
+bmpFile_t	include/gamesnd.h	evidence: Dbg_ScreenShot writes the header and 320x240 BGR pixels to the host as "BW%3.3d.BMP"
 
 # 1B060.c / 1B1A0.c audio heap and frame sizing
 Snd_GetHeap	0x8003FCF4	invented: returns &snd_heap
@@ -466,27 +475,27 @@ Menu_SlidePos	13490.c	invented: the inline position calculation of Menu_DrawItem
 # main scene engine types (object.h, filecache.h, ground.h)
 sceneObject_t	object.h	invented: scene object (body after the objNode_t header; obj_scene holds pointers); matrix 0x04, frame 0x48, viewMask 0x4A, model 0x4C, anim 0x50, joints from 0x58; gacode.h's sceneObj_t is a partial copy
 sceneObjJoint_t	object.h	invented: 0x140-byte joint: float matrix, then Mtx[2] and mirrored Mtx[2] by sched_bufferIndex (Obj_PoseJoints, Obj_AddToDrawList)
-sceneCamera_t	object.h	invented: 0x248-byte camera (cam_cameras); eye/at/up are the guLookAtReflectF arguments of func_8002C324, path a FILE_TYPE3 file
+sceneCamera_t	object.h	invented: 0x248-byte camera (cam_cameras); eye/at/up are the guLookAtReflectF arguments of Cam_Update, path a FILE_TYPE3 file
 sceneObjectNode_t	object.h	invented: what Obj_CreateSceneObject creates: the objNode_t header, then a sceneObject_t (cacode reads model at 0x5C and anim at 0x60 through it)
-sceneCameraNode_t	object.h	invented: what func_8002BFD8 creates: the objNode_t header, then a sceneCamera_t (it lists node + 0x10 in cam_cameras)
+sceneCameraNode_t	object.h	invented: what Cam_Create creates: the objNode_t header, then a sceneCamera_t (it lists node + 0x10 in cam_cameras)
 puff_t	ground.h	invented: 12-byte camera-facing square (scene_puffs, 50): flags, life, alpha, size and their steps (Scene_StartPuff starts one, Scene_DrawPuffs ages and draws them)
 
 # rscode overlay (include/rscode/rscode.h): invented from use
-rsState_t	rscode.h	invented: main-loop state function of the results overlay (D_801142AC_rscode), as gacode's gaState_t
-Max	src/rscode/56FF0.c	invented: inline greater of two values; func_80113EC0_rscode's 8-byte frame (an inline's leftover) and its selects need it
-Min	src/rscode/56FF0.c	invented: inline lesser of two values, Max's pair (func_80113EC0_rscode's low score)
+rsState_t	rscode.h	invented: main-loop state function of the results overlay (rs_state), as gacode's gaState_t
+Max	src/rscode/56FF0.c	invented: inline greater of two values; RS_AddToRecord's 8-byte frame (an inline's leftover) and its selects need it
+Min	src/rscode/56FF0.c	invented: inline lesser of two values, Max's pair (RS_AddToRecord's low score)
 frameSlot_t	include/cacode/cacode.h	invented: a slot of cacode's cache of BMP frames (frame, clip, LRU stamp, 40 RGBA16 tiles)
 opImage_t	opcode.h	invented: an image of the Controller Pak screen (id, x, y, alpha), lists end with id -1
 opNoteName_t	opcode.h	invented: a pak note's name in glyphs (16 + extension + 0xFFFF end) for Txt_DrawGlyphs
 PAK_MAX_NOTES	opcode.h	invented: the 16 notes of a Controller Pak OP_PakScreen lists
 PAK_NOTES_SHOWN	opcode.h	invented: the five note lines of the Controller Pak screen
-CAMODE_ROTATE	include/cacode/cacode.h	evidence: the mode text "ROTATE" func_80113280_cacode draws
-CAMODE_FILE	include/cacode/cacode.h	evidence: the mode text "FILE" func_80113280_cacode draws
-CAMODE_IMAGE	include/cacode/cacode.h	evidence: the mode text "IMAGE" func_80113280_cacode draws
-CAMODE_COUNT	include/cacode/cacode.h	invented: number of cacode viewer modes (D_80115364_cacode wraps at 3)
-MOTION_FILE_SIZE	src/cacode/67370.c	invented: size of the "motion.dat" file func_80113280_cacode loads and saves (from the file name)
-STICK_DEAD	src/cacode/67370.c	invented: stick dead zone of 8 in func_80113280_cacode
-RAD_TO_DEG	src/cacode/67370.c	invented: the 180 / pi constant func_80113280_cacode prints H, P, B angles with
+CAMODE_ROTATE	include/cacode/cacode.h	evidence: the mode text "ROTATE" CA_Frame draws
+CAMODE_FILE	include/cacode/cacode.h	evidence: the mode text "FILE" CA_Frame draws
+CAMODE_IMAGE	include/cacode/cacode.h	evidence: the mode text "IMAGE" CA_Frame draws
+CAMODE_COUNT	include/cacode/cacode.h	invented: number of cacode viewer modes (ca_mode wraps at 3)
+MOTION_FILE_SIZE	src/cacode/67370.c	invented: size of the "motion.dat" file CA_Frame loads and saves (from the file name)
+STICK_DEAD	src/cacode/67370.c	invented: stick dead zone of 8 in CA_Frame
+RAD_TO_DEG	src/cacode/67370.c	invented: the 180 / pi constant CA_Frame prints H, P, B angles with
 mazeWork_t	include/menu.h	invented: the 0x3000-byte heap block Maze_Build builds a maze in (cell sets, wall flags, weights, order)
 rgba8_t	include/filecache.h	invented: 4-byte colour of a material, compared with memcmp and copied whole by Scene_Draw (gDPSetPrimColor/gDPSetEnvColor)
 combine_t	include/filecache.h	invented: the 16 gDPSetCombineLERP arguments of a material, emitted by Scene_Draw
@@ -519,7 +528,7 @@ RS_DuelResults	0x8011311C	invented: state of a duel's results: each game's score
 RS_ResultsPage	0x80113504	invented: results-page state (A/Z opens RS_Menu)
 RS_Menu	0x80113564	invented: state of the two-choice menu (leave the results, or the other choice)
 RS_MenuConfirm	0x8011372C	invented: state waiting on Menu_TwoChoicePrompt's answer: 1 leaves (RS_Leave), 2 back to RS_Menu
-RS_Leave	0x8011377C	invented: state that waits for func_80037410, then leaves the overlay
+RS_Leave	0x8011377C	invented: state that waits for Save_SaveSettings, then leaves the overlay
 RS_Idle	0x801137CC	invented: last state, does nothing while the overlay is left
 RS_DrawPinDiagram	0x801137D4	invented: draws the pin diagram of one player's frame
 RS_DrawPinDiagrams	0x80113904	invented: draws the pin diagrams of every player's frames
@@ -547,7 +556,7 @@ PV_Init	0x80112350	invented: the overlay's init, run once after main loads it (o
 PV_Frame	0x801123D8	invented: the overlay's per-frame function (overlay.h)
 PV_NullCreate	0x80112640	invented: empty function in the create slot of each of the scene's classes (objClass_t)
 PV_NullHandler	0x80112648	invented: empty function in the second slot of each of the scene's classes (objClass_t.unk_04)
-pv_stepDone	0x80112650	invented: 0 while func_80037410 is still stepping
+pv_stepDone	0x80112650	invented: 0 while Save_SaveSettings is still stepping
 pv_sound	0x80112654	invented: the sound the D-pad picks
 pv_soundHandle	0x80112658	invented: handle of the playing sound
 pv_classes	0x80112660	invented: the classes of the overlay's scene (objClass_t array)
@@ -1033,7 +1042,7 @@ gaLane_t.timer	gacode.h	invented: frame counter of the lane's input handlers (wa
 gaLane_t.pinsHit	gacode.h	invented: pins knocked down by this throw (GA_InputCountPins)
 gaLane_t.pinsDown	gacode.h	invented: pins down after this throw; 10 ends the frame
 gaLane_t.frameOver	gacode.h	invented: set when the throw ends the frame; GA_EndTurn then starts a new one
-gaLane_t.callout	gacode.h	invented: index into D_8012C784_gacode of the image func_8011B408_gacode shows over the lane (strike, spare, ...); 0 none
+gaLane_t.callout	gacode.h	invented: index into D_8012C784_gacode of the image GA_DrawCallout shows over the lane (strike, spare, ...); 0 none
 gaLane_t.reaction	gacode.h	invented: the character's reaction (animation files[reaction + 2], frame count unk_1B[reaction])
 gaLane_t.bounceSound	gacode.h	invented: sound of the ball's floor hits in GA_PhysicsStep, chosen from the stage by the throw's curve
 gaLane_t.markerSpots	gacode.h	invented: spots of the markers; [0] and [1] follow the stick, [2] the aim (GA_InputAim, GA_InputStance)
@@ -1129,6 +1138,7 @@ game_frame	0x8009D19C	invented: per player: current frame, 10 once the game is o
 game_frameScores	0x800DF630	invented: per player and frame: running score (RS_StartMode0 checks [9] == 300 for a perfect game)
 game_firstRolls	0x80066E18	invented: per player and frame: pins of the first roll (Score_DrawFrame draws it left by Score_RollImage, -1 and -2 special)
 game_secondRolls	0x800A3020	invented: per player and frame: pins of the second roll (Score_DrawFrame draws it right)
+game_thirdRolls	0x800994B8	invented: per player: pins of the tenth frame's third roll, -1 a strike or spare (GA_ScoreThirdBall; Score_DrawFrame draws it); a duel counts frames won in it (GA_DecideFrame)
 game_totals	0x800EA090	invented: per player: total score, set from game_frameScores (GA_Score*); Score_DrawTotal shows it signed
 game_duelScores	0x8009D030	invented: per player of a duel and game: score (RS_DuelResults)
 game_scene	0x8005C0B6	invented: the scene to run, SCENE_* (overlay.h); Game_Thread switches overlays by it
@@ -1151,6 +1161,7 @@ boot_romHandle	0x800ABD60	invented: the cartridge ROM PI handle (osCartRomInit a
 boot_dmaRequest	0x80066B70	invented: the OSIoMesg of each ROM DMA
 boot_dmaQueue	0x800DF578	invented: where ROM DMAs report completion
 boot_dmaMsgs	0x800E675C	invented: buffer of boot_dmaQueue
+boot_largeFrameCache	0x800A2FE4	invented: development switch main clears; CA_Init keeps 34 frame cache slots when it is set, else 9
 boot_bootThread	0x80060EE0	invented: the boot thread (Boot_Thread)
 boot_bootStack	0x80061090	invented: stack of boot_bootThread
 boot_mainThread	0x80061290	invented: the main thread (Main_Thread)
@@ -1752,3 +1763,9 @@ scene_rdpInitDl	0x8010A2C8	invented: the first display list of each frame: RDP o
 drawEntry_t.materialBits	ground.h	invented: material (bits 0-10), surface (11-13) and view (14+) of a draw entry (Scene_Draw)
 drawEntry_t.meshBits	ground.h	invented: mesh (bits 0-10), cull-back, z-buffer, two-cycle and microcode bits of a draw entry (Scene_Draw)
 drawEntry_t.matrix	ground.h	invented: the entry's model matrix (scene_addMatrix)
+seqHeader_t.numPrograms	structs.h	evidence: the count of the sequence's programs table in each of the 20 BGM sequences (ROM); returned by Snd_GetNumPrograms
+seTable_t.numPrograms	structs.h	evidence: 71 in BFX, the count of its programs table (72 halfwords, the last padding); returned by Snd_GetNumPrograms
+sndConfig_t.sampleFlags	structs.h	invented: Snd_Init copies it to audio_sampleFlags (SAMPLES_IN_RAM)
+waveBank_t.magic	structs.h	evidence: holds the string "N64 PtrTablesV2" in BGMPTR and SEPTR (ROM); never read
+fileType3_t.image	filecache.h	invented: the background image (fileImage_t) Scene_Draw draws when the path's flags have bit 1
+gaCharacterData_t.posZ	gacode.h	invented: becomes objParams_t.args[4] of the player's scene object, the z translation Obj_CreateSceneObject passes to Mtx_SetRotScaleTrans (980 for every character)

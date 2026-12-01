@@ -84,7 +84,7 @@ void main( void ) {
 
     __osInitialize_common();
     __osInitialize_autodetect();
-    D_800A2FE4 = 0;
+    boot_largeFrameCache = 0;
 #ifndef TARGET_NATIVE
     memset( knstatic_VRAM, 0, RAM_END - (u32)knstatic_VRAM );
 #else

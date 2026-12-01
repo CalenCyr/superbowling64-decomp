@@ -68,7 +68,7 @@ void GA_Init( void ) {
         character = game_players[i] & 0xF;
         params->args[0] = ga_characterFiles[character][0];
         params->args[1] = ga_characterFiles[character][1];
-        params->args[4] = ga_characterData[character].unk_04;
+        params->args[4] = ga_characterData[character].posZ;
     }
     Obj_CreateAll( ga_classes, ga_stage->scene );
     if ( ga_stage->ambientSound >= 0 ) {

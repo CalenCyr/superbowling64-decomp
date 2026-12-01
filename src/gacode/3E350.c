@@ -3391,7 +3391,7 @@ void GA_CpuSetup( gaPlayer_t *pl, s32 player ) {
 ================
 GA_SetCpuThrow
 
-Gives the player the four values of its character's ga_cpuThrows row.
+Gives the player the four values of the ga_cpuThrows row its current frame's setup selects.
 ================
 */
 void GA_SetCpuThrow( gaPlayer_t *pl, s32 player ) {

@@ -9,9 +9,9 @@
 # $t5, results in non-ABI registers (quotient v0:v1 with remainder a0:a1 or t1), a branch from __divdi3 into
 # __udivdi3; no compiler emits these
 original-asm func_80056700
-original-asm func_80056704
-original-asm func_80056738
-original-asm func_80056834
+original-asm __llmul
+original-asm __udivmod64by64
+original-asm __udivmod64by32
 original-asm __divdi3
 original-asm __moddi3
 original-asm __udivdi3

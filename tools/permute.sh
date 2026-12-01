@@ -2,7 +2,7 @@
 # Import a function into decomp-permuter (tools/decomp-permuter, git submodule) and optionally run it.
 #
 #   tools/permute.sh <unit> <func> [permuter.py args...]
-#   e.g. tools/permute.sh gscode/5EC00 func_80118040_gscode -j8 --stop-on-zero
+#   e.g. tools/permute.sh gscode/5EC00 GS_TeamSelect -j8 --stop-on-zero
 #
 # <unit> is the path under src/ without .c. The import preprocesses src/<unit>.c with NON_MATCHING and PERMUTER
 # defined (so a parked `#ifdef NON_MATCHING` draft is the base and INCLUDE_ASM lines vanish), compiles it with KMC

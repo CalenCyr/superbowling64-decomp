@@ -1399,13 +1399,13 @@ GA_ScoreThirdBall
 Scores the third ball of player's frame (game_throw 2) from the ga_pinsDown pins it knocked
 down, by ga_bonusOwed: 1 and 3 add 10 or 20 to the previous score plus the third ball (a strike
 counts 10 more), 2 adds 10 plus the second and third balls (20 when they make a spare). The third ball
-is stored in D_800994B8 (-1 for a strike or spare) and the player's game ends (game_playerDone).
+is stored in game_thirdRolls (-1 for a strike or spare) and the player's game ends (game_playerDone).
 ================
 */
 void GA_ScoreThirdBall( u8 player ) {
     if ( ga_bonusOwed[player] == 1 || ga_bonusOwed[player] == 3 ) {
         if ( ga_pinsDown == 10 ) {
-            D_800994B8[player] = -1;
+            game_thirdRolls[player] = -1;
             if ( ga_bonusOwed[player] == 1 ) {
                 game_frameScores[player][game_frame[player]] = game_frameScores[player][game_frame[player] - 1] + 20;
                 game_totals[player] = game_frameScores[player][game_frame[player]];
@@ -1419,17 +1419,17 @@ void GA_ScoreThirdBall( u8 player ) {
                 game_playerDone[player] = 1;
             }
         } else {
-            D_800994B8[player] = ga_pinsDown;
+            game_thirdRolls[player] = ga_pinsDown;
             if ( ga_bonusOwed[player] == 1 ) {
                 game_frameScores[player][game_frame[player]] =
-                    10 + D_800994B8[player] + game_frameScores[player][game_frame[player] - 1];
+                    10 + game_thirdRolls[player] + game_frameScores[player][game_frame[player] - 1];
                 game_totals[player] = game_frameScores[player][game_frame[player]];
                 game_throw[player]++;
                 game_playerDone[player] = 1;
             }
             if ( ga_bonusOwed[player] == 3 ) {
                 game_frameScores[player][game_frame[player]] =
-                    20 + D_800994B8[player] + game_frameScores[player][game_frame[player] - 1];
+                    20 + game_thirdRolls[player] + game_frameScores[player][game_frame[player] - 1];
                 game_totals[player] = game_frameScores[player][game_frame[player]];
                 game_throw[player]++;
                 game_playerDone[player] = 1;
@@ -1438,15 +1438,15 @@ void GA_ScoreThirdBall( u8 player ) {
     }
     if ( ga_bonusOwed[player] == 2 ) {
         if ( game_secondRolls[player][game_frame[player]] + ga_pinsDown == 10 ) {
-            D_800994B8[player] = -1;
+            game_thirdRolls[player] = -1;
             game_frameScores[player][game_frame[player]] = game_frameScores[player][game_frame[player] - 1] + 20;
             game_totals[player] = game_frameScores[player][game_frame[player]];
             game_throw[player]++;
             game_playerDone[player] = 1;
         } else {
-            D_800994B8[player] = ga_pinsDown;
+            game_thirdRolls[player] = ga_pinsDown;
             game_frameScores[player][game_frame[player]] =
-                10 + game_secondRolls[player][game_frame[player]] + D_800994B8[player] +
+                10 + game_secondRolls[player][game_frame[player]] + game_thirdRolls[player] +
                 game_frameScores[player][game_frame[player] - 1];
             game_totals[player] = game_frameScores[player][game_frame[player]];
             game_throw[player]++;
@@ -1481,7 +1481,7 @@ void GA_ClearScores( void ) {
         game_spares[player] = 0;
         game_splits[player] = 0;
         game_totals[player] = 0;
-        D_800994B8[player] = 0;
+        game_thirdRolls[player] = 0;
         game_frame[player] = 0;
         game_throw[player] = 0;
         ga_bonusOwed[player] = 0;
@@ -1573,7 +1573,7 @@ s32 GA_CountParThrow( u8 player, s32 force ) {
 GA_DecideFrame
 
 Decides a frame between players 0 and 1: the lower game_firstRolls result takes 2 and the other 0, a tie gives
-both 1; a 2 counts in the player's D_800994B8.
+both 1; a 2 counts in the player's game_thirdRolls.
 ================
 */
 void GA_DecideFrame( u8 frame ) {
@@ -1587,6 +1587,6 @@ void GA_DecideFrame( u8 frame ) {
         game_secondRolls[1][frame] = 1;
         game_secondRolls[0][frame] = 1;
     }
-    D_800994B8[0] += game_secondRolls[0][frame] == 2 ? 1 : 0;
-    D_800994B8[1] += game_secondRolls[1][frame] == 2 ? 1 : 0;
+    game_thirdRolls[0] += game_secondRolls[0][frame] == 2 ? 1 : 0;
+    game_thirdRolls[1] += game_secondRolls[1][frame] == 2 ? 1 : 0;
 }

@@ -472,8 +472,8 @@ segments:
     follows_vram: rdpfifo
     exclusive_ram_id: ovl
     symbol_name_format: $VRAM_$SEG
-    # bss: from the end of the file to 0x801142C0, the end main's loader (func_80026B44) clears to before it calls
-    # func_80112350; the last referenced object is a byte at 0x801142B4
+    # bss: from the end of the file to 0x801142C0, the end main's loader (Game_Thread) clears to before it calls
+    # RS_Init; the last referenced object is a byte at 0x801142B4
     bss_size: 0x20
     subsegments:
       - [0x56FF0, c, rscode/56FF0]
@@ -488,8 +488,8 @@ segments:
     follows_vram: rdpfifo
     exclusive_ram_id: ovl
     symbol_name_format: $VRAM_$SEG
-    # bss: from the end of the file to 0x80120A70, the end main's loader (func_80026B44) clears to before it calls
-    # func_80112350; the last referenced object is at 0x80120A68
+    # bss: from the end of the file to 0x80120A70, the end main's loader (Game_Thread) clears to before it calls
+    # GS_Init; the last referenced object is at 0x80120A68
     bss_size: 0x2F0
     subsegments:
       - [0x58F40, c, gscode/58F40]
@@ -538,8 +538,8 @@ segments:
     follows_vram: rdpfifo
     exclusive_ram_id: ovl
     symbol_name_format: $VRAM_$SEG
-    # bss: from the end of the file to 0x8013E890, the end main's loader (func_80026B44) clears to before it calls
-    # func_801128F4; the last object is the BMP buffer pointer at 0x8013E880, after the motion tables
+    # bss: from the end of the file to 0x8013E890, the end main's loader (Game_Thread) clears to before it calls
+    # CA_Init; the last object is the BMP buffer pointer at 0x8013E880, after the motion tables
     bss_size: 0x29260
     bss_contains_common: True   # ca_bmpBuffer is a common
     subsegments:
@@ -555,7 +555,7 @@ segments:
     follows_vram: rdpfifo
     exclusive_ram_id: ovl
     symbol_name_format: $VRAM_$SEG
-    # no bss: main's loader (func_80026B44) clears to 0x80113790, which is the end of the file
+    # no bss: main's loader (Game_Thread) clears to 0x80113790, which is the end of the file
     subsegments:
       - [0x6A650, c, pvcode/6A650]
       - [0x6A940, c, pvcode/6A940]
@@ -569,8 +569,8 @@ segments:
     follows_vram: rdpfifo
     exclusive_ram_id: ovl
     symbol_name_format: $VRAM_$SEG
-    # bss: from the end of the file to 0x80113730, the end main's loader (func_80026B44) clears to before it calls
-    # func_80112350; it is one object, the unit's 0x1000-byte maze buffer mg_maze (a common), of which the
+    # bss: from the end of the file to 0x80113730, the end main's loader (Game_Thread) clears to before it calls
+    # MG_Init; it is one object, the unit's 0x1000-byte maze buffer mg_maze (a common), of which the
     # 10 x 10 maze uses the first 21 x 21 bytes
     bss_size: 0x1000
     bss_contains_common: True   # the C unit's uninitialised globals are commons
@@ -587,8 +587,8 @@ segments:
     follows_vram: rdpfifo
     exclusive_ram_id: ovl
     symbol_name_format: $VRAM_$SEG
-    # bss: from the end of the file to 0x80114600, the end main's loader (func_80026B44) clears to before it calls
-    # func_80112350; the last referenced object is a word at 0x801145FC
+    # bss: from the end of the file to 0x80114600, the end main's loader (Game_Thread) clears to before it calls
+    # OP_Init; the last referenced object is a word at 0x801145FC
     bss_size: 0x2B0
     subsegments:
       - [0x6BE70, c, opcode/6BE70]

@@ -125,7 +125,7 @@ typedef struct {
 } fileType2_disk_t;
 
 /* FILE_TYPE3: a camera path (fileType3_t). The frames' floats run from offFrames to offLight; the Lights1 at
-   offLight is bytes; offImage (unk_50) is the background image when flags has bit 1 (C650's Scene_Draw), else the
+   offLight is bytes; offImage (image) is the background image when flags has bit 1 (C650's Scene_Draw), else the
    end of the file. */
 typedef struct {
     /* 0x00 */ u32 numFrames;
@@ -162,7 +162,7 @@ typedef struct {
 
 /* A wave bank (waveBank_t): the BGMPTR and SEPTR files. The three offsets are from the file's start. */
 typedef struct {
-    /* 0x00 */ u8 unk_00[0x10];     /* "N64 PtrTablesV2" */
+    /* 0x00 */ u8 magic[0x10];      /* "N64 PtrTablesV2" */
     /* 0x10 */ s32 flags;
     /* 0x14 */ u8 unk_14[0x20 - 0x14];
     /* 0x20 */ s32 numWaves;
@@ -192,7 +192,7 @@ typedef struct {
 typedef struct {
     /* 0x00 */ s32 numEntries;
     /* 0x04 */ s32 unk_04;
-    /* 0x08 */ s32 unk_08;
+    /* 0x08 */ s32 numPrograms;
     /* 0x0C */ s32 flags;
     /* 0x10 */ u32 waveBank;        /* 0 */
     /* 0x14 */ u32 offPrograms;     /* u16 words, to the end of the file */
@@ -203,7 +203,7 @@ typedef struct {
 typedef struct {
     /* 0x00 */ s32 unk_00;
     /* 0x04 */ s32 numTracks;
-    /* 0x08 */ s32 unk_08;          /* the programs' count */
+    /* 0x08 */ s32 numPrograms;
     /* 0x0C */ u32 offTrackCmds;    /* numTracks offsets of byte streams */
     /* 0x10 */ u32 offTrackVolStreams;
     /* 0x14 */ u32 offTrackBendStreams;

@@ -42,7 +42,7 @@ Also record:
     ("Variable %s would be aligned in KMC GCC"). So `.bss` moved into C lands where KMC put it: a gap before a
     16-byte-or-larger object up to its 8 (or 16) boundary is this rule, not a placeholder.
   - Per-unit override: `src/libkmc/*.c` (KMC's C runtime) build with `-O` instead of `-O2` (Makefile). Evidence: its
-    code is unscheduled; `rand` stores its state before computing the result and `func_80056690` loads its stack
+    code is unscheduled; `rand` stores its state before computing the result and `__math_error` loads its stack
     arguments in source order, which `-O2`'s scheduler reorders; every libkmc C function matches at `-O`.
   - Per-unit override: units `3AD0`, `4890` and `4DC0` build with `-O3` (Makefile). Evidence: they inline their own
     earlier functions at the call sites without `inline` (gcc 2.7.2's `-O3` turns on `-finline-functions`); each

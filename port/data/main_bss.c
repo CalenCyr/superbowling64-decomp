@@ -85,7 +85,7 @@ OSTime sound_taskStart;                                                /* 0x8009
 u8 game_frameFlags[4][10];                                             /* 0x80099458, 0x28 bytes on the N64 */
 s32 cam_count;                                                         /* 0x80099480, 0x8 bytes on the N64 */
 f32 score_splitRates[3][4];                                            /* 0x80099488, 0x30 bytes on the N64 */
-s8 D_800994B8[4];                                                      /* 0x800994B8, 0x4 bytes on the N64 */
+s8 game_thirdRolls[4];                                                      /* 0x800994B8, 0x4 bytes on the N64 */
 u16 cont_allHeld;                                                      /* 0x800994BC, 0x2 bytes on the N64 */
 u8 game_playerDone[0x12];                                                  /* 0x800994BE, 0x12 bytes on the N64 */
 waveBank_t sound_seWaveBank;                                           /* 0x800994D0, 0x3A98 bytes on the N64 */
@@ -118,7 +118,7 @@ s32 sched_msgGfx;                                                      /* 0x800A
 s8 cont_stickY[NUM_PLAYERS];                                           /* 0x800A2FD8, 0x4 bytes on the N64 */
 s32 obj_paramsEnded;                                                   /* 0x800A2FDC, 0x4 bytes on the N64 */
 objParams_t *obj_params;                                               /* 0x800A2FE0, 0x4 bytes on the N64 */
-u8 D_800A2FE4;                                                         /* 0x800A2FE4, 0x4 bytes on the N64 */
+u8 boot_largeFrameCache;                                                         /* 0x800A2FE4, 0x4 bytes on the N64 */
 f32 score_spareRates[3][4];                                            /* 0x800A2FE8, 0x30 bytes on the N64 */
 u8 scene_view;                                                         /* 0x800A3018, 0x8 bytes on the N64 */
 s8 game_secondRolls[4][10];                                            /* 0x800A3020, 0x28 bytes on the N64 */

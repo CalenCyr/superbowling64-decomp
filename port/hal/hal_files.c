@@ -336,13 +336,13 @@ static void Hal_ConvertCameraPath( s16 index ) {
     path->clearColor = Disk_Be32( &disk->clearColor );
     path->frames = (f32 *)( data + offFrames );
     path->light = (Lights1 *)( data + offLight );       /* bytes only */
-    path->unk_50 = data + offImage;
+    path->image = data + offImage;
     if ( (u64)path->numFrames * path->frameSize * 4 > offLight - offFrames ) {
         Hal_Fail( index, "camera path frames overlap the light", path->numFrames );
     }
     Disk_Swap32( path->frames, ( offLight - offFrames ) / 4 );
     if ( path->flags & FILE3_IMAGE ) {
-        Hal_ConvertImage( index, path->unk_50, size - offImage );
+        Hal_ConvertImage( index, path->image, size - offImage );
     }
     hal_log( "hal_files: file 0x%X: camera path, %u frames\n", index, path->numFrames );
 }

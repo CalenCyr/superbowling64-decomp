@@ -56,7 +56,7 @@ double sqrt( double x ) {
     m.d = x;
     root.d = x;
     if ( (int)root.w.hi < 0 ) {
-        return func_80056690( DOMAIN, "sqrt", x, 0.0, 0.0 );
+        return __math_error( DOMAIN, "sqrt", x, 0.0, 0.0 );
     }
     e = ( root.w.hi >> 20 ) & 0x7FF;
     if ( e == 0 ) {

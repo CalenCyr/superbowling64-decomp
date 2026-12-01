@@ -254,7 +254,7 @@ s32 Save_SaveSettings( void ) {
         }
         /*
         The checksum word goes back through the same raw view of the settings. A store to the struct member
-        (settings->unk_00) is not what the original wrote: gcc 2.7.2 lets a struct-member store move past the
+        (saveData_t.checksum) is not what the original wrote: gcc 2.7.2 lets a struct-member store move past the
         global stores below (MEM_IN_STRUCT_P), and retail keeps it first.
         */
         *(s32 *)bytes = sum;

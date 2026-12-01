@@ -423,7 +423,7 @@ void Score_DrawFrame( s32 player, u8 frame, u8 last, u8 throw, u8 done, s16 x, s
         }
         if ( done ) {
             if ( game_firstRolls[player][frame] == -1 || game_secondRolls[player][frame] == -1 ) {
-                pins = D_800994B8[player];
+                pins = game_thirdRolls[player];
                 roll = pins == -1 && game_secondRolls[player][frame] == pins ? -2 : pins;
                 foul = TRUE;
                 if ( roll == 0 ) {
@@ -733,9 +733,9 @@ void Score_DrawTotal( s32 player, u8 duel, s16 x, s16 y ) {
         Score_DrawNumber( score < 0 ? -score : score, x + 8, y + 7 );
     } else {
         other = player != 1;
-        sign = D_800994B8[player] > D_800994B8[other] ? 0 : D_800994B8[player] == D_800994B8[other] ? 1 : 2;
+        sign = game_thirdRolls[player] > game_thirdRolls[other] ? 0 : game_thirdRolls[player] == game_thirdRolls[other] ? 1 : 2;
         Draw_Image( images[sign], x, y + 2 );
-        lead = D_800994B8[player] - D_800994B8[other];
+        lead = game_thirdRolls[player] - game_thirdRolls[other];
         if ( lead != 0 ) {
             Score_GetDigits( digits, lead < 0 ? -lead : lead, FALSE, FALSE );
             Menu_DrawImage( digits[3], x + 6, y + 4 );

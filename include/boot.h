@@ -68,7 +68,7 @@ extern OSMesgQueue boot_dmaQueue;   /* where ROM DMAs report completion */
 
 extern u8 knstatic_VRAM[];          /* linker: where the knstatic segment (the KNSTATICSYS file) runs, the start of the
                                        memory main clears at boot */
-extern u8 D_800A2FE4;
+extern u8 boot_largeFrameCache;     /* development switch: cacode keeps 34 frame cache slots, not 9; main clears it */
 extern u16 *sched_framebuffers[3];  /* RGBA5551 320x240 framebuffers: SCHED_FRAMEBUFFER( 0-2 ) at boot */
 /* index in sched_framebuffers of the framebuffer being drawn */
 // volatile: the scheduler (1060) reloads it after its own increment, before the compare with 3

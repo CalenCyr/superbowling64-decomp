@@ -144,7 +144,7 @@ CA_Init
 
 Entry of the overlay: Start switches to files from the development host; from the host, the scene's records come
 from its "sce.dat". Creates the scene's three cameras and three objects, fills the per-frame tables from cameras 1
-and 2 and the parts of object ca_selected, and allocates the frame cache (34 slots when D_800A2FE4 is set,
+and 2 and the parts of object ca_selected, and allocates the frame cache (34 slots when boot_largeFrameCache is set,
 else 9) and the BMP buffer.
 ================
 */
@@ -187,7 +187,7 @@ void CA_Init( void ) {
         }
     }
     guMtxIdentF( ca_camera0Matrix );
-    if ( D_800A2FE4 ) {
+    if ( boot_largeFrameCache ) {
         ca_numSlots = 34;
     } else {
         ca_numSlots = 9;

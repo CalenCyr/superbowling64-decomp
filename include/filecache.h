@@ -5,6 +5,7 @@
 
 #include "common.h"
 #include "libultra.h"
+#include "sprite.h"
 
 #define FILECACHE_SIZE      0x1000      /* file indices the cache can hold */
 
@@ -139,7 +140,7 @@ typedef struct {
                                        viewport with it */
     /* 0x48 */ f32 *frames;
     /* 0x4C */ Lights1 *light;
-    /* 0x50 */ void *unk_50;
+    /* 0x50 */ fileImage_t *image;      /* the background when flags has bit 1 (Scene_Draw) */
 } fileType3_t;
 
 extern fileCacheEntry_t cache_files[FILECACHE_SIZE];  /* by file index */

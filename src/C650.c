@@ -347,8 +347,8 @@ s32 Scene_Draw( void ) {
             gDPSetCombineLERP( game_gfx++, 0, 0, K5, TEXEL0, 0, 0, 0, TEXEL0, 0, 0, K5, TEXEL0, 0, 0, 0, TEXEL0 );
             gDPSetTextureLUT( game_gfx++, G_TT_RGBA16 );
             Draw_CiImage( IMAGE_CI8, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT,
-                           ( (fileImage_t *)cam_cameras[0]->path->unk_50 )->data,
-                           ( (fileImage_t *)cam_cameras[0]->path->unk_50 )->data + CI8_PALETTE_SIZE );
+                           cam_cameras[0]->path->image->data,
+                           cam_cameras[0]->path->image->data + CI8_PALETTE_SIZE );
         } else {
             gDPSetCycleType( game_gfx++, G_CYC_FILL );
             clearColor = cam_cameras[0]->path->clearColor;

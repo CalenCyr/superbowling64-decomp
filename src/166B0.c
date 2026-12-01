@@ -160,7 +160,7 @@ void Snd_Init( sndConfig_t *config ) {
     ALVoiceConfig voiceConfig;
 
     audio_samplePiHandle = config->sampleHandle;
-    audio_sampleFlags = config->unk_00;
+    audio_sampleFlags = config->sampleFlags;
     snd_numChannels = config->numVoices + NUM_MASTER_CHANNELS;
     if ( osTvType == OS_TV_PAL ) {
         snd_tickRate = TICK_RATE_PAL;
@@ -924,12 +924,12 @@ void Audio_SetTaskFuncs( audioTaskFuncs_t *funcs ) {
 
 /*
 ================
-func_8003C208
+Snd_GetNumPrograms
 
-Returns unk_08 of the sequence (or else the SE table) of the first channel of sound id, or 0.
+Returns the number of programs of the sequence, or else the SE table, of sound id, or 0.
 ================
 */
-s32 func_8003C208( s32 id ) {
+s32 Snd_GetNumPrograms( s32 id ) {
     s32 i;
     sndChannel_t *chan;
 
@@ -939,9 +939,9 @@ s32 func_8003C208( s32 id ) {
     for ( i = 0, chan = snd_channels; i < snd_numChannels; i++, chan++ ) {
         if ( chan->id == id ) {
             if ( chan->seq != NULL ) {
-                return chan->seq->unk_08;
+                return chan->seq->numPrograms;
             }
-            return chan->seTable->unk_08;
+            return chan->seTable->numPrograms;
         }
     }
     return 0;

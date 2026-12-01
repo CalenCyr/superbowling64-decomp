@@ -4,14 +4,14 @@
 
 /*
 ================
-func_80055FE0
+__memcpy_backward
 
 Copies n bytes from src to dst backwards, from the last byte down, for an overlapping move to a higher address.
 Where dst and src share an alignment it moves a byte and a halfword down to word alignment, then whole words,
 then the head.
 ================
 */
-void *func_80055FE0( void *dst, const void *src, size_t n ) {
+void *__memcpy_backward( void *dst, const void *src, size_t n ) {
     u8       *d;
     const u8 *s;
     size_t    words;
@@ -54,7 +54,7 @@ A move to a lower address (or in place) copies forwards with memcpy; one to a hi
 */
 void *memmove( void *dst, const void *src, size_t n ) {
     if ( (const u8 *)src < (u8 *)dst ) {
-        func_80055FE0( dst, src, n );
+        __memcpy_backward( dst, src, n );
         return dst;
     }
     memcpy( dst, src, n );
@@ -63,12 +63,12 @@ void *memmove( void *dst, const void *src, size_t n ) {
 
 /*
 ================
-func_8005612C
+__bcopy
 
-memmove with bcopy's argument order. libultra's bcopy is linked, so this one is not bcopy; its name is unknown.
+memmove with bcopy's argument order. libultra's bcopy is linked, so this one is not bcopy; the name is invented.
 ================
 */
-void func_8005612C( const void *src, void *dst, size_t n ) {
+void __bcopy( const void *src, void *dst, size_t n ) {
     memmove( dst, src, n );
 }
 
@@ -112,11 +112,11 @@ void *memset( void *dst, int c, size_t n ) {
 
 /*
 ================
-func_800561F0
+__bfill
 
-memset with the count before the fill byte. The name is unknown.
+memset with the count before the fill byte. The name is invented.
 ================
 */
-void *func_800561F0( void *dst, size_t n, int c ) {
+void *__bfill( void *dst, size_t n, int c ) {
     return memset( dst, c, n );
 }

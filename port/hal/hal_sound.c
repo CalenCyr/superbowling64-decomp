@@ -80,7 +80,7 @@ void Port_LoadWaveBank( void *runtime, const char *name ) {
     Hal_SoundCheck( name, offTuneDigits, numWaves, size, "tune digits past the end" );
     Hal_SoundCheck( name, offTunes, numWaves * 4, size, "tunes past the end" );
     Hal_SoundCheck( name, offWaves, numWaves * 4, size, "wave offsets past the end" );
-    __builtin_memcpy( bank->unk_00, disk->unk_00, sizeof( bank->unk_00 ) );
+    __builtin_memcpy( bank->magic, disk->magic, sizeof( bank->magic ) );
     bank->flags = (s32)Disk_Be32( &disk->flags );
     __builtin_memcpy( bank->unk_14, disk->unk_14, sizeof( bank->unk_14 ) );
     bank->numWaves = numWaves;
@@ -168,7 +168,7 @@ void Port_LoadSeTable( void *runtime, const char *name, s32 capacity ) {
     Hal_SoundCheck( name, offsetof( seTable_disk_t, entries ), table->numEntries * sizeof( seEntry_disk_t ), size,
                     "entries past the end" );
     table->unk_04 = (s32)Disk_Be32( &disk->unk_04 );
-    table->unk_08 = (s32)Disk_Be32( &disk->unk_08 );
+    table->numPrograms = (s32)Disk_Be32( &disk->numPrograms );
     table->flags = (s32)Disk_Be32( &disk->flags );
     table->waveBank = NULL;
     offPrograms = Disk_Be32( &disk->offPrograms );
@@ -240,7 +240,7 @@ void Port_ConvertSequence( u8 *buffer, u32 size, u32 capacity ) {
     offs[numOffs++] = offMasterCmds;
     hdr->unk_00 = (s32)Disk_Be32( &disk->unk_00 );
     hdr->numTracks = numTracks;
-    hdr->unk_08 = (s32)Disk_Be32( &disk->unk_08 );
+    hdr->numPrograms = (s32)Disk_Be32( &disk->numPrograms );
     for ( t = 0; t < 3; t++ ) {
         tables[t] = (u8 **)( buffer + headSize ) + t * numTracks;
         Hal_SoundCheck( name, offTables[t], numTracks * 4, size, "track table past the end" );

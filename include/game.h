@@ -26,7 +26,8 @@ extern u8 game_frame[4];            /* per player: current frame (10: the game i
 extern s16 game_frameScores[4][10];  /* per player and frame: score */
 extern s8 game_secondRolls[4][10];  /* per player and frame: pins of the second roll (Score_DrawFrame) */
 extern s8 game_firstRolls[4][10];   /* per player and frame: pins of the first roll (Score_DrawFrame) */
-extern s8 D_800994B8[4];            /* per player (GA_ClearScores clears four; 4 bytes in retail); read for a duel: frames won */
+extern s8 game_thirdRolls[4];       /* per player: pins of the tenth frame's third roll, -1 a strike or spare (GA_ScoreThirdBall,
+                                       Score_DrawFrame); a duel counts frames won in it (GA_DecideFrame, Score_DrawTotal) */
 extern s16 game_totals[];           /* per player: total score (Score_DrawTotal) */
 extern u16 game_duelScores[2][3];   /* per player of a duel and game: score */
 /* the scheduler thread reads it too, while the overlays write it */

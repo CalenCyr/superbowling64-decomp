@@ -33,7 +33,7 @@ extern u8 mgcode_BSS_END[];
 extern u8 opcode_VRAM[];
 extern u8 opcode_BSS_END[];
 
-/* each overlay's init, run once after it is loaded, and its per-frame function; gacode's func_80112A74 ends the demo */
+/* each overlay's init, run once after it is loaded, and its per-frame function; gacode's GA_FreezeScene ends the demo */
 void GA_Init( void );
 void GA_Frame( void );
 void GA_FreezeScene( void );

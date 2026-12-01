@@ -2,11 +2,11 @@
 
 INCLUDE_ASM("asm/nonmatchings/libkmc/llmath", func_80056700);
 
-INCLUDE_ASM("asm/nonmatchings/libkmc/llmath", func_80056704);
+INCLUDE_ASM("asm/nonmatchings/libkmc/llmath", __llmul);
 
-INCLUDE_ASM("asm/nonmatchings/libkmc/llmath", func_80056738);
+INCLUDE_ASM("asm/nonmatchings/libkmc/llmath", __udivmod64by64);
 
-INCLUDE_ASM("asm/nonmatchings/libkmc/llmath", func_80056834);
+INCLUDE_ASM("asm/nonmatchings/libkmc/llmath", __udivmod64by32);
 
 INCLUDE_ASM("asm/nonmatchings/libkmc/llmath", __divdi3);
 

@@ -195,7 +195,7 @@ void Sound_Init( void ) {
     Port_LoadWaveBank( &sound_seWaveBank, "SEPTR   SYS" );
     Port_LoadSeTable( &sound_seTable, "BFX     SYS", PORT_SETABLE_ENTRIES );
 #endif
-    config.unk_00 = 0;
+    config.sampleFlags = 0;
     config.numVoices = 32;
     config.sched = NULL;
     config.voicePriority = 18;
