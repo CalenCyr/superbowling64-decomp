@@ -139,7 +139,7 @@ jobs:
       - name: Build SDL3
         run: |
           mkdir -p /tmp/sdl3 && cd /tmp/sdl3
-          curl -fsSL -o SDL3.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-$SDL3_VERSION/SDL3-$SDL3_VERSION.tar.gz
+          curl -fsSL --retry 5 --retry-all-errors -o SDL3.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-$SDL3_VERSION/SDL3-$SDL3_VERSION.tar.gz
           echo "$SDL3_SHA256  SDL3.tar.gz" | sha256sum -c
           tar -xzf SDL3.tar.gz
           cmake -S SDL3-$SDL3_VERSION -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/sdl3 \

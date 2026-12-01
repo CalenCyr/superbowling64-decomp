@@ -95,7 +95,7 @@ APPIMAGE_RUNTIME_SHA256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a
 fetch() {
     local url=$1 sum=$2 file=$3
     if [ ! -f "$file" ] || ! echo "$sum  $file" | sha256sum -c --status; then
-        curl -fsSL -o "$file.part" "$url" || die "can't download $url"
+        curl -fsSL --retry 5 --retry-all-errors -o "$file.part" "$url" || die "can't download $url"
         echo "$sum  $file.part" | sha256sum -c --status || die "$url: wrong SHA-256"
         mv "$file.part" "$file"
     fi
