@@ -433,8 +433,9 @@ segments:
     vram: 0x8010A350
     follows_vram: knstatic
     bss_size: 0x8000
+    bss_contains_common: True
     subsegments:
-      - { type: bss, vram: 0x8010A350, name: rdpfifo }
+      - { type: .bss, vram: 0x8010A350, name: rdpfifo/data }   # sched_rdpFifo
 
   # Code overlays: all load into the same slot, right after the RDP FIFO.
   - name: gacode
