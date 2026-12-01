@@ -1,0 +1,172 @@
+name: Release
+
+# A DRAFT release of the Windows and Linux packages that build.yml built and tested for one main commit
+# (docs/porting.md, "Releases"). Nothing is rebuilt. The workflow never publishes a release and never creates a tag:
+# the owner reviews the draft and publishes it by hand.
+#
+#   push of a tag vMAJOR.MINOR.PATCH  ->  a draft release for that tag (a prerelease for 0.x)
+#   workflow_dispatch                 ->  with dry_run (the default), the assembled release as the artifact
+#                                         release-dry-run and no release; without it, a draft for a tag that exists
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "version, vMAJOR.MINOR.PATCH (without dry_run, a tag that exists)"
+        required: true
+        default: v0.0.0
+      sha:
+        description: "commit to release (default: the tag's commit; needed when the tag doesn't exist)"
+        required: false
+        default: ""
+      dry_run:
+        description: "assemble the release as an artifact only; create no release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+
+jobs:
+  assemble:
+    runs-on: ubuntu-24.04
+    # build.yml's runs take about an hour; a tag pushed while its commit's run is going waits for it
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tag: ${{ steps.which.outputs.tag }}
+      sha: ${{ steps.which.outputs.sha }}
+      prerelease: ${{ steps.which.outputs.prerelease }}
+      dry_run: ${{ steps.which.outputs.dry_run }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Which release
+        id: which
+        env:
+          EVENT: ${{ github.event_name }}
+          PUSHED_TAG: ${{ github.ref_name }}
+          IN_TAG: ${{ inputs.tag }}
+          IN_SHA: ${{ inputs.sha }}
+          IN_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            tag=$PUSHED_TAG dry_run=false
+          else
+            tag=$IN_TAG dry_run=$IN_DRY_RUN
+          fi
+          if ! [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::the tag '$tag' is not a version vMAJOR.MINOR.PATCH (for example v0.1.0)"
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            sha=$(git rev-parse "refs/tags/$tag^{commit}")
+            if [ -n "$IN_SHA" ] && [ "$(git rev-parse "$IN_SHA^{commit}")" != "$sha" ]; then
+              echo "::error::the tag $tag is on $sha, not on $IN_SHA"
+              exit 1
+            fi
+          elif [ "$dry_run" = true ] && [ -n "$IN_SHA" ]; then
+            sha=$(git rev-parse "$IN_SHA^{commit}")
+          elif [ "$dry_run" = true ]; then
+            echo "::error::the tag $tag doesn't exist: give the commit to try (sha)"
+            exit 1
+          else
+            echo "::error::the tag $tag doesn't exist; this workflow never creates one. Push the tag, which starts it."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$sha is not on main: tag only a main commit whose build.yml run is green"
+            exit 1
+          fi
+          major=${tag#v}; major=${major%%.*}
+          prerelease=$([ "$major" = 0 ] && echo true || echo false)
+          echo "tag $tag, commit $sha, dry run $dry_run, prerelease $prerelease"
+          { echo "tag=$tag"; echo "sha=$sha"; echo "dry_run=$dry_run"; echo "prerelease=$prerelease"; } >> "$GITHUB_OUTPUT"
+
+      # the latest successful build.yml run for the commit; a run still going is waited for
+      - name: Find the CI run
+        id: run
+        env:
+          SHA: ${{ steps.which.outputs.sha }}
+        run: |
+          for i in $(seq 1 160); do
+            runs=$(gh run list --workflow build.yml --commit "$SHA" --limit 50 --json databaseId,status,conclusion,url)
+            ok=$(jq -r '[.[] | select(.status == "completed" and .conclusion == "success")][0] // empty | "\(.databaseId) \(.url)"' <<< "$runs")
+            if [ -n "$ok" ]; then
+              echo "build.yml run for $SHA: ${ok#* }"
+              { echo "id=${ok%% *}"; echo "url=${ok#* }"; } >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            going=$(jq '[.[] | select(.status != "completed")] | length' <<< "$runs")
+            if [ "$going" = 0 ]; then
+              echo "::error::no successful build.yml run for $SHA. Tag only a main commit whose CI (build.yml) is green; to retry after CI passes, run this workflow again (workflow_dispatch) with this tag."
+              exit 1
+            fi
+            echo "build.yml for $SHA is still running ($going run(s)); waiting"
+            sleep 60
+          done
+          echo "::error::build.yml for $SHA did not finish in time. Run this workflow again (workflow_dispatch) with this tag once it is green."
+          exit 1
+
+      - name: Download the packages
+        env:
+          RUN_ID: ${{ steps.run.outputs.id }}
+        run: |
+          gh run download "$RUN_ID" -n sb64-windows-x64 -D packages/windows ||
+            { echo "::error::run $RUN_ID has no artifact sb64-windows-x64 (expired?)"; exit 1; }
+          gh run download "$RUN_ID" -n sb64-linux-x86_64.AppImage -D packages/linux ||
+            { echo "::error::run $RUN_ID has no artifact sb64-linux-x86_64.AppImage (expired?)"; exit 1; }
+          ls -lR packages
+
+      - name: Assemble
+        env:
+          TAG: ${{ steps.which.outputs.tag }}
+          SHA: ${{ steps.which.outputs.sha }}
+          RUN_URL: ${{ steps.run.outputs.url }}
+        run: |
+          port/package/release.sh "$TAG" "$SHA" "$RUN_URL" packages/windows packages/linux release
+          cat release/release-notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.which.outputs.dry_run == 'true' && 'release-dry-run' || format('release-{0}', steps.which.outputs.tag) }}
+          path: release
+          if-no-files-found: error
+          retention-days: 14
+
+  # the only job that can write: a draft, for a tag that already exists (--verify-tag), never published
+  draft:
+    needs: assemble
+    if: needs.assemble.outputs.dry_run == 'false'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.assemble.outputs.tag }}
+      PRERELEASE: ${{ needs.assemble.outputs.prerelease }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ needs.assemble.outputs.tag }}
+          path: release
+
+      - name: Draft release
+        run: |
+          flags=(--draft --verify-tag --title "Super Bowling 64 native port $TAG" --notes-file release/release-notes.md)
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          gh release create "$TAG" "${flags[@]}" release/assets/sb64-windows-x64.zip \
+            release/assets/sb64-linux-x86_64.AppImage release/assets/SHA256SUMS.txt
+          echo "Draft release $TAG created; review it and publish it by hand." >> "$GITHUB_STEP_SUMMARY"
