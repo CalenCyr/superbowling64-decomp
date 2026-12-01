@@ -129,12 +129,13 @@ def blank_non_matching(text):
 
 
 VERSION_JP_IF = re.compile(r"#\s*if\s+VERSION_JP\b")
-INCLUDE_ASM_LINE = re.compile(r"^\s*INCLUDE_ASM\s*\(\s*\"[^\"]*\"\s*,\s*(\w+)\s*\)\s*;\s*$")
+INCLUDE_ASM_LINE = re.compile(r"^\s*(INCLUDE_ASM|INCLUDE_RODATA)\s*\(\s*\"[^\"]*\"\s*,\s*(\w+)\s*\)\s*;\s*$")
 
 
 def blank_version_jp_asm(text):
-    """Blank each `INCLUDE_ASM` line of a `#if VERSION_JP` branch (JP's asm for a function whose `#else` branch is
-    US's C), keeping line numbers. Returns the text and the blanked stubs [(name, line)]."""
+    """Blank each `INCLUDE_ASM` (and `INCLUDE_RODATA`) line of a `#if VERSION_JP` branch (JP's asm for a function whose
+    `#else` branch is US's C, and the rodata it shares), keeping line numbers. Returns the text and the blanked
+    `INCLUDE_ASM` stubs [(name, line)]."""
     lines = text.split("\n")
     stubs = []
     depth = 0           # nesting inside a `#if VERSION_JP` branch; 0 = outside one
@@ -153,7 +154,8 @@ def blank_version_jp_asm(text):
         elif depth == 1:
             m = INCLUDE_ASM_LINE.match(l)
             if m:
-                stubs.append((m.group(1), i + 1))
+                if m.group(1) == "INCLUDE_ASM":
+                    stubs.append((m.group(2), i + 1))
                 lines[i] = ""
     return "\n".join(lines), stubs
 

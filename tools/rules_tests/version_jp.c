@@ -21,6 +21,7 @@ JP's differs: JP takes it from asm.
 ================
 */
 #if VERSION_JP
+INCLUDE_RODATA("asm/nonmatchings/fixture", D_80123456_fixture);
 INCLUDE_ASM("asm/nonmatchings/fixture", Fx_Differs);
 #else
 int Fx_Differs( int x ) {

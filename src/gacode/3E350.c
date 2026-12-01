@@ -30,6 +30,9 @@ twoTeams set (game_lastTeam), clears each lane's flag in its body objects; in di
 the lanes' markerObjs[2] objects.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_SetupLanes);
+#else
 void GA_SetupLanes( u8 twoTeams, f32 offset, u8 distanceMode ) {
     s32 i;
     s32 j;
@@ -80,6 +83,7 @@ void GA_SetupLanes( u8 twoTeams, f32 offset, u8 distanceMode ) {
         ga_players[player].obj = obj_scene[140 + player];
     }
 }
+#endif
 
 /*
 ================
@@ -2110,6 +2114,10 @@ Draws the pin diagram of the player's lane on its side of the screen: the frame 
 each pin still standing. Declared inline: GA_PanelWeight and GA_PanelFrame repeat its body.
 ================
 */
+#if VERSION_JP
+INCLUDE_RODATA("asm/nonmatchings/gacode/3E350", D_8012C938_gacode);
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_DrawPinDiagram);
+#else
 inline void GA_DrawPinDiagram( gaPlayer_t *pl ) {
     s16 offsets[NUM_BODIES][2] = {
         { 0x00, 0x00 },                 /* the ball: unused */
@@ -2129,6 +2137,7 @@ inline void GA_DrawPinDiagram( gaPlayer_t *pl ) {
         }
     }
 }
+#endif
 
 /*
 ================
@@ -2138,6 +2147,9 @@ Draws a human player's ball weight selector on its lane's side, and steps ballWe
 and up on C-right.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_DrawWeightSelector);
+#else
 void GA_DrawWeightSelector( gaPlayer_t *pl ) {
     s32 x;
     s16 y;
@@ -2167,6 +2179,7 @@ void GA_DrawWeightSelector( gaPlayer_t *pl ) {
         }
     }
 }
+#endif
 
 /*
 ================
@@ -2202,6 +2215,9 @@ current image of the lane's ga_spinImages list. Declared inline: GA_PanelFrame r
 with full set.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_DrawPlayerPanel);
+#else
 inline void GA_DrawPlayerPanel( s32 player, u8 full ) {
     gaPlayer_t *pl = &ga_players[player];
     s32 x;
@@ -2222,6 +2238,7 @@ inline void GA_DrawPlayerPanel( s32 player, u8 full ) {
     }
     Menu_DrawImage( ga_spinImages[pl->laneIndex].ids[ga_spinImages[pl->laneIndex].cur], x + 0xD, y + 0x11 );
 }
+#endif
 
 /*
 ================
@@ -2231,6 +2248,9 @@ Draws the par game's panel for a player on the lane's side: the name, the frame 
 mark, and a mark per throw of the frame, the last one blended.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_DrawParPanel);
+#else
 void GA_DrawParPanel( s32 player, u8 lane ) {
     s16 x;
     s16 y;
@@ -2254,6 +2274,7 @@ void GA_DrawParPanel( s32 player, u8 lane ) {
     }
     Draw_ImageScaled( 0xA19, x, y, (u8)ga_blinkLevel + 0x1F, 1.0f, 1.0f );
 }
+#endif
 
 /*
 ================
@@ -2263,6 +2284,9 @@ Draws the par game's frame panel on the lane's side: the frame number, its par, 
 the frame starts with.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_DrawParFramePanel);
+#else
 void GA_DrawParFramePanel( s32 player, u8 lane ) {
     u8 pins[NUM_PINS];
     s16 x;
@@ -2282,6 +2306,7 @@ void GA_DrawParFramePanel( s32 player, u8 lane ) {
     }
     Draw_Image( ga_parStageImages[game_stage], x + 0xC, y + 0x80 );
 }
+#endif
 
 /*
 ================
@@ -2291,6 +2316,9 @@ Draws a player's frame panel on the lane's side: the name, the frame number and 
 count, the last one blended.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_DrawFramePanel);
+#else
 void GA_DrawFramePanel( s32 player, u8 lane ) {
     s16 digits[4];
     s16 x;
@@ -2312,6 +2340,7 @@ void GA_DrawFramePanel( s32 player, u8 lane ) {
     }
     Draw_ImageScaled( 0xADB, x, y, (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
 }
+#endif
 
 /*
 ================
@@ -2321,6 +2350,9 @@ Draws the pin panel of a player's frame on the lane's side: the frame, a chart o
 setup starts with, the frame number, the setup's image and a mark per par throw.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_DrawPinPanel);
+#else
 void GA_DrawPinPanel( s32 player, u8 lane ) {
     u8 pins[NUM_PINS];
     s16 x;
@@ -2344,6 +2376,7 @@ void GA_DrawPinPanel( s32 player, u8 lane ) {
         Draw_Image( 0xAB8, x + 0x26 + i * 0xA, y + 0x68 );
     }
 }
+#endif
 
 /*
 ================
@@ -2354,6 +2387,9 @@ frame, the name, the aim value of ga_laneAim with its sign mark (blended when po
 distance of the lane's markerSpots[2] from 730 units, in four digits.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_DrawAimPanel);
+#else
 void GA_DrawAimPanel( s32 player, u8 lane ) {
     gaPlayer_t *pl = &ga_players[player];
     s16 digits[4];
@@ -2388,6 +2424,7 @@ void GA_DrawAimPanel( s32 player, u8 lane ) {
     Menu_DrawImage( digits[2], x + 0x15, y );
     Menu_DrawImage( digits[3], x + 0x1D, y );
 }
+#endif
 
 /*
 ================
@@ -2397,6 +2434,9 @@ Draws both players' distance panels: for each lane side the frame, the player's 
 the lane's markerSpots[2] from 730 units, in four digits.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_DrawDistancePanels);
+#else
 void GA_DrawDistancePanels( void ) {
     gaPlayer_t *pl;
     s16 digits[4];
@@ -2421,6 +2461,7 @@ void GA_DrawDistancePanels( void ) {
         Menu_DrawImage( digits[3], x + 0x1D, y );
     }
 }
+#endif
 
 /*
 ================
@@ -2446,6 +2487,9 @@ along a row, and A or Z on the button starts the throw (GA_InputBeginTurn), on a
 it down.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_PinEditor);
+#else
 void GA_PinEditor( gaPlayer_t *pl ) {
     u8 pins[NUM_PINS];
     s16 x;
@@ -2579,6 +2623,7 @@ void GA_PinEditor( gaPlayer_t *pl ) {
         }
     }
 }
+#endif
 
 /*
 ================
@@ -2634,6 +2679,9 @@ panelFunc handler: runs the game mode's part of the frame, draws the lane's pin 
 ball weight selector.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_PanelWeight);
+#else
 void GA_PanelWeight( s32 player ) {
     gaPlayer_t *pl = &ga_players[player];
 
@@ -2651,6 +2699,7 @@ void GA_PanelWeight( s32 player ) {
     GA_DrawPinDiagram( pl );
     GA_DrawWeightSelector( pl );
 }
+#endif
 
 /*
 ================
@@ -2661,6 +2710,9 @@ diagram, runs GA_SetGaugeSprites, clears the lane's ga_timingGauge sprite and dr
 full panel.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_PanelFrame);
+#else
 void GA_PanelFrame( s32 player ) {
     gaPlayer_t *pl = &ga_players[player];
 
@@ -2680,6 +2732,7 @@ void GA_PanelFrame( s32 player ) {
     GA_FillPaletteFraction( &ga_timingGauge[pl->laneIndex], 0, 0.0f );
     GA_DrawPlayerPanel( player, 1 );
 }
+#endif
 
 /*
 ================
@@ -2689,6 +2742,9 @@ panelFunc handler: runs GA_SetGaugeSprites, fades the lane's ga_timingGauge spri
 unk_48 against the character's timingStartFrame, and draws a human player's full panel.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_PanelFade);
+#else
 void GA_PanelFade( s32 player ) {
     gaPlayer_t *pl = &ga_players[player];
     s32 x;
@@ -2704,6 +2760,7 @@ void GA_PanelFade( s32 player ) {
     Draw_ImageCopyPalette( pl->laneIndex != 0 ? 0xA47 : 0xA49, x + 0x1D, 0xA8 );
     Menu_DrawImage( ga_spinImages[pl->laneIndex].ids[ga_spinImages[pl->laneIndex].cur], x + 0xD, 0xA8 + 0x11 );
 }
+#endif
 
 
 /*
@@ -2714,6 +2771,9 @@ panelFunc handler: as GA_PanelRelease, by the player object's unk_48, and sets t
 from the same fraction (-pi/2 to pi/2).
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_PanelTiming);
+#else
 void GA_PanelTiming( s32 player ) {
     gaPlayer_t *pl = &ga_players[player];
     gaCharacterData_t *data = pl->character.data;
@@ -2732,6 +2792,7 @@ void GA_PanelTiming( s32 player ) {
     }
     pl->character.timingAngle = ( t - 0.5 ) * M_PI;
 }
+#endif
 
 /*
 ================
@@ -2741,6 +2802,9 @@ panelFunc handler: fades the lane's ga_timingGauge sprite by how far releaseFram
 timingStartFrame to timingEndFrame range, and draws a human player's panel.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_PanelRelease);
+#else
 void GA_PanelRelease( s32 player ) {
     gaPlayer_t *pl = &ga_players[player];
     gaCharacterData_t *data = pl->character.data;
@@ -2758,6 +2822,7 @@ void GA_PanelRelease( s32 player ) {
     Draw_ImageCopyPalette( pl->laneIndex != 0 ? 0xA46 : 0xA48, x, 0xA8 );
     Menu_DrawImage( ga_spinImages[pl->laneIndex].ids[ga_spinImages[pl->laneIndex].cur], x + 0xD, 0xA8 + 0x11 );
 }
+#endif
 
 /*
 ================
@@ -2794,6 +2859,9 @@ Shows image 0x851 over the lane's side when its score leads, or 0xA6B when the t
 except in mode GA_ScoreBattle, draws the lane's panel.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_DrawLeadPanel);
+#else
 void GA_DrawLeadPanel( s32 lane ) {
     s32 rival = lane == 0;
 
@@ -2806,18 +2874,23 @@ void GA_DrawLeadPanel( s32 lane ) {
         Score_DrawPlayerBoard( lane, 0x18, lane == 0 ? 0x10 : 0xC0 );
     }
 }
+#endif
 
 /*
 ================
 GA_DrawParkedPrompt
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/gacode/3E350", GA_DrawParkedPrompt);
+#else
 void GA_DrawParkedPrompt( s32 player ) {
     s32 x;
 
     x = ga_players[player].laneIndex == 0 ? 0x14 : 0xA4;
     Draw_ImageScaled( 0x891, x, 0xB4, (u8)ga_blinkLevel + 0x5F, 1.0f, 1.0f );
 }
+#endif
 
 /*
 ================

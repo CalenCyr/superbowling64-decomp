@@ -424,7 +424,7 @@ segments:
     bss_size: 0x2580
     subsegments:
       - [0x3C450, asm, gacode/3C570]
-      - [0x3E220, asm, gacode/3E350]
+      - [0x3E220, c, gacode/3E350]
       - [0x473A0, c, gacode/474E0]
       - [0x4C420, asm, gacode/4C560]
       - [0x4D6E0, data, gacode/3C570]
@@ -432,7 +432,7 @@ segments:
       - [0x569E0, .data, gacode/474E0]
       - [0x56A00, data, gacode/4C560]
       - [0x56AE0, rodata, gacode/3C570]
-      - [0x56AF0, rodata, gacode/3E350]
+      - [0x56AF0, .rodata, gacode/3E350]
       - [0x56D40, .rodata, gacode/474E0]
       - [0x56E90, rodata, gacode/4C560]
       - { type: bss, vram: 0x8012CC90, name: gacode/4C560 }
@@ -447,10 +447,10 @@ segments:
     symbol_name_format: $VRAM_$SEG
     bss_size: 0x20
     subsegments:
-      - [0x56EB0, asm, rscode/56FF0]
-      - [0x58DC0, data, rscode/56FF0]
-      - [0x58E00, rodata, rscode/56FF0]
-      - { type: bss, vram: 0x80114190, name: rscode/56FF0 }
+      - [0x56EB0, c, rscode/56FF0]
+      - [0x58DC0, .data, rscode/56FF0]
+      - [0x58E00, .rodata, rscode/56FF0]
+      - { type: .bss, vram: 0x80114190, name: rscode/56FF0 }
 
   - name: gscode
     type: code
