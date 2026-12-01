@@ -114,6 +114,9 @@ Also record:
     `config/rules.txt`: GCC 2.7.2's `libgcc2.c` was checked and does not apply (no `__udivmoddi4` structure,
     non-ABI register conventions), so it is not adopted. `strcat` calls the game's own `strcpy` (0x80029578).
   - objdiff reports each linked member as a `libultra/<dir>/<file>` unit (`tools/objdiff_config.py`).
+  - Library signatures for naming libultra, libkmc and n_audio code in other ROMs: `tools/sigscan/`, databases in
+    `config/signatures/` (`make sigdb` regenerates them, `make sigscan-test`, `make sigscan-check` on rom.z64);
+    reuse and limits in `docs/library-reuse.md`.
   - SDK declarations come from one path: `include/libultra.h` wraps ultralib's `PR/` headers (`os.h`, `gu.h`,
     `libaudio.h`, ...). ultralib ships no n_audio header, so `include/n_libaudio.h` (project header) declares only the
     n_audio calls and `N_ALVoice` the game's code uses, reconstructed from the ROM. Nintendo's SDK sources and headers

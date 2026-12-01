@@ -404,6 +404,7 @@ def as_json(scan, all_=False):
         out.append({
             "rom": m.rom, "vram": m.vram, "vram_from": m.vram_from, "size": m.group.size,
             "names": m.names, "group": m.group.names(), "library": sorted({s["library"] for s in m.group.sigs}),
+            "objects": sorted({s["object"] for s in m.group.sigs if s["name"] in m.names}),
             "confidence": m.confidence, "exact": m.exact, "resolved_by": m.resolved_by,
             "inside": m.inside.name() if m.inside else None,
         })
