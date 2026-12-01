@@ -17,6 +17,8 @@ Synth_BuildSynth
 
 Builds the synthesizer from c on c's heap: the effect and main buses, the effect if c has one, the physical
 voices on the free list, and the free parameter updates.
+
+The game's synthesizer set-up holds a copy with the same instructions, Synth_Create (19F50.c).
 ================
 */
 void Synth_BuildSynth( ALSynConfig *c ) {

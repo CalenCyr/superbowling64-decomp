@@ -15,6 +15,8 @@
 Synth_NewFx
 
 Creates the effect of bus bus and returns it.
+
+The game's synthesizer set-up holds a copy with the same instructions, Synth_CreateFx (19F50.c).
 ================
 */
 ALFx *Synth_NewFx( s16 bus, ALSynConfig *c, ALHeap *hp ) {

@@ -71,6 +71,9 @@ Synth_Create
 
 Builds the synthesizer from c on c's heap: the effect and main buses, the effect if c has one, the physical
 voices on the free list, and the free parameter updates.
+
+The same instructions as n_audio's Synth_BuildSynth (1DB90.c), relocated fields aside (tools/sigscan): the game
+carries its own copy of that constructor.
 ================
 */
 void Synth_Create( ALSynConfig *c ) {
@@ -137,6 +140,9 @@ void Synth_Create( ALSynConfig *c ) {
 Synth_CreateFx
 
 Creates the effect of bus bus and returns it.
+
+The same instructions as n_audio's Synth_NewFx (1E140.c), relocated fields aside (tools/sigscan): the game carries
+its own copy of that constructor.
 ================
 */
 ALFx *Synth_CreateFx( s16 bus, ALSynConfig *c, ALHeap *hp ) {
