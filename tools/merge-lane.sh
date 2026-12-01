@@ -3,9 +3,9 @@
 #
 #   tools/merge-lane.sh <worktree> <branch>
 #
-# In the worktree: refuse a dirty tree, rebase the branch onto main, regenerate asm, run the gate, the rule
-# checker and the tool tests, and scan the diff for SDK copyright text. Then fast-forward main (this repository),
-# regenerate asm, gate again, refresh expected/ and print the report headline. It does not push and does not
+# In the worktree: refuse a dirty tree, rebase the branch onto main, regenerate asm, run the gate, the signature
+# scanner's ROM check, the rule checker and the tool tests, and scan the diff for SDK copyright text. Then
+# fast-forward main (this repository), regenerate asm, gate again, refresh expected/ and print the report headline. It does not push and does not
 # touch README.md; the worktree is left detached at main and the branch deleted.
 set -uo pipefail
 [ $# -eq 2 ] || { echo "usage: $0 <worktree> <branch>" >&2; exit 2; }
@@ -20,6 +20,9 @@ git rebase -q main >/dev/null 2>&1 || { git rebase --abort >/dev/null 2>&1; fail
 rm -rf asm
 step make split
 make gate 2>&1 | grep -q '^GATE OK' || fail "gate red in $wt"
+# the signature databases against this build and the ROM (rom.z64, which make split needs too), before main moves
+sig=$(make sigscan-check 2>&1) || fail "sigscan-check: $(echo "$sig" | grep -m1 -E '^(FAIL|stale|sigscan-check: .* is missing)' \
+    || echo "$sig" | tail -1)"
 step make rules
 step make rules-test
 step make rename-test
