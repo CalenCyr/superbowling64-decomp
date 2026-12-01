@@ -6,6 +6,9 @@ port should replace each of those interfaces with native APIs at the source leve
 of stage 7 and the opt-in settings are implemented in `port/` (see the staged plan and "Settings"); the matching
 build is not affected by them.
 
+Licences: the project's own work, the port's platform layer and packaging included, is under CC0 1.0 (`LICENSE`);
+the reconstructed game code is not. `NOTICE` gives the exact scope and the third-party parts ("Decisions").
+
 Two kinds of statement appear below:
 
 - **Measured** statements describe the source as it stands, with counts. The call counts come from the
@@ -319,7 +322,11 @@ leave the matching build's bytes unchanged (`make gate`).
 - **64-bit from the start.** No 32-bit bring-up: the disk-to-runtime converters at the relocation points are
   written in stage 2, before the first frame.
 - **gu math from ultralib.** The port compiles decompals' ultralib `gu` sources (the matching build's libultra,
-  open source) for the host, so matrices, `sinf`/`cosf` and `guRandom` give the N64's results.
+  the submodule `lib/ultralib`) for the host, so matrices, `sinf`/`cosf` and `guRandom` give the N64's results.
+  ultralib has no licence file, and its gu files keep their own notices (Silicon Graphics, 1994 and 1995); `NOTICE`
+  and every package's `THIRD-PARTY-NOTICES.txt` credit ultralib with its URL and pinned commit and state those facts.
+  Keeping this code in the port is accepted (user ruling); if it ever has to go, native implementations can replace
+  it, checked against values from the matching build (`guRandom` included).
 - **SDL3 from the system.** CMake finds SDL3 through pkg-config on Linux (Fedora: `SDL3-devel`, plus
   `mesa-libGL-devel`), and through SDL3's CMake package elsewhere (MSYS2's or Fedora's mingw64 `SDL3`, Homebrew's
   `sdl3`), with CMake's OpenGL module (`opengl32`, the OpenGL framework);
@@ -423,6 +430,18 @@ leave the matching build's bytes unchanged (`make gate`).
   port prints `sb64: quit (Ctrl+Q) at retrace N` (or `leftstick+rightstick`, `window closed`, `quit event`; in
   `sb64.log` in a packaged build) and exits with status 0; no settings or config file is written. The replays
   unbind it (`replay.sh` writes `keyboard.quit = none` and `gamepad.quit = none`).
+- **CC0 1.0, scoped to the project's own work** (user ruling). `LICENSE` is the CC0 1.0 legal text; `NOTICE` says
+  what it covers: the tools, `port/` (the platform layer, build files, packaging and test scripts, not `port/data`),
+  `docs/`, `config/`, the `Makefile` and the workflows. It does not cover the reconstructed game code (`src/` and the
+  game's headers in `include/`) or anything derived from the game's ROM or assets, since the rights in the original
+  game stay with their owners and the project can't license them. `NOTICE` also names the third-party parts under
+  their own terms: the ultralib submodule (credited with its pinned commit; no licence file; the port compiles its
+  gu sources, which keep their Silicon Graphics notices: "gu math from ultralib"), decomp-permuter (MIT), the KMC
+  GCC and binutils downloads (GPL), and the packages' libraries.
+- **Packages carry the licences of what they bundle** (user ruling): each package's `licenses/` ("Packages") holds
+  `LICENSE.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt` (each library's version, licence, source and where the copy
+  came from) and each library's licence files, copied at package time from where its package installed them; a
+  missing one, or a bundled DLL `package.sh` has no entry for, fails the packaging.
 - **Replay saves are generated at test time; no save file is committed** (user ruling). The forest replay's
   Controller Pak note is written by `port/test/replay/forest-save.sh` into the run's own save folder just before
   the game starts, field by field from `saveData_t` (`include/boot.h`) with `Save_Checksum`'s sum computed by the
@@ -865,6 +884,25 @@ drops the source tree's ROM lookup): a folder holding the game, the libraries it
 `README.txt` (`port/package/README-*.txt` with the controls of `keys.txt`: where the ROM goes, where settings and
 saves go, the keys), archived. It copies only those files, and fails if the folder holds anything ROM-like (by
 extension or by the N64 header), so a package never carries ROM data; the player supplies `rom.z64`.
+
+Every package also has a folder `licenses/` (in the AppImage, `usr/share/doc/sb64/licenses/`): the project's
+`LICENSE.txt` (CC0 1.0) and `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt` with an entry for ultralib (the gu code
+compiled into every package's program: its URL, the submodule's pinned commit, no licence, the files' own notices)
+and for each library the package carries or links in statically with a notice to keep (version, licence, upstream source, and the package its copy
+came from: MSYS2's source tarball and recipe, Fedora's source RPM, Homebrew's formula, or a build from source), whose
+licence files are copied beside it from where the library's package installed them:
+
+| package | `licenses/` holds, besides the project's files |
+|---|---|
+| Windows (MSYS2) | `SDL3/` (zlib), `libiconv/` (LGPL 2.1 or later: `COPYING.LIB`, and the rest of MSYS2's licence folder; the notice gives the GNU tarball and MSYS2's source package), `mingw-w64/` (the runtime linked into `sb64.exe`: ZPL 2.1 and its other notices, from MSYS2's `crt` package) |
+| Windows (Fedora cross build) | `SDL3/` (Fedora's `mingw64-SDL3`), `mingw-w64/` (Fedora's `mingw64-crt`) |
+| AppImage | `SDL3/`, from the install of the SDL3 built in CI (`share/licenses/SDL3/LICENSE.txt`, SDL's own `LICENSE.txt`) |
+| macOS | `SDL3/`, from Homebrew's `sdl3` keg; the universal package takes the two packages' folder, which must agree |
+| Linux tar.gz | no library (SDL3 is the system's) |
+
+A licence file that isn't there fails the packaging, and so does a bundled DLL with no entry in `package.sh`
+("Licences"). Runtimes linked in statically without a notice requirement are not listed: clang's compiler-rt
+builtins (Apache 2.0 with the LLVM exception) and gcc's libgcc (the GCC runtime library exception).
 
 | platform | command | package |
 |---|---|---|
