@@ -149,8 +149,9 @@ code.
   masking, size recovery, aliases, ambiguity, confidence, VRAM from jumps, byte orders and name propagation.
 - `make sigscan-check` scans `rom.z64` and holds every linked library function to its address in the build. It
   fails if the databases are stale or if any function is missing, misplaced or misnamed. It lists ambiguities,
-  false positives, and library bodies it finds inside the game's own code. In this ROM, `Synth_AllocUpdate` and
-  `Synth_FreeUpdate` have the bodies of libaudio's `__allocParam` and `__freeParam`.
+  false positives, and library bodies it finds inside the game's own code. In this ROM, n_audio's `__n_allocParam` and
+  `__n_freeParam` have the bodies of libaudio's `__allocParam` and `__freeParam` (which the game also links, from
+  ultralib); that is where their names come from.
 
 ## Limits
 

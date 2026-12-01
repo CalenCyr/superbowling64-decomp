@@ -168,7 +168,7 @@ Acmd *Synth_PullPVoice( void *filter, s32 sampleOffset, Acmd *p ) {
         if ( pv->ctrlList == NULL ) {
             pv->ctrlTail = NULL;
         }
-        Synth_FreeUpdate( done );
+        __n_freeParam( done );
     }
 
     ptr = Synth_MixFrame( pv, &inp, &outp, outCount, ptr );

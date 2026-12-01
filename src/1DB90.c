@@ -124,12 +124,12 @@ Acmd *Synth_MakeFrame( Acmd *cmdList, s32 *cmdLen, s16 *outBuf, s32 outLen ) {
 
 /*
 ================
-Synth_AllocUpdate
+__n_allocParam
 
 Takes an update off the free list and returns it, NULL if none is left.
 ================
 */
-ALParam *Synth_AllocUpdate( void ) {
+ALParam *__n_allocParam( void ) {
     ALParam *update = NULL;
 
     if ( snd_synth->paramList != NULL ) {
@@ -142,12 +142,12 @@ ALParam *Synth_AllocUpdate( void ) {
 
 /*
 ================
-Synth_FreeUpdate
+__n_freeParam
 
 Puts update back on the free list.
 ================
 */
-void Synth_FreeUpdate( ALParam *update ) {
+void __n_freeParam( ALParam *update ) {
     update->next = snd_synth->paramList;
     snd_synth->paramList = update;
 }

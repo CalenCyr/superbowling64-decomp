@@ -22,7 +22,7 @@ void n_alSynSetVol( N_ALVoice *voice, s16 volume, ALMicroTime t ) {
     ALParam *update;
 
     if ( voice->pvoice != NULL ) {
-        update = Synth_AllocUpdate();
+        update = __n_allocParam();
         if ( update != NULL ) {
             update->delta = snd_synth->paramSamples + voice->pvoice->offset;
             update->type = N_PARAM_SET_VOLUME;

@@ -40,14 +40,14 @@ s32 n_alSynAllocVoice( N_ALVoice *voice, ALVoiceConfig *vc ) {
             voice->pvoice = pv;
 
             /* R36: unlike the stop below, this update is used without a check for none left */
-            update = Synth_AllocUpdate();
+            update = __n_allocParam();
             update->delta = snd_synth->paramSamples;
             update->type = N_PARAM_SET_VOLUME;
             update->data.i = 0;
             update->moredata = N_PVOICE_STEAL_FADE;
             Synth_PVoiceParam( voice->pvoice, AL_FILTER_ADD_UPDATE, update );
 
-            update = Synth_AllocUpdate();
+            update = __n_allocParam();
             if ( update != NULL ) {
                 update->delta = snd_synth->paramSamples + pv->offset;
                 update->type = N_PARAM_STOP_VOICE;

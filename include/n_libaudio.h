@@ -241,7 +241,7 @@ Acmd *Synth_PullMainBus( s32 sampleOffset, Acmd *cmdList );    /* main bus pull 
 Acmd *Synth_MakeFrame( Acmd *cmdList, s32 *cmdLen, s16 *outBuf, s32 outLen );   /* synthesizes one frame */
 
 s32 Synth_PVoiceParam( N_PVoice *pv, s32 paramID, void *param );   /* a physical voice's parameter handler */
-ALParam *Synth_AllocUpdate( void );        /* takes an update off the free list, NULL: none left */
+ALParam *__n_allocParam( void );        /* takes an update off the free list, NULL: none left */
 s32 Synth_FloorTime( ALMicroTime t );    /* t in output samples, rounded down to a multiple of 16 */
 
 void n_alSynAddPlayer( ALPlayer *client );
@@ -290,7 +290,7 @@ Acmd *Synth_PullOutput( s32 sampleOffset, Acmd *cmdList );    /* the output: mix
 ALFx *Synth_NewFx( s16 bus, ALSynConfig *c, ALHeap *hp );  /* creates the effect of bus bus */
 Acmd *Synth_PullMix( s32 sampleOffset, Acmd *cmdList );    /* pulls the main bus and mixes the effect bus in */
 void Synth_BuildFx( ALFx **fx, ALSynConfig *c, ALHeap *hp );   /* allocates and sets up the effect into *fx */
-void Synth_FreeUpdate( ALParam *update ); /* puts an update back on the free list */
+void __n_freeParam( ALParam *update ); /* puts an update back on the free list */
 void Synth_RecycleRetired( void );            /* moves the retired physical voices back to the free list */
 void Synth_RetirePVoice( N_PVoice *pv );    /* retires a physical voice until the end of the frame */
 s32 Synth_RoundTime( ALMicroTime t );    /* t in output samples, rounded */

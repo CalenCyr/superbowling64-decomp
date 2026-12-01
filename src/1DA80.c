@@ -21,7 +21,7 @@ void n_alSynStartVoice( N_ALVoice *voice, ALWaveTable *table ) {
     ALParam *update;
 
     if ( voice->pvoice != NULL ) {
-        update = Synth_AllocUpdate();
+        update = __n_allocParam();
         if ( update != NULL ) {
             update->delta = snd_synth->paramSamples + voice->pvoice->offset;
             update->type = N_PARAM_START_VOICE;
