@@ -907,8 +907,8 @@ CI runs both replays twice on each platform job (`port-linux`, `port-linux-appim
 `port-windows` with Mesa's llvmpipe, `port-macos` on arm64 and x86_64) from the unpacked package after the smoke
 test, fails the job on frames, timing or WAV that differ from `expected.txt`, or on a second run that does not
 repeat the first, and uploads the per-frame hash text (`replay-hashes-<job>`) so two hosts can be compared frame by
-frame; the WAVs stay on the runner and are deleted with the ROM. The step takes about 2 minutes on Linux and 20 to 30
-minutes on Windows (llvmpipe) and on the macOS runners (6 to 10 frames a second).
+frame; the WAVs stay on the runner and are deleted with the ROM. The step takes about 2 minutes on Linux, 13 to 20 on
+Windows (llvmpipe), about 20 on macOS arm64 and 30 to 60 on macOS x86_64 (Apple's software renderer).
 
 ## Settings (implemented)
 

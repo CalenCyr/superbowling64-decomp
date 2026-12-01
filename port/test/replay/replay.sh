@@ -114,7 +114,7 @@ for name in "$@"; do
             if [ "$(sha1 "$first/hashes.txt")" != "$(sha1 "$d/hashes.txt")" ]; then
                 n=$(paste -d' ' "$first/hashes.txt" "$d/hashes.txt" | awk '$3 != $6 { n++ } END { print n + 0 }')
                 echo "replay $name: run $run's pixel hashes differ from run 1's in $n frames, the first (run 1 / run $run):" >&2
-                paste -d' ' "$first/hashes.txt" "$d/hashes.txt" | awk '$3 != $6 { print "  " $1 " " $2 " " $3 " / " $6; exit }' >&2
+                paste -d' ' "$first/hashes.txt" "$d/hashes.txt" 2> /dev/null | awk '$3 != $6 { print "  " $1 " " $2 " " $3 " / " $6; exit }' >&2
                 if [ "${REPLAY_PIXELS_MAY_VARY:-0}" = 1 ]; then
                     echo "replay $name: (REPLAY_PIXELS_MAY_VARY: this renderer does not repeat its pixels; not required)" >&2
                 else
