@@ -341,6 +341,9 @@ leave the matching build's bytes unchanged (`make gate`).
   have a third entry (`SAVE_CHOICE_SLOTS`), so the original's write past them (R36) can't reach host memory.
 - **The results screen's ranking overrun is guarded.** Under `TARGET_NATIVE`, `RS_RankHighest` uses its stray fifth
   entry (R36) only inside the caller's four entries and with a score between `low` and `high` (`RS_IN_TALLY`).
+- **Fog is perspective-correct** (user ruling): the fog factor is the N64's `z / w * fm + fo`, evaluated at each
+  pixel and clamped there, not at the vertices and interpolated over the screen, so a triangle the near plane
+  clips fogs by its pixels' own depth.
 - **N64-style texture filtering is kept:** three-texel bilinear, as the RDP filters, not GL's four-texel bilinear.
 - **`SB64_SCENE` is kept:** a port-only way to start the development scenes the retail game never reaches.
 - **`hud_anchor = view` is kept** as an option (default `center`): each split-screen view's HUD moves with its
@@ -499,10 +502,13 @@ leave the matching build's bytes unchanged (`make gate`).
      floor grid editor, `Draw_Line3D` and cacode's axes) is a quad around the projected segment, `1.5 + wd / 2`
      pixels wide as gbi.h's `gSPLineW3D` gives the width, at its ends' depth, clipped to the near plane, never culled. With `G_FOG` the shade alpha is the fog
      factor `z / w * fm + fo` of `gSPFogPosition`'s multiplier and offset (0 at its near position, 256 at its far
-     one), computed and clamped to 0..255 at each vertex and interpolated linearly on the screen, without perspective
-     (a vertex behind the eye takes the near plane's). Flat shading leaves the fog factor each vertex's own: a flat
-     triangle fogged by its first vertex alone made the two triangles of the demo games' long lane quads fog
-     differently, a diagonal seam through the lane.
+     one), taken at each pixel from its own clip-space z and w (interpolated with perspective, after GL's clipping)
+     and clamped to 0..255 there, flat shading or not (the batch's state carries the multiplier and offset;
+     `G_MW_FOG` ends the batch). A factor computed and clamped at each vertex and interpolated linearly on the screen
+     went wrong where the near plane clips a triangle: in the forest demo's left view the camera stands on a lane
+     quad that reaches behind it, whose behind-the-eye corner took the near plane's factor and spread the far end's
+     fog evenly over the near lane. In-between frames (`hal_interp.c`) draw with the recorded batch state, so they
+     fog the same way.
    - **Ignored on purpose:** syncs, `gSPSegment( 0, 0 )` (addresses are host pointers), `G_LOAD_UCODE` (the
      microcodes differ in what the game draws, not in the commands here), clip ratio, perspective normalization.
    - **Not implemented** (reported once each under `SB64_TRACE`, counted at exit, and skipped): every other

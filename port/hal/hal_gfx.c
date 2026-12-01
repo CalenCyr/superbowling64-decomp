@@ -956,8 +956,8 @@ loaded, by the modelview matrix (gSPMatrix without G_MTX_PROJECTION, with a stac
 projection, then mapped by the viewport into the screen; with G_LIGHTING its normal is lit by the directional
 lights and the ambient light; with G_TEXTURE_GEN its texture coordinates come from the normal and the LookAt
 directions; with G_FOG its shade alpha is the fog factor (gSPFogPosition's multiplier and offset over the screen
-depth). Matrices are row-major and multiply row vectors, as gu builds them. The triangles go to the renderer in
-batches, one for each run of triangles drawn in the same state.
+depth), which the renderer takes at each pixel. Matrices are row-major and multiply row vectors, as gu builds them.
+The triangles go to the renderer in batches, one for each run of triangles drawn in the same state.
 */
 
 #define HAL_VERTICES    64
@@ -1120,9 +1120,6 @@ static void Hal_Vertices( const Vtx *v, s32 n, s32 v0 ) {
         x.bx = ( hal_geo.vtrans[0] + hal_gs.originX ) / ( R_SCREEN_WIDTH / 2 ) - 1.0f + shift / ( R_SCREEN_WIDTH / 2 );
         x.ay = hal_geo.vscale[1] / ( R_SCREEN_HEIGHT / 2 );
         x.by = 1.0f - ( hal_geo.vtrans[1] + hal_gs.originY ) / ( R_SCREEN_HEIGHT / 2 );
-        x.fog = ( hal_gs.geometry & G_FOG ) != 0;
-        x.fogMul = hal_geo.fogMul;
-        x.fogOffset = hal_geo.fogOffset;
         xform = Interp_Xform( &x );
     }
     for ( i = 0; i < n; i++, v++ ) {
@@ -1193,17 +1190,6 @@ static void Hal_Vertices( const Vtx *v, s32 n, s32 v0 ) {
                 out->shade[k] = v->v.cn[k] / 255.0f;
             }
         }
-        if ( hal_gs.geometry & G_FOG ) {
-            /* the fog factor of the vertex: gSPFogPosition( min, max ) sends fogMul = 128000 / ( max - min ) and
-               fogOffset = ( 500 - min ) * 256 / ( max - min ), so z / w * fogMul + fogOffset is 0 at min and 256 at
-               max, where min and max run from 0 at the near plane to 1000 at the far plane; it is clamped to the
-               shade alpha's 0..255 here, at the vertex, and interpolated over the screen (rState_t.fogShade). A
-               vertex behind the eye takes the near plane's */
-            float depth = c[3] > 0.0f ? c[2] / c[3] : -1.0f;
-            float fog = depth * hal_geo.fogMul + hal_geo.fogOffset;
-
-            out->shade[3] = ( fog < 0.0f ? 0.0f : fog > 255.0f ? 255.0f : fog ) / 255.0f;
-        }
     }
 }
 
@@ -1265,6 +1251,11 @@ static void Hal_BeginBatch( void ) {
     s->depthWrite = ( geometry & G_ZBUFFER ) && ( hal_gs.modeL & Z_UPD );
     s->decal = ( hal_gs.modeL & ZMODE_DEC ) == ZMODE_DEC;
     s->fogShade = ( geometry & G_FOG ) != 0;
+    /* gSPFogPosition( min, max ) sends fogMul = 128000 / ( max - min ) and fogOffset = ( 500 - min ) * 256 /
+       ( max - min ), so z / w * fogMul + fogOffset is 0 at min and 256 at max, where min and max run from 0 at the
+       near plane to 1000 at the far plane; the renderer takes it at each pixel (rState_t.fogShade) */
+    s->fogMul = hal_geo.fogMul;
+    s->fogOffset = hal_geo.fogOffset;
     s->cull = ( geometry & G_CULL_BOTH ) == G_CULL_BOTH ? R_CULL_BOTH : geometry & G_CULL_BACK ? R_CULL_BACK
             : geometry & G_CULL_FRONT ? R_CULL_FRONT : R_CULL_NONE;
     if ( hal_margin != 0.0f && Hal_WidenScissor( s ) ) {
@@ -1286,12 +1277,6 @@ static void Hal_BatchVertex( const float *pos, const halVertex_t *v, const halVe
     __builtin_memcpy( src->obj, v->obj, sizeof( src->obj ) );
     __builtin_memcpy( out->shade, ( hal_gs.geometry & G_SHADING_SMOOTH ) ? v->shade : flat->shade,
                       sizeof( out->shade ) );
-    if ( hal_gs.geometry & G_FOG ) {
-        /* the fog factor is the vertex's own depth, flat shading or not: a flat triangle taking its first vertex's
-           would fog each triangle of a quad evenly and differently, a seam along the diagonal (the forest lanes,
-           drawn flat, whose far and near corners fog differently); interpolated frames (hal_interp.c) do the same */
-        out->shade[3] = v->shade[3];
-    }
     if ( hal_batchState.texture[0] != NULL ) {
         out->uv[0] = ( v->s * hal_batchShift[0][0] - hal_batchTex[0][2] + half ) / hal_batchTex[0][0];
         out->uv[1] = ( v->t * hal_batchShift[0][1] - hal_batchTex[0][3] + half ) / hal_batchTex[0][1];
@@ -1458,6 +1443,8 @@ static void Hal_MoveWord( u32 w0, uintptr_t w1 ) {
         }
         break;
     case G_MW_FOG:
+        /* the batch's fog is its state's */
+        Hal_FlushTriangles();
         hal_geo.fogMul = (s16)( w1 >> 16 );
         hal_geo.fogOffset = (s16)w1;
         break;

@@ -19,12 +19,10 @@ between the two tasks' values; everything else is drawn as the newer task drew i
 
 /* how a vertex of a transform reaches the screen: clip = obj * mv * view * proj, then
    x = clip.x * ax + clip.w * bx, y = clip.y * ay + clip.w * by (the viewport, a camera's corner, a wide view's
-   shift), z and w as they are; with fog, shade alpha = clamp( z / w * fogMul + fogOffset ) / 255 */
+   shift), z and w as they are (the renderer takes the fog factor from them) */
 typedef struct {
     uintptr_t mv, view, proj;       /* the Mtx addresses (view 0: none, the projection alone) */
     float ax, bx, ay, by;
-    int fog;
-    float fogMul, fogOffset;
 } interpXform_t;
 
 /* where a recorded vertex came from: its transform (-1: none, drawn as recorded) and its object-space position */

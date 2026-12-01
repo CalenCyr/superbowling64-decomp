@@ -121,7 +121,7 @@ static const char *r_vertexShader =
     "in vec4 aShade;\n"
     "out vec2 vUv;\n"
     "out vec4 vShade;\n"
-    "noperspective out float vFog;\n"
+    "out vec2 vDepth;\n"
     "uniform vec2 uSnap;\n"
     "uniform float uXScale;\n"
     "void main() {\n"
@@ -135,7 +135,7 @@ static const char *r_vertexShader =
     "    }\n"
     "    vUv = aUv;\n"
     "    vShade = aShade;\n"
-    "    vFog = aShade.a;\n"
+    "    vDepth = aPos.zw;\n"
     "}\n";
 
 /* the selectors follow rCombinerInput_t */
@@ -143,7 +143,7 @@ static const char *r_fragmentShader =
     "#version 330 core\n"
     "in vec2 vUv;\n"
     "in vec4 vShade;\n"
-    "noperspective in float vFog;\n"
+    "in vec2 vDepth;\n"
     "out vec4 outColor;\n"
     "uniform sampler2D uTex0, uTex1;\n"
     "uniform int uMode, uCycles;\n"
@@ -151,6 +151,7 @@ static const char *r_fragmentShader =
     "uniform vec4 uPrim, uEnv, uFill;\n"
     "uniform float uPrimLodFrac, uK5, uAlphaRef;\n"
     "uniform int uFog, uFogShade;\n"
+    "uniform float uFogMul, uFogOffset;\n"
     "uniform vec4 uFogColor;\n"
     "uniform int uLinear0, uLinear1;\n"
     "vec4 t0, t1, shade;\n"
@@ -217,8 +218,11 @@ static const char *r_fragmentShader =
     "void main() {\n"
     "    vec4 c;\n"
     "    shade = vShade;\n"
+    /* the fog factor of the pixel's own depth: clip-space z and w interpolate with perspective, so their ratio is
+       the pixel's (a vertex behind the eye, clipped away, leaves the near plane's depth where the triangle meets it);
+       clamped here, after interpolation */
     "    if ( uFogShade != 0 ) {\n"
-    "        shade.a = vFog;\n"
+    "        shade.a = clamp( ( vDepth.x / vDepth.y * uFogMul + uFogOffset ) / 255.0, 0.0, 1.0 );\n"
     "    }\n"
     "    t0 = sampleTex( uTex0, vUv, uLinear0 );\n"
     "    t1 = sampleTex( uTex1, vUv, uLinear1 );\n"
@@ -277,7 +281,7 @@ static rTarget_t *r_current;
 
 static struct {
     GLint mode, cycles, color0, color1, alpha0, alpha1, prim, env, fill, primLodFrac, k5, alphaRef, tex0, tex1;
-    GLint fog, fogColor, fogShade, linear0, linear1, snap, xScale;
+    GLint fog, fogColor, fogShade, fogMul, fogOffset, linear0, linear1, snap, xScale;
 } r_uniforms;
 
 static void R_Fatal( const char *what, const char *detail ) {
@@ -334,6 +338,8 @@ static void R_InitProgram( void ) {
     U( fog, "uFog" );
     U( fogColor, "uFogColor" );
     U( fogShade, "uFogShade" );
+    U( fogMul, "uFogMul" );
+    U( fogOffset, "uFogOffset" );
     U( linear0, "uLinear0" );
     U( linear1, "uLinear1" );
     U( snap, "uSnap" );
@@ -744,6 +750,8 @@ void R_DrawTriangles( const rState_t *state, const rVertex_t *verts, int count )
     glUniform1f( r_uniforms.alphaRef, state->alphaRef );
     glUniform1i( r_uniforms.fog, state->fog );
     glUniform1i( r_uniforms.fogShade, state->fogShade );
+    glUniform1f( r_uniforms.fogMul, state->fogMul );
+    glUniform1f( r_uniforms.fogOffset, state->fogOffset );
     glUniform4fv( r_uniforms.fogColor, 1, state->fogColor );
     for ( i = 0; i < 2; i++ ) {
         R_BindTexture( i, state->texture[i], state->linear[i], state->wrapS[i], state->wrapT[i] );

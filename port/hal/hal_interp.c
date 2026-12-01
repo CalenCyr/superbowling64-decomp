@@ -218,8 +218,7 @@ void Interp_Matrix( uintptr_t key, const float m[4][4] ) {
 
 static int Interp_SameXform( const interpXform_t *a, const interpXform_t *b ) {
     return a->mv == b->mv && a->view == b->view && a->proj == b->proj && a->ax == b->ax && a->bx == b->bx &&
-           a->ay == b->ay && a->by == b->by && a->fog == b->fog && a->fogMul == b->fogMul &&
-           a->fogOffset == b->fogOffset;
+           a->ay == b->ay && a->by == b->by;
 }
 
 int Interp_Xform( const interpXform_t *x ) {
@@ -748,12 +747,6 @@ const void *Interp_DrawBetween( float t ) {
                 o->pos[1] = cl[1] * x->ay + cl[3] * x->by;
                 o->pos[2] = cl[2];
                 o->pos[3] = cl[3];
-                if ( x->fog ) {
-                    float depth = cl[3] > 0.0f ? cl[2] / cl[3] : -1.0f;
-                    float fog = depth * x->fogMul + x->fogOffset;
-
-                    o->shade[3] = ( fog < 0.0f ? 0.0f : fog > 255.0f ? 255.0f : fog ) / 255.0f;
-                }
             }
             R_DrawTriangles( &c->state, interp_out, c->count );
             break;
