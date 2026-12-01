@@ -415,7 +415,8 @@ segments:
     vram: 0x8010A080
     follows_vram: main
     subsegments:
-      - [0x3C2A0, data]
+      - [0x3C2A0, .data, fat/data]      # fat_table
+      - [0x3C3B0, .rodata, fat/data]    # its entries' name strings
 
   - name: knstatic
     type: code
@@ -423,7 +424,7 @@ segments:
     vram: 0x8010A250
     follows_vram: fat
     subsegments:
-      - [0x3C470, data]
+      - [0x3C470, .data, knstatic/data]
 
   # The RDP's FIFO (sched_gfxTask's output buffer): 0x8000 bytes of RAM after KNSTATICSYS, no ROM contents.
   - name: rdpfifo

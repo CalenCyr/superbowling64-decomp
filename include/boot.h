@@ -66,7 +66,8 @@ extern OSPiHandle *boot_romHandle;  /* cartridge ROM handle */
 extern OSIoMesg boot_dmaRequest;    /* the request of each ROM DMA */
 extern OSMesgQueue boot_dmaQueue;   /* where ROM DMAs report completion */
 
-extern u8 boot_staticFile[];        /* start of the memory main clears at boot (the KNSTATICSYS file) */
+extern u8 knstatic_VRAM[];          /* linker: where the knstatic segment (the KNSTATICSYS file) runs, the start of the
+                                       memory main clears at boot */
 extern u8 D_800A2FE4;
 extern u16 *sched_framebuffers[3];  /* RGBA5551 320x240 framebuffers: SCHED_FRAMEBUFFER( 0-2 ) at boot */
 /* index in sched_framebuffers of the framebuffer being drawn */

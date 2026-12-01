@@ -23,7 +23,7 @@ follows the one before it in the link, so they move when main grows):
 
 - `0x80000400`-`0x80025C00`: the 320x240 depth buffer (`scene_depthBuffer`), up to the entry code.
 - `0x8010A080`: the file table (`fat_table`), right after main's bss, then at `0x8010A250` `KNSTATICSYS`
-  (`boot_staticFile`); `main` clears memory from `boot_staticFile` to the end of RAM at boot, and `Main_Thread`
+  (`knstatic_VRAM`); `main` clears memory from `knstatic_VRAM` to the end of RAM at boot, and `Main_Thread`
   then loads both files.
 - `0x8010A350`-`0x80112350`: the RDP's output FIFO (`sched_rdpFifo`, the `rdpfifo` segment; `SCHED_FIFO_START`,
   `SCHED_FIFO_END`).

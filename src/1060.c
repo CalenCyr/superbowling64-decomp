@@ -75,7 +75,7 @@ static s8 game_pulseStep;           /* +12 or -12 */
 ================
 main
 
-Initialises libultra, clears memory from boot_staticFile to the end of RDRAM, sets up the heap and the
+Initialises libultra, clears memory from knstatic_VRAM to the end of RDRAM, sets up the heap and the
 records, and starts the boot thread.
 ================
 */
@@ -86,7 +86,7 @@ void main( void ) {
     __osInitialize_autodetect();
     D_800A2FE4 = 0;
 #ifndef TARGET_NATIVE
-    memset( boot_staticFile, 0, RAM_END - (u32)boot_staticFile );
+    memset( knstatic_VRAM, 0, RAM_END - (u32)knstatic_VRAM );
 #else
     Port_ClearStaticRam();
 #endif
@@ -212,8 +212,8 @@ void Main_Thread( void *arg ) {
 #ifdef TARGET_NATIVE
     Port_ConvertIdx( str_files, FAT_GetFileSize( "IDX     SYS" ) );
 #endif
-    osInvalDCache( boot_staticFile, knstatic_ROM_END - knstatic_ROM_START );
-    FAT_ReadFile( "KNSTATICSYS", boot_staticFile, FAT_GetFileSize( "KNSTATICSYS" ), 0 );
+    osInvalDCache( knstatic_VRAM, knstatic_ROM_END - knstatic_ROM_START );
+    FAT_ReadFile( "KNSTATICSYS", knstatic_VRAM, FAT_GetFileSize( "KNSTATICSYS" ), 0 );
 #ifdef TARGET_NATIVE
     Port_ConvertStaticFile();   /* the viewport and the two display lists, in host order with 16-byte Gfx */
 #endif

@@ -1192,7 +1192,6 @@ game_floorGrids = 0x80100100;
 boot_romHandle = 0x800ABD60;
 boot_dmaQueue = 0x800DF578;
 boot_dmaMsgs = 0x800E675C;
-boot_staticFile = 0x8010A250;
 boot_bootThread = 0x80060EE0;
 boot_mainThread = 0x80061290;
 boot_piQueue = 0x801000E0;

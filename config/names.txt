@@ -1151,7 +1151,6 @@ boot_romHandle	0x800ABD60	invented: the cartridge ROM PI handle (osCartRomInit a
 boot_dmaRequest	0x80066B70	invented: the OSIoMesg of each ROM DMA
 boot_dmaQueue	0x800DF578	invented: where ROM DMAs report completion
 boot_dmaMsgs	0x800E675C	invented: buffer of boot_dmaQueue
-boot_staticFile	0x8010A250	invented: where main loads the KNSTATICSYS file, the start of the memory it clears at boot
 boot_bootThread	0x80060EE0	invented: the boot thread (Boot_Thread)
 boot_bootStack	0x80061090	invented: stack of boot_bootThread
 boot_mainThread	0x80061290	invented: the main thread (Main_Thread)
@@ -1326,6 +1325,7 @@ scene_addLayer	0x80066E14	invented: nonzero: the layer whose buckets Scene_AddTo
 scene_addByMaterial	0x800693AC	invented: nonzero: Scene_AddToDrawList keys its entries by material, else by microcode alone
 scene_geometryChanged	0x800DF682	invented: set: Scene_Draw sets the geometry mode again
 scene_renderModeChanged	0x80066B30	invented: set: Scene_Draw sets the render mode again
+scene_squareVtx	0x8010A250	invented: the four vertices of a 60-unit square, blue to dark blue, at the start of the KNSTATICSYS file (unreferenced)
 scene_viewport	0x8010A290	invented: the screen's viewport, in the KNSTATICSYS file
 scene_depthBuffer	0x80000400	invented: depth buffer in the low RAM (gDPSetDepthImage)
 scene_primColor	0x80068ACC	invented: the primitive colour set (Scene_Draw)
