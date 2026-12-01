@@ -41,6 +41,9 @@ Allocates size bytes, rounded up to 8, in the first gap between blocks that hold
 block; returns them cleared.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/51F0", Mem_Alloc);
+#else
 void *Mem_Alloc( u32 size ) {
     HeapBlock *block;
     HeapBlock *newBlock;
@@ -65,6 +68,7 @@ void *Mem_Alloc( u32 size ) {
     memset( BLOCK_END( block ) + 1, 0, size );
     return BLOCK_END( block ) + 1;
 }
+#endif
 
 /*
 ================

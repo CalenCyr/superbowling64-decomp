@@ -28,6 +28,9 @@ Controller Pak and the saved settings, and prompts to load, create or repair the
 over: saving is then on (save_enabled) with the settings loaded, or off.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/opcode/6C470", OP_CheckSettings);
+#else
 s32 OP_CheckSettings( void ) {
     s32 *checksum;
 
@@ -306,3 +309,4 @@ s32 OP_CheckSettings( void ) {
     }
     return TRUE;
 }
+#endif

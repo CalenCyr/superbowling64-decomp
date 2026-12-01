@@ -1,1 +1,8 @@
-/* JP: symbols outside every splat segment (the US counterpart is undefined_syms.txt). */
+/* JP: symbols outside every splat segment (US: undefined_syms.txt). */
+/* rspboot's bounds: the binary object's own */
+rspbootTextStart = _binary_ver_jp_assets_rspboot_bin_start;
+rspbootTextEnd = _binary_ver_jp_assets_rspboot_bin_end;
+
+/* The 320x240 16-bit depth buffer, in the low RAM after the boot globals, up to the entry code. */
+scene_depthBuffer = 0x80000400;
+ASSERT(scene_depthBuffer + 320 * 240 * 2 <= entry_VRAM, "the depth buffer overlaps the entry code");

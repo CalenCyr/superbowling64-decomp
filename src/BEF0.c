@@ -130,6 +130,9 @@ Cache_ReleaseData
 Drops a reference to the cached file at data; frees it with the last one.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/BEF0", Cache_ReleaseData);
+#else
 void Cache_ReleaseData( void *data ) {
     s32 i;
 
@@ -142,6 +145,7 @@ void Cache_ReleaseData( void *data ) {
         }
     }
 }
+#endif
 
 /*
 ================

@@ -15,6 +15,11 @@ verdicts for `tools/progress.py --rules`.
 
 `INCLUDE_ASM` stubs are the parking mechanism: they are unmatched work, never findings.
 
+Versions (AGENTS.md, "Versions"): the shared source spells a JP difference as `#if VERSION_JP`. An `INCLUDE_ASM`
+in a `#if VERSION_JP` branch is JP's asm for a function whose C (the `#else` branch) is US's: it is counted apart
+(`JP-only INCLUDE_ASM`), never as a parked US function, and the function's header comment may stand above the
+`#if VERSION_JP`. Every other line of either branch is checked as usual.
+
 What it checks, per function body (findings in a type, global or macro are charged to every function
 that names it):
 
@@ -123,13 +128,44 @@ def blank_non_matching(text):
     return "\n".join(lines)
 
 
+VERSION_JP_IF = re.compile(r"#\s*if\s+VERSION_JP\b")
+INCLUDE_ASM_LINE = re.compile(r"^\s*INCLUDE_ASM\s*\(\s*\"[^\"]*\"\s*,\s*(\w+)\s*\)\s*;\s*$")
+
+
+def blank_version_jp_asm(text):
+    """Blank each `INCLUDE_ASM` line of a `#if VERSION_JP` branch (JP's asm for a function whose `#else` branch is
+    US's C), keeping line numbers. Returns the text and the blanked stubs [(name, line)]."""
+    lines = text.split("\n")
+    stubs = []
+    depth = 0           # nesting inside a `#if VERSION_JP` branch; 0 = outside one
+    for i, l in enumerate(lines):
+        d = l.strip()
+        if depth == 0:
+            if VERSION_JP_IF.match(d):
+                depth = 1
+            continue
+        if re.match(r"#\s*if", d):
+            depth += 1
+        elif re.match(r"#\s*endif\b", d):
+            depth -= 1
+        elif depth == 1 and re.match(r"#\s*(else|elif)\b", d):
+            depth = 0
+        elif depth == 1:
+            m = INCLUDE_ASM_LINE.match(l)
+            if m:
+                stubs.append((m.group(1), i + 1))
+                lines[i] = ""
+    return "\n".join(lines), stubs
+
+
 class Source:
     """A file split into code tokens (preprocessor lines removed), comments by line, and directives."""
 
     def __init__(self, path, text=None):
         self.path = path
         self.rel = rel(path)
-        self.text = blank_non_matching(path.read_text(errors="replace") if text is None else text)
+        self.text, self.jp_stubs = blank_version_jp_asm(
+            blank_non_matching(path.read_text(errors="replace") if text is None else text))
         self.lines = self.text.split("\n")
         self.comments = {}          # line -> [comment text]
         self.directives = []        # (line, text) with continuations joined
@@ -1090,6 +1126,14 @@ class Checker:
             return
         # R33 header comment
         head_line = fn.head[0].line if fn.head else fn.line
+        # the US definition of a function JP takes from asm: its header stands above the `#if VERSION_JP` block
+        k = head_line - 1
+        if k >= 1 and re.match(r"#\s*else\b", src.lines[k - 1].strip()):
+            j = k - 1
+            while j >= 1 and not src.lines[j - 1].strip():
+                j -= 1
+            if j >= 1 and VERSION_JP_IF.match(src.lines[j - 1].strip()):
+                head_line = j
         above = src.lines[head_line - 2].strip() if head_line >= 2 else ""
         if not (src.comments.get(head_line - 1) or above.endswith("*/")):
             self.add(src, fn.line, "R33", "advisory", "no header comment", func=fn)
@@ -1269,6 +1313,7 @@ def main(argv=None):
         "match_findings": sum(f.tier == "match" for f in shown),
         "advisory_findings": sum(f.tier == "advisory" for f in shown),
         "match_pending": len(pending),
+        "jp_include_asm": sum(len(u.src.jp_stubs) for u in chk.units if u.src.path.resolve() in chk.target_paths),
     }
     print("", file=out)
     label = "MATCH-PENDING" if exact is not None else "MATCH-PENDING (if exact; pass --report to check)"
@@ -1285,7 +1330,8 @@ def main(argv=None):
         if r["kind"] == "original-asm":
             print(f"ORIGINAL-ASM: {r['unit']} {r['function']}", file=out)
     print(f"rules: {counts['c_functions']} C functions ({counts['c_functions_passing']} pass every [match] rule), "
-          f"{counts['parked_include_asm']} parked INCLUDE_ASM, {counts['match_findings']} [match] findings, "
+          f"{counts['parked_include_asm']} parked INCLUDE_ASM, {counts['jp_include_asm']} JP-only INCLUDE_ASM, "
+          f"{counts['match_findings']} [match] findings, "
           f"{counts['advisory_findings']} advisory findings", file=out)
     if args.json:
         data = {"version": 1, "counts": counts, "functions": rows,

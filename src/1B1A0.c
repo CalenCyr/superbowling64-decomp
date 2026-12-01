@@ -2,8 +2,10 @@
  * 1B1A0.c -- audio frame sizing: how many samples each audio frame synthesizes, to keep the AI queue steady.
  */
 
-/* This unit has no INCLUDE_ASM: no asm prelude, so its first function keeps the original hazard nop. */
+/* This unit has no INCLUDE_ASM in US: no asm prelude, so its first function keeps the original hazard nop. */
+#if !VERSION_JP
 #define NO_INCLUDE_ASM
+#endif
 
 #include "common.h"
 #include "libultra.h"
@@ -27,6 +29,9 @@ longer sizes for Snd_NextFrameSize and extraPercent percent of a frame as the ta
 frame plus the queue: the samples an output buffer must hold.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/1B1A0", Snd_InitFrameSizes);
+#else
 u32 Snd_InitFrameSizes( u32 ticks, u32 outputRate, u32 tickRate, u32 extraPercent ) {
     u32 samples;
 
@@ -37,6 +42,7 @@ u32 Snd_InitFrameSizes( u32 ticks, u32 outputRate, u32 tickRate, u32 extraPercen
     snd_extraSamples = snd_frameSize * extraPercent / 100;
     return snd_frameSize + AUDIO_FRAME_SAMPLES + snd_extraSamples;
 }
+#endif
 
 /*
 ================

@@ -14,6 +14,9 @@ OP_Init
 Entry of the overlay: in mode 0xA, Start held selects mode 0xFE, and no controller in port 1 mode 0xFD.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/opcode/6BE70", OP_Init);
+#else
 void OP_Init( void ) {
     op_modeFrames = 0;
     if ( op_nextMode == 10 ) {
@@ -25,6 +28,7 @@ void OP_Init( void ) {
         }
     }
 }
+#endif
 
 /*
 ================
@@ -35,6 +39,9 @@ OP_PakScreen's screens. Each logo and the title count frames in op_modeFrames, t
 ================
 */
 // RULE-EXCEPTION: s32 with no return value: retail keeps v0 live at the exit
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/opcode/6BE70", OP_Frame);
+#else
 s32 OP_Frame( void ) {
     s32 i;
 
@@ -152,4 +159,5 @@ s32 OP_Frame( void ) {
         break;
     }
 }
+#endif
 

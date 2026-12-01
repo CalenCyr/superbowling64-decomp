@@ -89,9 +89,24 @@ def check_sdk_names():
     return bool(errors)
 
 
+def check_version_counts():
+    """An INCLUDE_ASM in a `#if VERSION_JP` branch counts as JP-only, never as a parked US function."""
+    fx = HERE / "version_jp.c"
+    out = subprocess.run([sys.executable, str(ROOT / "tools" / "rules.py"), str(fx), "--json", "-"],
+                         capture_output=True, text=True, cwd=ROOT)
+    c = json.loads(out.stdout)["counts"]
+    errors = [f"{k} is {c[k]}, should be {v}" for k, v in (("parked_include_asm", 0), ("jp_include_asm", 2),
+                                                            ("c_functions", 3)) if c[k] != v]
+    print(f"{'FAIL' if errors else 'ok':4} version counts: {len(errors)} wrong")
+    for e in errors:
+        print(f"     {e}")
+    return bool(errors)
+
+
 def main():
     bad = check_placeholders()
     bad += check_sdk_names()
+    bad += check_version_counts()
     for fx in sorted(HERE.glob("*.c")):
         errors, nw, npend = run(fx)
         status = "FAIL" if errors else "ok"

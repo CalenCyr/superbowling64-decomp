@@ -1149,6 +1149,9 @@ and voice restart (unless held), wave, pitch and FX mix. NOTE_REST, or a program
 note instead. A channel whose stream ended stops its voice.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/166B0", Snd_PlayNextNote);
+#else
 void Snd_PlayNextNote( sndChannel_t *chan, s32 index ) {
     u8 *src;
     s32 note;
@@ -1263,6 +1266,7 @@ void Snd_PlayNextNote( sndChannel_t *chan, s32 index ) {
         n_alSynStopVoice( &snd_voices[index] );
     }
 }
+#endif
 
 /*
 ================

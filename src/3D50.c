@@ -348,6 +348,9 @@ Txt_LoadGlyphSheet
 Loads the glyph sheet (file 0x9CE) and its palette, and sets the render state for drawing it.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/3D50", Txt_LoadGlyphSheet);
+#else
 void Txt_LoadGlyphSheet( Gfx **gdl ) {
     txt_glyphs = Cache_GetFile( 0x9CE, 0 );
     gDPLoadTLUT_pal16( ( *gdl )++, 0, txt_glyphs + 0x10 );
@@ -361,6 +364,7 @@ void Txt_LoadGlyphSheet( Gfx **gdl ) {
     gDPSetCycleType( ( *gdl )++, G_CYC_COPY );
     draw_rdpMode = 0xFF;
 }
+#endif
 
 /*
 ================

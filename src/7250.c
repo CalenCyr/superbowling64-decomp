@@ -219,6 +219,9 @@ Draws a translucent box of w by h pixels at (x, y) in colour (r, g, b, a), with 
 outside it: one 16 by 16 intensity image (file 0xB33) drawn in four quadrants, each mirrored away from the box.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/7250", Draw_RoundedBox);
+#else
 void Draw_RoundedBox( s16 x, s16 y, u16 w, u16 h, u8 r, u8 g, u8 b, u8 a ) {
     draw_rdpMode = DRAW2D_FILL;
     if ( cache_files[0xB33].refCount == 0 ) {
@@ -253,6 +256,7 @@ void Draw_RoundedBox( s16 x, s16 y, u16 w, u16 h, u8 r, u8 g, u8 b, u8 a ) {
     gDPPipeSync( game_gfx++ );
     gDPSetTextureLUT( game_gfx++, G_TT_RGBA16 );
 }
+#endif
 
 /*
 ================

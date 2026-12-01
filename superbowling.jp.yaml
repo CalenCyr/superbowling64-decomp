@@ -62,46 +62,46 @@ segments:
     subalign: null
     subsegments:
       - [0x1050, asm, 1060]
-      - [0x2DC0, asm, 2DF0]
-      - [0x3950, asm, 3990]
-      - [0x3A90, asm, 3AD0]
-      - [0x3D10, asm, 3D50]
-      - [0x47A0, asm, 47E0]
-      - [0x4850, asm, 4890]
-      - [0x4D80, asm, 4DC0]
-      - [0x51B0, asm, 51F0]
-      - [0x53C0, asm, 53B0]
-      - [0x7280, asm, 7250]
-      - [0xBF20, asm, BEF0]
+      - [0x2DC0, c, 2DF0]
+      - [0x3950, c, 3990]
+      - [0x3A90, c, 3AD0]
+      - [0x3D10, c, 3D50]
+      - [0x47A0, c, 47E0]
+      - [0x4850, c, 4890]
+      - [0x4D80, c, 4DC0]
+      - [0x51B0, c, 51F0]
+      - [0x53C0, c, 53B0]
+      - [0x7280, c, 7250]
+      - [0xBF20, c, BEF0]
       - [0xC6A0, asm, C650]
-      - [0x11270, asm, 111A0]
-      - [0x12330, asm, 12260]
+      - [0x11270, c, 111A0]
+      - [0x12330, c, 12260]
       - [0x12BF0, asm, 12C70]
-      - [0x131B0, asm, 13230]
+      - [0x131B0, c, 13230]
       - [0x13410, asm, 13490]
-      - [0x16630, asm, 166B0]
-      - [0x19ED0, asm, 19F50]
-      - [0x1A720, asm, 1A7A0]
-      - [0x1AD20, asm, 1ADA0]
-      - [0x1AFE0, asm, 1B060]
-      - [0x1B120, asm, 1B1A0]
-      - [0x1B250, asm, 1B2D0]
-      - [0x1B810, asm, 1B890]
-      - [0x1C1E0, asm, 1C260]
-      - [0x1C900, asm, 1C980]
-      - [0x1CAE0, asm, 1CB60]
-      - [0x1D4D0, asm, 1D550]
-      - [0x1D550, asm, 1D5D0]
-      - [0x1D5A0, asm, 1D620]
-      - [0x1D780, asm, 1D800]
-      - [0x1D830, asm, 1D8B0]
-      - [0x1D8C0, asm, 1D940]
-      - [0x1D950, asm, 1D9D0]
-      - [0x1DA00, asm, 1DA80]
-      - [0x1DA90, asm, 1DB10]
-      - [0x1DB10, asm, 1DB90]
-      - [0x1E070, asm, 1E0F0]
-      - [0x1E0C0, asm, 1E140]
+      - [0x16630, c, 166B0]
+      - [0x19ED0, c, 19F50]
+      - [0x1A720, c, 1A7A0]
+      - [0x1AD20, c, 1ADA0]
+      - [0x1AFE0, c, 1B060]
+      - [0x1B120, c, 1B1A0]
+      - [0x1B250, c, 1B2D0]
+      - [0x1B810, c, 1B890]
+      - [0x1C1E0, c, 1C260]
+      - [0x1C900, c, 1C980]
+      - [0x1CAE0, c, 1CB60]
+      - [0x1D4D0, c, 1D550]
+      - [0x1D550, c, 1D5D0]
+      - [0x1D5A0, c, 1D620]
+      - [0x1D780, c, 1D800]
+      - [0x1D830, c, 1D8B0]
+      - [0x1D8C0, c, 1D940]
+      - [0x1D950, c, 1D9D0]
+      - [0x1DA00, c, 1DA80]
+      - [0x1DA90, c, 1DB10]
+      - [0x1DB10, c, 1DB90]
+      - [0x1E070, c, 1E0F0]
+      - [0x1E0C0, c, 1E140]
       - [0x1E190, lib, libgultra_rom, sqrtf]
       - [0x1E1A0, lib, libgultra_rom, cosf]
       - [0x1E2F0, lib, libgultra_rom, coss]
@@ -253,40 +253,40 @@ segments:
       - [0x2FC40, lib, libgultra_rom, xlitob]
       - [0x2FE90, lib, libgultra_rom, xldtob]
       - [0x30910, lib, libgultra_rom, ldiv]
-      - [0x30AD0, asm, libkmc/asin]
-      - [0x30C50, asm, libkmc/atan]
-      - [0x31090, asm, libkmc/atoi]
-      - [0x31150, asm, libkmc/memcmp]
-      - [0x31290, asm, libkmc/memmove]
-      - [0x314D0, asm, libkmc/rand]
-      - [0x31510, asm, libkmc/sqrt]
-      - [0x31730, asm, libkmc/strcat]
-      - [0x317E0, asm, libkmc/strncmp]
-      - [0x31940, asm, libkmc/mathexc]
-      - [0x319B0, asm, libkmc/llmath]
-      - [0x31FA0, asm, libkmc/matherr]
+      - [0x30AD0, c, libkmc/asin]
+      - [0x30C50, c, libkmc/atan]
+      - [0x31090, c, libkmc/atoi]
+      - [0x31150, c, libkmc/memcmp]
+      - [0x31290, c, libkmc/memmove]
+      - [0x314D0, c, libkmc/rand]
+      - [0x31510, c, libkmc/sqrt]
+      - [0x31730, c, libkmc/strcat]
+      - [0x317E0, c, libkmc/strncmp]
+      - [0x31940, c, libkmc/mathexc]
+      - [0x319B0, c, libkmc/llmath]
+      - [0x31FA0, c, libkmc/matherr]
       - [0x31FB0, bin, rspboot]
       - [0x32080, data]
       - [0x36390, data, 1060]
-      - [0x36440, data, 2DF0]
-      - [0x36460, data, 3D50]
+      - [0x36440, .data, 2DF0]
+      - [0x36460, .data, 3D50]
       - [0x37360, data, data]
-      - [0x37440, data, 7250]
-      - [0x37450, data, BEF0]
+      - [0x37440, .data, 7250]
+      - [0x37450, .data, BEF0]
       - [0x37480, data, C650]
-      - [0x37C30, data, 111A0]
-      - [0x37C40, data, 12260]
+      - [0x37C30, .data, 111A0]
+      - [0x37C40, .data, 12260]
       - [0x37C80, data, 12C70]
-      - [0x37CF0, data, 13230]
+      - [0x37CF0, .data, 13230]
       - [0x37D30, data, 13490]
-      - [0x37E20, data, 166B0]
-      - [0x37EE0, data, 19F50]
-      - [0x380F0, data, 1ADA0]
-      - [0x38110, data, 1B1A0]
-      - [0x38120, data, 1B2D0]
-      - [0x382B0, data, 1B890]
-      - [0x383B0, data, 1CB60]
-      - [0x383C0, data, 1D550]
+      - [0x37E20, .data, 166B0]
+      - [0x37EE0, .data, 19F50]
+      - [0x380F0, .data, 1ADA0]
+      - [0x38110, .data, 1B1A0]
+      - [0x38120, .data, 1B2D0]
+      - [0x382B0, .data, 1B890]
+      - [0x383B0, .data, 1CB60]
+      - [0x383C0, .data, 1D550]
       - [0x383D0, lib, libgultra_rom, rotate, .data]
       - [0x383E0, lib, libgultra_rom, rotaterpy, .data]
       - [0x383F0, lib, libgultra_rom, sins, .data]
@@ -319,26 +319,27 @@ segments:
       - [0x3A350, lib, libgultra_rom, contpfs, .data]
       - [0x3A360, data, libultra/contramread]
       - [0x3A370, lib, libgultra_rom, xlitob, .data]
-      - [0x3A3A0, data, libkmc/atan]
+      - [0x3A3A0, .data, libkmc/atan]
       - [0x3A5A0, data, libkmc/ctype]
       - [0x3A6A0, data]
       - [0x3B570, rodata, 1060]
-      - [0x3B648, rodata, 2DF0]
-      - [0x3B6A0, rodata, 53B0]
-      - [0x3B6B0, rodata, BEF0]
-      - [0x3B6D8, rodata, C650]
-      - [0x3B728, rodata, 111A0]
-      - [0x3B7E8, rodata, 12260]
+      - [0x3B648, .rodata, 2DF0]
+      - [0x3B678, .rodata, 51F0]
+      - [0x3B690, .rodata, 53B0]
+      - [0x3B6B0, .rodata, BEF0]
+      - [0x3B6C8, rodata, C650]
+      - [0x3B728, .rodata, 111A0]
+      - [0x3B7E0, .rodata, 12260]
       - [0x3B830, rodata, 12C70]
-      - [0x3B854, rodata, 13230]
+      - [0x3B854, .rodata, 13230]
       - [0x3B860, rodata, 13490]
-      - [0x3B870, rodata, 166B0]
-      - [0x3B950, rodata, 19F50]
-      - [0x3B960, rodata, 1B2D0]
-      - [0x3B990, rodata, 1B890]
-      - [0x3BA00, rodata, 1C980]
-      - [0x3BA10, rodata, 1CB60]
-      - [0x3BA50, rodata, 1DB90]
+      - [0x3B870, .rodata, 166B0]
+      - [0x3B950, .rodata, 19F50]
+      - [0x3B960, .rodata, 1B2D0]
+      - [0x3B990, .rodata, 1B890]
+      - [0x3BA00, .rodata, 1C980]
+      - [0x3BA10, .rodata, 1CB60]
+      - [0x3BA50, .rodata, 1DB90]
       - [0x3BA70, lib, libgultra_rom, cosf, .rodata]
       - [0x3BAD0, lib, libgultra_rom, lookat, .rodata]
       - [0x3BAF0, lib, libgultra_rom, lookatref, .rodata]
@@ -359,23 +360,23 @@ segments:
       - [0x3BEB0, lib, libgultra_rom, xprintf, .rodata]
       - [0x3C028, lib, libgultra_rom, devmgr, .rodata]
       - [0x3C050, lib, libgultra_rom, xldtob, .rodata]
-      - [0x3C0C0, rodata, libkmc/asin]
-      - [0x3C100, rodata, libkmc/atan]
-      - [0x3C160, rodata, libkmc/sqrt]
+      - [0x3C0C0, .rodata, libkmc/asin]
+      - [0x3C100, .rodata, libkmc/atan]
+      - [0x3C160, .rodata, libkmc/sqrt]
       - { type: bss, vram: 0x80060D80, name: 1060 }
       - { type: bss, vram: 0x80061890, name: 2DF0 }
-      - { type: bss, vram: 0x800618C0, name: 3D50 }
-      - { type: bss, vram: 0x800618D0, name: 4890 }
-      - { type: bss, vram: 0x800618E0, name: 4DC0 }
-      - { type: bss, vram: 0x80062900, name: 51F0 }
-      - { type: bss, vram: 0x80062950, name: 7250 }
-      - { type: bss, vram: 0x800639D0, name: 111A0 }
-      - { type: bss, vram: 0x800641F0, name: 12260 }
-      - { type: bss, vram: 0x80064200, name: 166B0 }
-      - { type: bss, vram: 0x80064270, name: 1A7A0 }
-      - { type: bss, vram: 0x800642C0, name: 1ADA0 }
-      - { type: bss, vram: 0x80064480, name: 1B060 }
-      - { type: bss, vram: 0x80064490, name: 1B1A0 }
+      - { type: .bss, vram: 0x800618C0, name: 3D50 }
+      - { type: .bss, vram: 0x800618D0, name: 4890 }
+      - { type: .bss, vram: 0x800618E0, name: 4DC0 }
+      - { type: .bss, vram: 0x80062900, name: 51F0 }
+      - { type: .bss, vram: 0x80062950, name: 7250 }
+      - { type: .bss, vram: 0x800639D0, name: 111A0 }
+      - { type: .bss, vram: 0x800641F0, name: 12260 }
+      - { type: .bss, vram: 0x80064200, name: 166B0 }
+      - { type: .bss, vram: 0x80064270, name: 1A7A0 }
+      - { type: .bss, vram: 0x800642C0, name: 1ADA0 }
+      - { type: .bss, vram: 0x80064480, name: 1B060 }
+      - { type: .bss, vram: 0x80064490, name: 1B1A0 }
       - { type: lib, vram: 0x800644A0, name: libgultra_rom, object: sprite, section: .bss }
       - { type: lib, vram: 0x800644B0, name: libgultra_rom, object: sptask, section: .bss }
       - { type: lib, vram: 0x800644F0, name: libgultra_rom, object: motor, section: .bss }
@@ -383,7 +384,7 @@ segments:
       - { type: lib, vram: 0x800657C0, name: libgultra_rom, object: vimgr, section: .bss }
       - { type: lib, vram: 0x800669E0, name: libgultra_rom, object: siacs, section: .bss }
       - { type: lib, vram: 0x800669F0, name: libgultra_rom, object: piacs, section: .bss }
-      - { type: bss, vram: 0x80066A00, name: libkmc/rand }
+      - { type: .bss, vram: 0x80066A00, name: libkmc/rand }
       - { type: bss, vram: 0x80066A10, name: 80066B30 }
 
   - name: fat
@@ -424,15 +425,15 @@ segments:
     subsegments:
       - [0x3C450, asm, gacode/3C570]
       - [0x3E220, asm, gacode/3E350]
-      - [0x473A0, asm, gacode/474E0]
+      - [0x473A0, c, gacode/474E0]
       - [0x4C420, asm, gacode/4C560]
       - [0x4D6E0, data, gacode/3C570]
       - [0x4D770, data, gacode/data]
-      - [0x569E0, data, gacode/474E0]
+      - [0x569E0, .data, gacode/474E0]
       - [0x56A00, data, gacode/4C560]
       - [0x56AE0, rodata, gacode/3C570]
       - [0x56AF0, rodata, gacode/3E350]
-      - [0x56D40, rodata, gacode/474E0]
+      - [0x56D40, .rodata, gacode/474E0]
       - [0x56E90, rodata, gacode/4C560]
       - { type: bss, vram: 0x8012CC90, name: gacode/4C560 }
       - { type: bss, vram: 0x8012CCA0 }
@@ -460,7 +461,7 @@ segments:
     symbol_name_format: $VRAM_$SEG
     bss_size: 0x2F0
     subsegments:
-      - [0x58E10, asm, gscode/58F40]
+      - [0x58E10, c, gscode/58F40]
       - [0x59360, asm, gscode/59490]
       - [0x599D0, asm, gscode/59B00]
       - [0x59EF0, asm, gscode/5A020]
@@ -472,7 +473,7 @@ segments:
       - [0x605C0, asm, gscode/605D0]
       - [0x61630, asm, gscode/61640]
       - [0x61C80, asm, gscode/61CA0]
-      - [0x62110, data, gscode/58F40]
+      - [0x62110, .data, gscode/58F40]
       - [0x62180, data, gscode/59490]
       - [0x62280, data, gscode/59B00]
       - [0x62310, data, gscode/5A020]
@@ -484,13 +485,13 @@ segments:
       - [0x66860, data, gscode/605D0]
       - [0x67000, data, gscode/61640]
       - [0x67220, data, gscode/61CA0]
-      - [0x67230, rodata, gscode/58F40]
+      - [0x67230, .rodata, gscode/58F40]
       - [0x67270, rodata, gscode/59490]
       - [0x672A0, rodata, gscode/5AD50]
       - [0x672E0, rodata, gscode/5E2B0]
       - [0x672F0, rodata, gscode/605D0]
       - [0x67330, rodata, gscode/61640]
-      - { type: bss, vram: 0x80120760, name: gscode/58F40 }
+      - { type: .bss, vram: 0x80120760, name: gscode/58F40 }
       - { type: bss, vram: 0x80120770, name: gscode/5AD50 }
       - { type: bss, vram: 0x80120780, name: gscode/5EC00 }
       - { type: bss, vram: 0x80120840, name: gscode/605D0 }
@@ -521,7 +522,7 @@ segments:
     symbol_name_format: $VRAM_$SEG
     subsegments:
       - [0x6A620, asm, pvcode/6A650]
-      - [0x6A910, asm, pvcode/6A940]
+      - [0x6A910, c, pvcode/6A940]
       - [0x6A920, data, pvcode/6A650]
       - [0x6BA10, rodata, pvcode/6A650]
 
@@ -549,14 +550,14 @@ segments:
     symbol_name_format: $VRAM_$SEG
     bss_size: 0x2B0
     subsegments:
-      - [0x6BE40, asm, opcode/6BE70]
-      - [0x6C370, asm, opcode/6C470]
+      - [0x6BE40, c, opcode/6BE70]
+      - [0x6C370, c, opcode/6C470]
       - [0x6CA40, asm, opcode/6CC50]
-      - [0x6D980, data, opcode/6C470]
+      - [0x6D980, .data, opcode/6C470]
       - [0x6D990, data, opcode/6CC50]
-      - [0x6DB80, rodata, opcode/6C470]
-      - { type: bss, vram: 0x80114010, name: opcode/6BE70 }
-      - { type: bss, vram: 0x80114020, name: opcode/6C470 }
+      - [0x6DB80, .rodata, opcode/6C470]
+      - { type: .bss, vram: 0x80114010, name: opcode/6BE70 }
+      - { type: .bss, vram: 0x80114020, name: opcode/6C470 }
       - { type: bss, vram: 0x80114030, name: opcode/6CC50 }
 
   - name: idx

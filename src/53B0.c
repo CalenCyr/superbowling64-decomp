@@ -477,6 +477,9 @@ Converts the model commands at gfx, in place, into the display list they stand f
 like the Gfx it becomes.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/53B0", Obj_ConvertModel);
+#else
 void Obj_ConvertModel( Gfx *gfx ) {
     u8 cmd[0x18];   /* a command, read with more bytes than it has */
     s32 end;
@@ -501,6 +504,7 @@ void Obj_ConvertModel( Gfx *gfx ) {
         }
     } while ( end != -1 );
 }
+#endif
 
 /*
 ================
@@ -543,6 +547,9 @@ cameras are manual, or for an object of another microcode); with flags & 0xC000 
 mirror images too, and with flags & 0x3000 its shadow, on the joint flags & 0xE00 picks.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/53B0", Obj_AddToDrawList);
+#else
 void Obj_AddToDrawList( sceneObject_t *obj ) {
     fileType1_t *model;
     fileType1Part_t *part;
@@ -635,6 +642,7 @@ void Obj_AddToDrawList( sceneObject_t *obj ) {
         Scene_AddToDrawList();
     }
 }
+#endif
 
 /*
 ================

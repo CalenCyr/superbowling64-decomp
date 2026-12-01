@@ -35,6 +35,9 @@ PROMPT_CHOICE2_H to PROMPT_CHOICE3 move a blinking cursor over the choices, save
 Returns TRUE in the frame it has closed, or once open in mode PROMPT_OPEN.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/12260", Save_ShowPrompt);
+#else
 s32 Save_ShowPrompt( s32 id, s32 mode ) {
     f32 scale;
     s32 x;
@@ -165,6 +168,7 @@ s32 Save_ShowPrompt( s32 id, s32 mode ) {
     }
     return done;
 }
+#endif
 
 /*
 ================
@@ -195,6 +199,9 @@ Controller Pak, prompts, writes the settings with their checksum, and reports th
 it is over, or when saving is off.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/12260", Save_SaveSettings);
+#else
 s32 Save_SaveSettings( void ) {
     u8 *bytes;
     s32 sum;
@@ -333,3 +340,4 @@ s32 Save_SaveSettings( void ) {
     }
     return TRUE;
 }
+#endif

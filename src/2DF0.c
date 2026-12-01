@@ -95,6 +95,9 @@ zone and as D-pad bits, and D-pad presses that repeat every 4 frames once held f
 the two ports.
 ================
 */
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/2DF0", Cont_ReadPads);
+#else
 void Cont_ReadPads( void ) {
     s32 i;
     OSContPad *pad;
@@ -198,6 +201,7 @@ void Cont_ReadPads( void ) {
         }
     }
 }
+#endif
 
 /*
 ================
@@ -324,5 +328,8 @@ void Cont_Thread( void *arg ) {
 }
 
 // TODO(identity): 8 bytes of zeros after Cont_Thread's jump table in this unit's .rodata that no instruction
-// references (53B0's .rodata starts after them); what the original compiled them from is unknown.
+// references (53B0's .rodata starts after them); what the original compiled them from is unknown. JP has none
+// there: its 51F0 .rodata (Mem_Alloc's assert strings) follows the jump table instead.
+#if !VERSION_JP
 INCLUDE_RODATA("asm/nonmatchings/2DF0", D_800603B8);
+#endif
