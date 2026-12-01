@@ -94,7 +94,7 @@ against the AI queue (`Snd_NextFrameSize`).
 
 | item | measurement |
 |---|---|
-| fixed RAM addresses | `RAM_END` 0x80400000, `HEAP_START` 0x80150000, `SCHED_FRAMEBUFFER( i )`, `HEAP_END`, `scene_depthBuffer` 0x80000400 (`include/boot.h`); `main` clears RAM from `boot_staticFile` to `RAM_END` with `memset` |
+| fixed RAM addresses | `RAM_END` 0x80400000, `HEAP_START` 0x80150000, `SCHED_FRAMEBUFFER( i )`, `HEAP_END`, `scene_depthBuffer` 0x80000400 (`include/boot.h`); `main` clears RAM from `knstatic_VRAM` to `RAM_END` with `memset` |
 | other numeric addresses in C | none: `make shift-test` reports `SHIFT OK`, so every other reference is a symbol |
 | ROM addresses | linker symbols `*_ROM_START`/`*_ROM_END` (10 uses); file table entries hold ROM start and end; wave tables hold ROM sample addresses (`Snd_RelocateWaveBank` adds `romBase` unless the top byte is 0xFF) |
 | overlays | 7 overlays at one address; 247 overlay functions; no duplicate global symbol names across all game objects; `Game_Thread` calls the overlay's entry at the slot address |
@@ -174,7 +174,7 @@ does today.
   first-fit allocator over that arena.
 - **The framebuffers and the depth buffer** become renderer targets. `sched_framebuffers[i]` hold opaque handles,
   and `Dbg_ScreenShot` reads back through `hal_gfx_read_pixels`.
-- **The boot `memset`** from `boot_staticFile` to `RAM_END` becomes zeroing of the static regions that it covered
+- **The boot `memset`** from `knstatic_VRAM` to `RAM_END` becomes zeroing of the static regions that it covered
   (the file table, `KNSTATICSYS`, the RDP FIFO, the overlay sections). The host already zeroes bss.
 - **`osVirtualToPhysical` (21 sites), the cache calls (22) and `K0_TO_PHYS`** become identity or no-ops. The
   renderer and the audio code take host pointers directly.

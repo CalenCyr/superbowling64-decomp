@@ -17,7 +17,7 @@ and the game only takes their addresses for its tasks and gSPLoadUcodeL.
 
 /* the KNSTATICSYS file as main reads it (0x100 bytes, big-endian), and the objects inside it that the game names,
    built from it by Port_ConvertStaticFile in host order, with 16-byte Gfx */
-u8 boot_staticFile[KNSTATIC_SIZE] __attribute__(( aligned( 16 ) ));
+u8 knstatic_VRAM[KNSTATIC_SIZE] __attribute__(( aligned( 16 ) ));
 Vp scene_viewport;
 Gfx scene_rspInitDl[( KNSTATIC_RDPINIT - KNSTATIC_RSPINIT ) / 8];
 Gfx scene_rdpInitDl[( KNSTATIC_SIZE - KNSTATIC_RDPINIT ) / 8];
@@ -49,7 +49,7 @@ long long int gspL3DEX2_fifoTextStart[1], gspL3DEX2_fifoDataStart[1];
 long long int aspMainTextStart[1], aspMainDataStart[1];
 
 void Port_ClearStaticRam( void ) {
-    __builtin_memset( boot_staticFile, 0, sizeof( boot_staticFile ) );
+    __builtin_memset( knstatic_VRAM, 0, sizeof( knstatic_VRAM ) );
     __builtin_memset( sched_rdpFifo, 0, sizeof( sched_rdpFifo ) );
     __builtin_memset( port_ram, 0, sizeof( port_ram ) );
 }
@@ -78,8 +78,8 @@ static void Hal_ConvertStaticList( Gfx *list, u32 start, u32 end ) {
     u32 off;
 
     for ( off = start; off < end; off += 8, list++ ) {
-        u32 w0 = Hal_MemBe32( boot_staticFile + off );
-        u32 w1 = Hal_MemBe32( boot_staticFile + off + 4 );
+        u32 w0 = Hal_MemBe32( knstatic_VRAM + off );
+        u32 w1 = Hal_MemBe32( knstatic_VRAM + off + 4 );
 
         list->words.w0 = w0;
         list->words.w1 = w1;
@@ -106,7 +106,7 @@ void Port_ConvertStaticFile( void ) {
     s32 i;
 
     for ( i = 0; i < 4; i++ ) {
-        const u8 *p = boot_staticFile + KNSTATIC_VIEWPORT + i * 2;
+        const u8 *p = knstatic_VRAM + KNSTATIC_VIEWPORT + i * 2;
 
         scene_viewport.vp.vscale[i] = (s16)( ( p[0] << 8 ) | p[1] );
         scene_viewport.vp.vtrans[i] = (s16)( ( p[8] << 8 ) | p[9] );

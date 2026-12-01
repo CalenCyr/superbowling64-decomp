@@ -150,7 +150,7 @@ typedef struct {
 
 #define FILE3_IMAGE         2       /* fileType3_disk_t.flags: offImage is a background image */
 
-/* ===== KNSTATICSYS (main's boot load into boot_staticFile) ===== */
+/* ===== KNSTATICSYS (main's boot load into knstatic_VRAM) ===== */
 
 #define KNSTATIC_VRAM       0x8010A250  /* where the N64 loads it: the address its G_MOVEMEM command names */
 #define KNSTATIC_SIZE       0x100

@@ -25,11 +25,11 @@ _Static_assert( __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "contMsg_t's code is 
 #define PORT_RAM_SIZE           ( 2 * PORT_RETAIL_HEAP_SIZE + 3 * 320 * 240 * 2 )
 extern u8 port_ram[PORT_RAM_SIZE];
 
-/* main's boot memset, from boot_staticFile to the end of RDRAM: clears what it covered (KNSTATICSYS, the RDP
+/* main's boot memset, from knstatic_VRAM to the end of RDRAM: clears what it covered (KNSTATICSYS, the RDP
    FIFO, the heap and the framebuffers; the overlays' sections start cleared and are reset at each scene start) */
 void Port_ClearStaticRam( void );
 
-/* main's load of KNSTATICSYS into boot_staticFile: builds scene_viewport, scene_rspInitDl and scene_rdpInitDl from
+/* main's load of KNSTATICSYS into knstatic_VRAM: builds scene_viewport, scene_rspInitDl and scene_rdpInitDl from
    it (native Vp and Gfx; its one address, the viewport's, becomes &scene_viewport) */
 void Port_ConvertStaticFile( void );
 
