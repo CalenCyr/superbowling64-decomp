@@ -12,6 +12,7 @@
 #include "heap.h"
 #include "input.h"
 #include "libc.h"
+#include "files.h"
 
 /* ===== State ===== */
 
@@ -216,7 +217,7 @@ void Cam_UpdateAndAdvance( sceneCamera_t *cam ) {
 Draw_RoundedBox
 
 Draws a translucent box of w by h pixels at (x, y) in colour (r, g, b, a), with rounded corners 8 pixels
-outside it: one 16 by 16 intensity image (file 0xB33) drawn in four quadrants, each mirrored away from the box.
+outside it: one 16 by 16 intensity image (file FILE_IMG_BOX_CORNER) drawn in four quadrants, each mirrored away from the box.
 ================
 */
 #if VERSION_JP
@@ -224,8 +225,8 @@ INCLUDE_ASM("asm/nonmatchings/7250", Draw_RoundedBox);
 #else
 void Draw_RoundedBox( s16 x, s16 y, u16 w, u16 h, u8 r, u8 g, u8 b, u8 a ) {
     draw_rdpMode = DRAW2D_FILL;
-    if ( cache_files[0xB33].refCount == 0 ) {
-        Cache_GetFile( 0xB33, FILE_RAW );
+    if ( cache_files[FILE_IMG_BOX_CORNER].refCount == 0 ) {
+        Cache_GetFile( FILE_IMG_BOX_CORNER, FILE_RAW );
     }
     gDPSetCycleType( game_gfx++, G_CYC_1CYCLE );
     gDPSetRenderMode( game_gfx++, G_RM_XLU_SURF, G_RM_XLU_SURF2 );
@@ -233,7 +234,7 @@ void Draw_RoundedBox( s16 x, s16 y, u16 w, u16 h, u8 r, u8 g, u8 b, u8 a ) {
                        PRIMITIVE, 0 );
     gDPSetTextureLUT( game_gfx++, G_TT_NONE );
     gDPSetPrimColor( game_gfx++, 0, 0, r, g, b, a );
-    gDPLoadTextureBlock_4b( game_gfx++, ( (fileImage_t *)cache_files[0xB33].data )->data + CI4_PALETTE_SIZE,
+    gDPLoadTextureBlock_4b( game_gfx++, ( (fileImage_t *)cache_files[FILE_IMG_BOX_CORNER].data )->data + CI4_PALETTE_SIZE,
                             G_IM_FMT_I, 16, 16, 0, G_TX_CLAMP, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
                             G_TX_NOLOD );
     gSPTextureRectangle( game_gfx++, ( x - 8 ) << 2, ( y - 8 ) << 2, ( x + w ) << 2, ( y + h ) << 2,

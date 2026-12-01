@@ -3,28 +3,29 @@
 #include "common.h"
 #include "libultra.h"
 #include "gscode/gscode.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
 /* the second three-choice menu; [5]: its title */
 static menuItem_t gs_teamSizeMenu[10] = {
-    { -1, 0x85B, 0, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 64, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 128, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 192, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 256, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x863, 72, 12, 0xFF, SLIDE_LEFT },
-    { 0, 0x995, 40, 56, 0xFF, SLIDE_LEFT },
-    { 1, 0x983, 184, 56, 0xFF, SLIDE_RIGHT },
-    { 2, 0x9BE, 112, 144, 0xFF, SLIDE_BOTTOM },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 0, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 64, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 128, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 192, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 256, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_TEAM_SIZE_MENU_0, 72, 12, 0xFF, SLIDE_LEFT },
+    { 0, FILE_IMG_GS_TEAM_SIZE_MENU_1, 40, 56, 0xFF, SLIDE_LEFT },
+    { 1, FILE_IMG_GS_TEAM_SIZE_MENU_2, 184, 56, 0xFF, SLIDE_RIGHT },
+    { 2, FILE_IMG_GS_TEAM_SIZE_MENU_3, 112, 144, 0xFF, SLIDE_BOTTOM },
     { -1, MENU_END, 0, 0, 0xFF, SLIDE_NONE },
 };
 
 /* per choice: images of its blink */
 static s16 gs_teamSizeBlink[3][6] = {
-    { 0x995, 0x994, 0x993, 0x992, 0x991, 0x990 },
-    { 0x983, 0x982, 0x981, 0x980, 0x97F, 0x97E },
-    { 0x9BE, 0x9BD, 0x9BC, 0x9BB, 0x9BA, 0x9B9 },
+    { FILE_IMG_GS_TEAM_SIZE_MENU_1, FILE_IMG_GS_TEAM_SIZE_BLINK_0, FILE_IMG_GS_TEAM_SIZE_BLINK_1, FILE_IMG_GS_TEAM_SIZE_BLINK_2, FILE_IMG_GS_TEAM_SIZE_BLINK_3, FILE_IMG_GS_TEAM_SIZE_BLINK_4 },
+    { FILE_IMG_GS_TEAM_SIZE_MENU_2, FILE_IMG_GS_TEAM_SIZE_BLINK_5, FILE_IMG_GS_TEAM_SIZE_BLINK_6, FILE_IMG_GS_TEAM_SIZE_BLINK_7, FILE_IMG_GS_TEAM_SIZE_BLINK_8, FILE_IMG_GS_TEAM_SIZE_BLINK_9 },
+    { FILE_IMG_GS_TEAM_SIZE_MENU_3, FILE_IMG_GS_TEAM_SIZE_BLINK_10, FILE_IMG_GS_TEAM_SIZE_BLINK_11, FILE_IMG_GS_TEAM_SIZE_BLINK_12, FILE_IMG_GS_TEAM_SIZE_BLINK_13, FILE_IMG_GS_TEAM_SIZE_BLINK_14 },
 };
 
 static u8 gs_teamSizeSlide = 30; /* slide step of the second three-choice menu */
@@ -72,7 +73,7 @@ s32 GS_TeamSizeMenu( void ) {
     }
 
     Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
-    Draw_Image( 0xA58, 0, 0 );
+    Draw_Image( FILE_IMG_CA_CACHE_FRAME, 0, 0 );
     Menu_SetItem( gs_teamSizeMenu, 0, gs_teamSizeBlink[0][0], MENU_NONE, MENU_NONE, MENU_NONE );
     Menu_SetItem( gs_teamSizeMenu, 1, gs_teamSizeBlink[1][0], MENU_NONE, MENU_NONE, MENU_NONE );
     Menu_SetItem( gs_teamSizeMenu, 2, gs_teamSizeBlink[2][0], MENU_NONE, MENU_NONE, MENU_NONE );

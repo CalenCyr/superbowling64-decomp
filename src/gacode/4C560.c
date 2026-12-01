@@ -4,29 +4,30 @@
 #include "libultra.h"
 #include "ground.h"
 #include "gacode/gacode.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
 static s32 ga_sceneryStarted = 0;
 static s32 ga_frameCount = 0;          /* frame counter */
 /* image files of GA_AnimateTextures's animated palettes, by animation frame */
-static u16 ga_animImages1663[11] = { 0x0932, 0x0933, 0x0936, 0x0936, 0x0935, 0x0934, 0x0932, 0x0933, 0x0932, 0x0933, 0x0932 };
-static u16 ga_animImages1664[11] = { 0x092E, 0x092F, 0x0931, 0x0930, 0x092E, 0x092E, 0x092E, 0x092F, 0x092E, 0x092F, 0x092E };
-static u16 ga_animImages1496[2] = { 0x0A89, 0x0A88 };
-static u16 ga_animImages1528[2] = { 0x0A87, 0x0A86 };
-static u16 ga_animImages1529[2] = { 0x0A85, 0x0A84 };
-static u16 ga_animImages1648[9] = { 0x085A, 0x0859, 0x0858, 0x0857, 0x0856, 0x0857, 0x0856, 0x0857, 0x0856 };
+static u16 ga_animImages1663[11] = { FILE_IMG_GA_ANIM1663_0, FILE_IMG_GA_ANIM1663_1, FILE_IMG_GA_ANIM1663_2, FILE_IMG_GA_ANIM1663_2, FILE_IMG_GA_ANIM1663_3, FILE_IMG_GA_ANIM1663_4, FILE_IMG_GA_ANIM1663_0, FILE_IMG_GA_ANIM1663_1, FILE_IMG_GA_ANIM1663_0, FILE_IMG_GA_ANIM1663_1, FILE_IMG_GA_ANIM1663_0 };
+static u16 ga_animImages1664[11] = { FILE_IMG_GA_ANIM1664_0, FILE_IMG_GA_ANIM1664_1, FILE_IMG_GA_ANIM1664_2, FILE_IMG_GA_ANIM1664_3, FILE_IMG_GA_ANIM1664_0, FILE_IMG_GA_ANIM1664_0, FILE_IMG_GA_ANIM1664_0, FILE_IMG_GA_ANIM1664_1, FILE_IMG_GA_ANIM1664_0, FILE_IMG_GA_ANIM1664_1, FILE_IMG_GA_ANIM1664_0 };
+static u16 ga_animImages1496[2] = { FILE_IMG_GA_ANIM1496_0, FILE_IMG_GA_ANIM1496_1 };
+static u16 ga_animImages1528[2] = { FILE_IMG_GA_ANIM1528_0, FILE_IMG_GA_ANIM1528_1 };
+static u16 ga_animImages1529[2] = { FILE_IMG_GA_ANIM1529_0, FILE_IMG_GA_ANIM1529_1 };
+static u16 ga_animImages1648[9] = { FILE_IMG_GA_ANIM1648_0, FILE_IMG_GA_ANIM1648_1, FILE_IMG_GA_ANIM1648_2, FILE_IMG_GA_ANIM1648_3, FILE_IMG_GA_ANIM1648_4, FILE_IMG_GA_ANIM1648_3, FILE_IMG_GA_ANIM1648_4, FILE_IMG_GA_ANIM1648_3, FILE_IMG_GA_ANIM1648_4 };
 /* image files of GA_FlickerLight's four palette slots, by brightness step */
-static u16 ga_flickerImages1904[4] = { 0x08F9, 0x08FA, 0x08FB, 0x08FC };
-static u16 ga_flickerImages1905[4] = { 0x08F1, 0x08F2, 0x08F3, 0x08F4 };
-static u16 ga_flickerImages1903[4] = { 0x084D, 0x084E, 0x084F, 0x0850 };
-static u16 ga_flickerImages1906[4] = { 0x08F5, 0x08F6, 0x08F7, 0x08F8 };
-/* Unreferenced; 0x765 is in the range of the resource indices the unit patches (1905, 1906). */
-static u16 D_8012C998_gacode[2] = { 0x0000, 0x0765 };
+static u16 ga_flickerImages1904[4] = { FILE_IMG_GA_FLICKER1904_0, FILE_IMG_GA_FLICKER1904_1, FILE_IMG_GA_FLICKER1904_2, FILE_IMG_GA_FLICKER1904_3 };
+static u16 ga_flickerImages1905[4] = { FILE_IMG_GA_FLICKER1905_0, FILE_IMG_GA_FLICKER1905_1, FILE_IMG_GA_FLICKER1905_2, FILE_IMG_GA_FLICKER1905_3 };
+static u16 ga_flickerImages1903[4] = { FILE_IMG_GA_FLICKER1903_0, FILE_IMG_GA_FLICKER1903_1, FILE_IMG_GA_FLICKER1903_2, FILE_IMG_GA_FLICKER1903_3 };
+static u16 ga_flickerImages1906[4] = { FILE_IMG_GA_FLICKER1906_0, FILE_IMG_GA_FLICKER1906_1, FILE_IMG_GA_FLICKER1906_2, FILE_IMG_GA_FLICKER1906_3 };
+/* Unreferenced; FILE_MTL_GA_UNUSED is in the range of the resource indices the unit patches (1905, 1906). */
+static u16 D_8012C998_gacode[2] = { 0x0000, FILE_MTL_GA_UNUSED };
 static u16 ga_flickerTimer = 1;         /* frames to the next flicker of GA_FlickerLight */
 /* image files of GA_LoadLanePalettes, by its index */
 static u16 ga_lanePaletteImages[11][4] = {
-    { 0x0B55, 0x0B57, 0x0B56, 0x0B57 },
+    { FILE_IMG_GA_LANE_PALETTE_0, FILE_IMG_GA_LANE_PALETTE_1, 0x0B56, FILE_IMG_GA_LANE_PALETTE_1 },
     { 0x0B52, 0x0B54, 0x0B53, 0x0B54 },
     { 0x0B4F, 0x0B51, 0x0B50, 0x0B51 },
     { 0x0B4C, 0x0B4E, 0x0B4D, 0x0B4E },

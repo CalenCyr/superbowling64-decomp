@@ -3,6 +3,7 @@
 #include "common.h"
 #include "libultra.h"
 #include "gscode/gscode.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
@@ -13,7 +14,7 @@ static f32 gs_teamModelScales[8] = {
 
 /* per character: file of its model */
 static s16 gs_teamModelFiles[8] = {
-    0x462, 0x4E0, 0x6DC, 0x5BE, 0x13A, 0x2AA, 0x590, 0x238,
+    FILE_MDL_CA_SCENE_PARAMS, FILE_MDL_GA_CHARACTER_0, FILE_MDL_GA_CHARACTER_1, FILE_MDL_GA_CHARACTER_2, FILE_MDL_GA_CHARACTER_3, FILE_MDL_GA_CHARACTER_4, FILE_MDL_GA_CHARACTER_5, FILE_MDL_GA_CHARACTER_6,
 };
 
 /* per character: file of its animation */
@@ -34,52 +35,52 @@ static objParams_t gs_teamScene[] = {
 /* the team select: ids 0-7 the characters, 8-11 the players' names, 12-15 the titles, 16-19 the players' cursors;
    [5]: its title */
 static menuItem_t gs_teamItems[28] = {
-    { -1, 0x85B, 0, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 64, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 128, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 192, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 256, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x8A6, 32, 12, 0xFF, SLIDE_LEFT },
-    { -1, 0x8D2, 20, 48, 153, SLIDE_LEFT },
-    { 12, 0x8A9, 196, 48, 153, SLIDE_RIGHT },
-    { 13, 0x8D1, 40, 44, 153, SLIDE_LEFT },
-    { 14, 0x8A8, 120, 112, 153, SLIDE_RIGHT },
-    { 15, 0x8B7, 80, 164, 0xFF, SLIDE_BOTTOM },
-    { 16, 0x8AD, 130, 52, 0xFF, SLIDE_BOTTOM },
-    { 17, 0x8AC, 130, 68, 0xFF, SLIDE_BOTTOM },
-    { 18, 0x8AB, 130, 122, 0xFF, SLIDE_BOTTOM },
-    { 19, 0x8AA, 130, 138, 0xFF, SLIDE_BOTTOM },
-    { 0, 0x8C2, 32, 188, 0xFF, SLIDE_BOTTOM },
-    { 1, 0x8C5, 64, 188, 0xFF, SLIDE_BOTTOM },
-    { 2, 0x8BE, 96, 188, 0xFF, SLIDE_BOTTOM },
-    { 3, 0x8C3, 128, 188, 0xFF, SLIDE_BOTTOM },
-    { 4, 0x8BF, 160, 188, 0xFF, SLIDE_BOTTOM },
-    { 5, 0x8C4, 192, 188, 0xFF, SLIDE_BOTTOM },
-    { 6, 0x8C1, 224, 188, 0xFF, SLIDE_BOTTOM },
-    { 7, 0x8C0, 256, 188, 0xFF, SLIDE_BOTTOM },
-    { 8, 0x8C9, 32, 180, 0xFF, SLIDE_BOTTOM },
-    { 9, 0x8C8, 64, 180, 0xFF, SLIDE_BOTTOM },
-    { 10, 0x8C7, 96, 188, 0xFF, SLIDE_BOTTOM },
-    { 11, 0x8C6, 128, 188, 0xFF, SLIDE_BOTTOM },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 0, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 64, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 128, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 192, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 256, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_TEAM_ITEMS_0, 32, 12, 0xFF, SLIDE_LEFT },
+    { -1, FILE_IMG_GS_TEAM_ITEMS_1, 20, 48, 153, SLIDE_LEFT },
+    { 12, FILE_IMG_GS_TEAM_ITEMS_2, 196, 48, 153, SLIDE_RIGHT },
+    { 13, FILE_IMG_GS_TEAM_ITEMS_3, 40, 44, 153, SLIDE_LEFT },
+    { 14, FILE_IMG_GS_TEAM_ITEMS_4, 120, 112, 153, SLIDE_RIGHT },
+    { 15, FILE_IMG_GS_TEAM_ITEMS_5, 80, 164, 0xFF, SLIDE_BOTTOM },
+    { 16, FILE_IMG_GS_TEAM_ITEMS_6, 130, 52, 0xFF, SLIDE_BOTTOM },
+    { 17, FILE_IMG_GS_TEAM_ITEMS_7, 130, 68, 0xFF, SLIDE_BOTTOM },
+    { 18, FILE_IMG_GS_TEAM_ITEMS_8, 130, 122, 0xFF, SLIDE_BOTTOM },
+    { 19, FILE_IMG_GS_TEAM_ITEMS_9, 130, 138, 0xFF, SLIDE_BOTTOM },
+    { 0, FILE_IMG_GS_TEAM_ITEMS_10, 32, 188, 0xFF, SLIDE_BOTTOM },
+    { 1, FILE_IMG_GS_TEAM_ITEMS_11, 64, 188, 0xFF, SLIDE_BOTTOM },
+    { 2, FILE_IMG_GS_TEAM_ITEMS_12, 96, 188, 0xFF, SLIDE_BOTTOM },
+    { 3, FILE_IMG_GS_TEAM_ITEMS_13, 128, 188, 0xFF, SLIDE_BOTTOM },
+    { 4, FILE_IMG_GS_TEAM_ITEMS_14, 160, 188, 0xFF, SLIDE_BOTTOM },
+    { 5, FILE_IMG_GS_TEAM_ITEMS_15, 192, 188, 0xFF, SLIDE_BOTTOM },
+    { 6, FILE_IMG_GS_TEAM_ITEMS_16, 224, 188, 0xFF, SLIDE_BOTTOM },
+    { 7, FILE_IMG_GS_TEAM_ITEMS_17, 256, 188, 0xFF, SLIDE_BOTTOM },
+    { 8, FILE_IMG_GS_TEAM_ITEMS_18, 32, 180, 0xFF, SLIDE_BOTTOM },
+    { 9, FILE_IMG_GS_TEAM_ITEMS_19, 64, 180, 0xFF, SLIDE_BOTTOM },
+    { 10, FILE_IMG_GS_TEAM_ITEMS_20, 96, 188, 0xFF, SLIDE_BOTTOM },
+    { 11, FILE_IMG_GS_TEAM_ITEMS_21, 128, 188, 0xFF, SLIDE_BOTTOM },
     { -1, MENU_END, 0, 0, 0xFF, SLIDE_NONE },
 };
 
 /* the players' character names: ids 24-27 and 28-31 */
 static menuItem_t gs_teamNameItems[9] = {
-    { 24, 0xA5D, 28, 132, 0xFF, SLIDE_NONE },
-    { 28, 0xA68, 28, 140, 0xFF, SLIDE_NONE },
-    { 25, 0xA5D, 28, 132, 0xFF, SLIDE_NONE },
-    { 29, 0xA68, 28, 140, 0xFF, SLIDE_NONE },
-    { 26, 0xA5D, 28, 132, 0xFF, SLIDE_NONE },
-    { 30, 0xA68, 28, 140, 0xFF, SLIDE_NONE },
-    { 27, 0xA5D, 28, 132, 0xFF, SLIDE_NONE },
-    { 31, 0xA68, 28, 140, 0xFF, SLIDE_NONE },
+    { 24, FILE_IMG_GS_TEAM_NAME_ITEMS_0, 28, 132, 0xFF, SLIDE_NONE },
+    { 28, FILE_IMG_GS_TEAM_NAME_ITEMS_1, 28, 140, 0xFF, SLIDE_NONE },
+    { 25, FILE_IMG_GS_TEAM_NAME_ITEMS_0, 28, 132, 0xFF, SLIDE_NONE },
+    { 29, FILE_IMG_GS_TEAM_NAME_ITEMS_1, 28, 140, 0xFF, SLIDE_NONE },
+    { 26, FILE_IMG_GS_TEAM_NAME_ITEMS_2, 28, 132, 0xFF, SLIDE_NONE },
+    { 30, FILE_IMG_GS_TEAM_NAME_ITEMS_3, 28, 140, 0xFF, SLIDE_NONE },
+    { 27, FILE_IMG_GS_TEAM_NAME_ITEMS_2, 28, 132, 0xFF, SLIDE_NONE },
+    { 31, FILE_IMG_GS_TEAM_NAME_ITEMS_3, 28, 140, 0xFF, SLIDE_NONE },
     { -1, MENU_END, 0, 0, 0xFF, SLIDE_NONE },
 };
 
 /* per character: image of the second line of its name */
 static s16 gs_nameLine2Images[8] = {
-    0xA61, 0xA62, 0xA62, 0xA68, 0xA5F, 0xA5E, 0xA64, 0xA61,
+    FILE_IMG_GS_NAME_LINE2_0, FILE_IMG_GS_NAME_LINE2_1, FILE_IMG_GS_NAME_LINE2_1, FILE_IMG_GS_TEAM_NAME_ITEMS_3, FILE_IMG_GS_NAME_LINE2_2, FILE_IMG_GS_NAME_LINE2_3, FILE_IMG_GS_NAME_LINE2_4, FILE_IMG_GS_NAME_LINE2_0,
 };
 
 /* per character: image of the first line of its name */
@@ -99,7 +100,7 @@ static s16 gs_cursorX[8] = {
 
 /* per character: image of a player's cursor on it */
 static s16 gs_cursorImages[8] = {
-    0x8B3, 0x8B6, 0x8AF, 0x8B4, 0x8B0, 0x8B5, 0x8B2, 0x8B1,
+    FILE_IMG_GS_CURSOR_0, FILE_IMG_GS_CURSOR_1, FILE_IMG_GS_CURSOR_2, FILE_IMG_GS_CURSOR_3, FILE_IMG_GS_CURSOR_4, FILE_IMG_GS_CURSOR_5, FILE_IMG_GS_CURSOR_6, FILE_IMG_GS_CURSOR_7,
 };
 
 /* per bar of a character's figures: its colour */
@@ -207,8 +208,8 @@ s32 GS_TeamSelect( void ) {
         for ( i = 0; i < game_numPlayers; i++ ) {
             slots[0][i] = i;
         }
-        Menu_SetItem( gs_teamItems, 12, 0x8CF, MENU_NONE, MENU_NONE, MENU_NONE );
-        Menu_SetItem( gs_teamItems, 13, 0x8D0, 0x78, 0x30, MENU_NONE );
+        Menu_SetItem( gs_teamItems, 12, FILE_IMG_GS_TEAM_SELECT_0, MENU_NONE, MENU_NONE, MENU_NONE );
+        Menu_SetItem( gs_teamItems, 13, FILE_IMG_GS_TEAM_SELECT_1, 0x78, 0x30, MENU_NONE );
         Menu_SetItem( gs_teamItems, 14, MENU_NONE, MENU_NONE, MENU_NONE, 0 );
         Menu_SetItem( gs_teamItems, 15, MENU_NONE, MENU_NONE, MENU_NONE, 0 );
         switch ( game_numPlayers ) {
@@ -238,9 +239,9 @@ s32 GS_TeamSelect( void ) {
             break;
         }
     } else {
-        Menu_SetItem( gs_teamItems, 12, 0x8A9, MENU_NONE, MENU_NONE, MENU_NONE );
-        Menu_SetItem( gs_teamItems, 13, 0x8D1, 0x28, 0x2C, MENU_NONE );
-        Menu_SetItem( gs_teamItems, 14, 0x8A8, MENU_NONE, MENU_NONE, 0x99 );
+        Menu_SetItem( gs_teamItems, 12, FILE_IMG_GS_TEAM_ITEMS_2, MENU_NONE, MENU_NONE, MENU_NONE );
+        Menu_SetItem( gs_teamItems, 13, FILE_IMG_GS_TEAM_ITEMS_3, 0x28, 0x2C, MENU_NONE );
+        Menu_SetItem( gs_teamItems, 14, FILE_IMG_GS_TEAM_ITEMS_4, MENU_NONE, MENU_NONE, 0x99 );
         Menu_SetItem( gs_teamItems, 15, MENU_NONE, MENU_NONE, MENU_NONE, 0xFF );
         switch ( game_numPlayers ) {
         case 2:
@@ -548,11 +549,11 @@ s32 GS_TeamSelect( void ) {
         if ( ( unlocked >> i ) & 1 ) {
             Menu_SetItem( gs_teamItems, i, gs_teamPortraits[i], MENU_NONE, MENU_NONE, MENU_NONE );
         } else {
-            Menu_SetItem( gs_teamItems, i, 0x8BC, MENU_NONE, MENU_NONE, MENU_NONE );
+            Menu_SetItem( gs_teamItems, i, FILE_IMG_GS_TEAM_SELECT_2, MENU_NONE, MENU_NONE, MENU_NONE );
         }
     }
     Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
-    Draw_Image( 0xA58, 0, 0 );
+    Draw_Image( FILE_IMG_CA_CACHE_FRAME, 0, 0 );
     Menu_DrawItems( gs_teamItems, gs_teamSlideStep );
     /* an empty loop: retail still counts it out */
     for ( i = 0; i < 4; i++ ) {
@@ -650,7 +651,7 @@ s32 GS_TeamSelect( void ) {
             }
             Obj_FreeAll();
             gs_teamPhase = 0;
-            Cache_FreeBelow( 0x825 );
+            Cache_FreeBelow( FILE_CAM_GS_CHARACTER_SELECT );
             gs_teamPlayer[0] = gs_teamPlayer[1] = 0;
             if ( gs_teamChoice == CHOICE_TAKEN ) {
                 gs_teamChoice = CHOICE_IN;

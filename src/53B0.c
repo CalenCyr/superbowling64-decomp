@@ -19,6 +19,7 @@
 extern s8 sched_bufferIndex;
 #include "sprite.h"
 #include "dbgtext.h"
+#include "files.h"
 
 /*
 ================
@@ -613,12 +614,12 @@ void Obj_AddToDrawList( sceneObject_t *obj ) {
         }
     }
     if ( obj->flags & 0x3000 ) {
-        Cache_GetFile( 0x6E1, FILE_TYPE1 );
+        Cache_GetFile( FILE_MDL_OBJ_ADD_TO_DRAW_LIST, FILE_TYPE1 );
         scene_addSurface = 2;
         scene_addLayer = 0;
         scene_addNoZBuffer = FALSE;
         scene_addTwoCycle = TRUE;
-        scene_addMaterial = 0x6E0;
+        scene_addMaterial = FILE_MTL_OBJ_ADD_TO_DRAW_LIST;
         scene_addByMaterial = TRUE;
         scene_addMesh = ( obj->flags >> 12 ) | 0x6DC;
         switch ( obj->flags & 0xE00 ) {

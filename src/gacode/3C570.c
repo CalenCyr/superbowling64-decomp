@@ -6,6 +6,7 @@
 #include "archive.h"
 #include "input.h"
 #include "gacode/gacode.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
@@ -15,21 +16,21 @@ static u8 ga_gameDone = 0;      /* what the main loop state returned: nonzero, t
 static u8 ga_leaveGame = 0;     /* what the pause menu's state returned: nonzero, leave the game */
 /* the pause menu's pages (GA_PageBrowser) */
 static gaMenuPage_t ga_menuPages[15] = {
-    { 0x6E, 0, 5, 0x970, 1, -1 },
-    { 0x66, -1, 0, 0x96F, 0, -1 },
-    { 0x4E, -1, 0, 0x96E, 0, -1 },
-    { 0x4E, 0, 3, 0x96D, 6, 0 },
-    { 0x8E, -1, 0, 0x965, 13, -1 },
-    { 0x5E, -1, 0, 0x963, 14, -1 },
-    { 0x3E, -1, 0, 0x96C, 9, -1 },
-    { 0x3E, -1, 0, 0x96A, 10, -1 },
-    { 0x7E, -1, 0, 0x967, 12, -1 },
-    { 0x76, -1, 0, 0x96B, 3, -1 },
-    { 0x76, -1, 0, 0x969, 11, -1 },
-    { 0x4E, -1, 0, 0x968, 3, -1 },
-    { 0x8E, -1, 0, 0x966, 3, -1 },
-    { 0x8E, -1, 0, 0x964, 0, -1 },
-    { 0x66, -1, 0, 0x962, 0, -1 },
+    { 0x6E, 0, 5, FILE_MDL_GA_MENU_PAGES_0, 1, -1 },
+    { 0x66, -1, 0, FILE_MDL_GA_MENU_PAGES_1, 0, -1 },
+    { 0x4E, -1, 0, FILE_MDL_GA_MENU_PAGES_2, 0, -1 },
+    { 0x4E, 0, 3, FILE_MDL_GA_MENU_PAGES_3, 6, 0 },
+    { 0x8E, -1, 0, FILE_IMG_GA_MENU_PAGES_0, 13, -1 },
+    { 0x5E, -1, 0, FILE_MDL_GA_MENU_PAGES_4, 14, -1 },
+    { 0x3E, -1, 0, FILE_MDL_GA_MENU_PAGES_5, 9, -1 },
+    { 0x3E, -1, 0, FILE_MDL_GA_MENU_PAGES_6, 10, -1 },
+    { 0x7E, -1, 0, FILE_MDL_GA_MENU_PAGES_7, 12, -1 },
+    { 0x76, -1, 0, FILE_MDL_GA_MENU_PAGES_8, 3, -1 },
+    { 0x76, -1, 0, FILE_MDL_GA_MENU_PAGES_9, 11, -1 },
+    { 0x4E, -1, 0, FILE_MDL_GA_MENU_PAGES_10, 3, -1 },
+    { 0x8E, -1, 0, FILE_IMG_GA_MENU_PAGES_1, 3, -1 },
+    { 0x8E, -1, 0, FILE_IMG_GA_MENU_PAGES_2, 0, -1 },
+    { 0x66, -1, 0, FILE_MDL_GA_MENU_PAGES_11, 0, -1 },
 };
 static u8 ga_menuPage = 0;      /* current page of ga_menuPages */
 /* per pair of players: the index the turn passes to next (GA_PairGameLoop) */
@@ -150,7 +151,7 @@ void GA_Frame( void ) {
             /* the "LIVE" sign is the right view's HUD (hal_gfx.c) */
             hal_gfx_hud_view( &game_gfx, 1 );
 #endif
-            Draw_ImageScaled( 0x926, 0xD2, 0x10, (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
+            Draw_ImageScaled( FILE_IMG_GA_FRAME, 0xD2, 0x10, (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
 #ifdef TARGET_NATIVE
             hal_gfx_hud_view( &game_gfx, 0 );
 #endif
@@ -221,7 +222,7 @@ s32 GA_PauseMenu( void ) {
     isMode2 = ( game_mode & 0xF ) == 2;
     Draw_Image( isMode2 ? 0x882 : 0x89E, 0x50, 0x40 );
     Draw_ImageScaled( 0x8A0, 0x66, cursorY[ga_pauseCursor], (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
-    Draw_ImageScaled( 0x89F, markX[save_data.music], 0x6C, (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
+    Draw_ImageScaled( FILE_IMG_GA_PAUSE_MENU, markX[save_data.music], 0x6C, (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
     if ( cont_allDpadRepeat & U_JPAD ) {
         Sound_PlaySe( 0, 0 );
         if ( ga_pauseCursor == 0 ) {
@@ -274,7 +275,7 @@ GA_PauseScoreboard
 ================
 */
 s32 GA_PauseScoreboard( void ) {
-    Draw_ImageScaled( 0x89E, 0x50, 0x40, 0x40, 1.0f, 1.0f );
+    Draw_ImageScaled( FILE_IMG_GA_PAUSE_SCOREBOARD, 0x50, 0x40, 0x40, 1.0f, 1.0f );
     GA_DrawScoreboard();
     if ( cont_allPressed & ( A_BUTTON | B_BUTTON | Z_TRIG ) ) {
         Sound_PlaySe( 11, 0 );
@@ -322,10 +323,10 @@ s32 GA_PageBrowser( void ) {
     Draw_Image( ga_menuPages[ga_menuPage].image, x, y );
     if ( ga_menuPages[ga_menuPage].cursor >= 0
         && ga_menuPages[ga_menuPage].cursor < ga_menuPages[ga_menuPage].backItem ) {
-        Draw_ImageScaled( 0x885, x + 8, y + 0x18 + ga_menuPages[ga_menuPage].cursor * 16,
+        Draw_ImageScaled( FILE_IMG_GA_PAGE_BROWSER_0, x + 8, y + 0x18 + ga_menuPages[ga_menuPage].cursor * 16,
                        (u8)ga_blinkLevel + 0x7F, 1.0f, 1.0f );
     } else {
-        Draw_ImageScaled( 0x884, x + 0xBB, y + ga_menuPages[ga_menuPage].backY,
+        Draw_ImageScaled( FILE_IMG_GA_PAGE_BROWSER_1, x + 0xBB, y + ga_menuPages[ga_menuPage].backY,
                        (u8)ga_blinkLevel + 0x10, 1.0f, 1.0f );
     }
     if ( ga_menuPages[ga_menuPage].cursor >= 0 ) {

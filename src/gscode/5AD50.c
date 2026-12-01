@@ -6,41 +6,42 @@
 #include "filecache.h"
 #include "dbgtext.h"
 #include "libc.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
 /* the player setup: [5] its title, ids 9-0x10 the players' names */
 static menuItem_t gs_setupMenu[31] = {
-    { -1, 0x85B, 0, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 64, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 128, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 192, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 256, 8, 0xFF, SLIDE_NONE },
-    { -1, 0xA59, 66, 13, 0xFF, SLIDE_LEFT },
-    { -1, 0x961, 22, 49, 0xFF, SLIDE_LEFT },
-    { 0, 0xA79, 30, 68, 0xFF, SLIDE_LEFT },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 0, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 64, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 128, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 192, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 256, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_SETUP_MENU_0, 66, 13, 0xFF, SLIDE_LEFT },
+    { -1, FILE_IMG_GS_SETUP_MENU_1, 22, 49, 0xFF, SLIDE_LEFT },
+    { 0, FILE_IMG_GS_SETUP_MENU_2, 30, 68, 0xFF, SLIDE_LEFT },
     { 1, 0x0, 0, 68, 0xFF, SLIDE_BOTTOM },
     { 2, 0x0, 0, 68, 0xFF, SLIDE_BOTTOM },
     { 3, 0x0, 0, 68, 0xFF, SLIDE_BOTTOM },
     { 4, 0x0, 0, 68, 0xFF, SLIDE_BOTTOM },
-    { 19, 0x88B, 162, 49, 0xFF, SLIDE_RIGHT },
-    { 20, 0x8A5, 265, 66, 0xFF, SLIDE_RIGHT },
-    { 21, 0xA6A, 265, 66, 0, SLIDE_RIGHT },
-    { 22, 0xA69, 265, 82, 0, SLIDE_RIGHT },
-    { 5, 0x8D9, 47, 102, 0xFF, SLIDE_LEFT },
-    { 9, 0x910, 47, 115, 0xFF, SLIDE_LEFT },
-    { 13, 0x902, 43, 129, 0xFF, SLIDE_LEFT },
-    { 6, 0x8D7, 109, 102, 0xFF, SLIDE_LEFT },
-    { 10, 0x910, 109, 115, 0xFF, SLIDE_LEFT },
-    { 14, 0x902, 105, 129, 0xFF, SLIDE_LEFT },
-    { 7, 0x8D5, 171, 102, 111, SLIDE_RIGHT },
-    { 11, 0x910, 171, 115, 111, SLIDE_RIGHT },
-    { 15, 0x902, 167, 129, 111, SLIDE_RIGHT },
-    { 8, 0x8D3, 233, 102, 111, SLIDE_RIGHT },
-    { 12, 0x910, 233, 115, 111, SLIDE_RIGHT },
-    { 16, 0x902, 229, 129, 111, SLIDE_RIGHT },
-    { 17, 0x875, 58, 188, 0xFF, SLIDE_BOTTOM },
-    { 18, 0xA6D, 164, 188, 0xFF, SLIDE_BOTTOM },
+    { 19, FILE_IMG_GS_SETUP_MENU_3, 162, 49, 0xFF, SLIDE_RIGHT },
+    { 20, FILE_IMG_GS_SETUP_MENU_4, 265, 66, 0xFF, SLIDE_RIGHT },
+    { 21, FILE_IMG_GS_SETUP_MENU_5, 265, 66, 0, SLIDE_RIGHT },
+    { 22, FILE_IMG_GS_SETUP_MENU_6, 265, 82, 0, SLIDE_RIGHT },
+    { 5, FILE_IMG_GS_SETUP_MENU_7, 47, 102, 0xFF, SLIDE_LEFT },
+    { 9, FILE_IMG_GS_SETUP_MENU_8, 47, 115, 0xFF, SLIDE_LEFT },
+    { 13, FILE_IMG_GS_SETUP_MENU_9, 43, 129, 0xFF, SLIDE_LEFT },
+    { 6, FILE_IMG_GS_SETUP_MENU_10, 109, 102, 0xFF, SLIDE_LEFT },
+    { 10, FILE_IMG_GS_SETUP_MENU_8, 109, 115, 0xFF, SLIDE_LEFT },
+    { 14, FILE_IMG_GS_SETUP_MENU_9, 105, 129, 0xFF, SLIDE_LEFT },
+    { 7, FILE_IMG_GS_SETUP_MENU_11, 171, 102, 111, SLIDE_RIGHT },
+    { 11, FILE_IMG_GS_SETUP_MENU_8, 171, 115, 111, SLIDE_RIGHT },
+    { 15, FILE_IMG_GS_SETUP_MENU_9, 167, 129, 111, SLIDE_RIGHT },
+    { 8, FILE_IMG_GS_SETUP_MENU_12, 233, 102, 111, SLIDE_RIGHT },
+    { 12, FILE_IMG_GS_SETUP_MENU_8, 233, 115, 111, SLIDE_RIGHT },
+    { 16, FILE_IMG_GS_SETUP_MENU_9, 229, 129, 111, SLIDE_RIGHT },
+    { 17, FILE_IMG_GS_SETUP_MENU_13, 58, 188, 0xFF, SLIDE_BOTTOM },
+    { 18, FILE_IMG_GS_SETUP_MENU_14, 164, 188, 0xFF, SLIDE_BOTTOM },
     { -1, MENU_END, 0, 0, 0xFF, SLIDE_NONE },
 };
 
@@ -57,13 +58,13 @@ static menuItem_t gs_nameEntryMenu[7] = {
 
 /* images of the Rumble Pak marker's blink */
 static s16 gs_rumbleBlink[4] = {
-    0x8A5, 0x8A4, 0x8A3, 0x8A4,
+    FILE_IMG_GS_SETUP_MENU_4, FILE_IMG_GS_RUMBLE_BLINK_0, FILE_IMG_GS_RUMBLE_BLINK_1, FILE_IMG_GS_RUMBLE_BLINK_0,
 };
 
 /* image of each digit of a handicap */
 static u16 gs_handicapDigits[10] = {
-    0x9DD, 0x9DC, 0x9DB, 0x9DA, 0x9D9, 0x9D8, 0x9D7, 0x9D6,
-    0x9D5, 0x9D4,
+    FILE_IMG_GS_HANDICAP_DIGITS, FILE_IMG_SCORE_PLAYER_ICONS_5, FILE_IMG_SCORE_PLAYER_ICONS_6, FILE_IMG_SCORE_PLAYER_ICONS_7, FILE_IMG_SCORE_PLAYER_ICONS_8, FILE_IMG_SCORE_PLAYER_ICONS_9, FILE_IMG_SCORE_PLAYER_ICONS_10, FILE_IMG_SCORE_PLAYER_ICONS_11,
+    FILE_IMG_SCORE_PLAYER_ICONS_12, FILE_IMG_SCORE_PLAYER_ICONS_13,
 };
 
 static s32 gs_nameEntryStep = 0; /* step of the name entry: 1 next player, 2 backed out, 5 done */
@@ -124,15 +125,15 @@ static u8 gs_nameLength;                      /* characters entered of the name,
 ================
 GS_DrawTintedImage
 
-Draws the image of file 0x960 tinted with the colour r, g, b, a: its pixels are three 4-bit intensity
+Draws the image of file FILE_IMG_GS_TINTED tinted with the colour r, g, b, a: its pixels are three 4-bit intensity
 textures behind the image's 16-colour palette, two 128x32 strips one above the other and a 32x64 strip on
 their right, from (x - 8, y - 8).
 ================
 */
 void GS_DrawTintedImage( s16 x, s16 y, u8 r, u8 g, u8 b, u8 a ) {
     draw_rdpMode = DRAW2D_FILL; /* neither cached mode: the next image or text sets its mode up again */
-    if ( cache_files[0x960].refCount == 0 ) {
-        Cache_GetFile( 0x960, FILE_RAW );
+    if ( cache_files[FILE_IMG_GS_TINTED].refCount == 0 ) {
+        Cache_GetFile( FILE_IMG_GS_TINTED, FILE_RAW );
     }
     gDPSetCycleType( game_gfx++, G_CYC_1CYCLE );
     gDPSetRenderMode( game_gfx++, G_RM_XLU_SURF, G_RM_XLU_SURF2 );
@@ -141,21 +142,21 @@ void GS_DrawTintedImage( s16 x, s16 y, u8 r, u8 g, u8 b, u8 a ) {
     gDPSetTextureLUT( game_gfx++, G_TT_NONE );
     gDPSetPrimColor( game_gfx++, 0, 0, r, g, b, a );
 
-    gDPLoadTextureBlock_4b( game_gfx++, ( (fileImage_t *)cache_files[0x960].data )->data + CI4_PALETTE_SIZE,
+    gDPLoadTextureBlock_4b( game_gfx++, ( (fileImage_t *)cache_files[FILE_IMG_GS_TINTED].data )->data + CI4_PALETTE_SIZE,
                             G_IM_FMT_I, 128, 32, 0, G_TX_CLAMP, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
                             G_TX_NOLOD );
     gSPTextureRectangle( game_gfx++, ( x - 8 ) << 2, ( y - 8 ) << 2, ( x + 120 ) << 2, ( y + 24 ) << 2,
                          G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10 );
 
     gDPLoadTextureBlock_4b( game_gfx++,
-                            ( (fileImage_t *)cache_files[0x960].data )->data + CI4_PALETTE_SIZE + 128 * 32 / 2,
+                            ( (fileImage_t *)cache_files[FILE_IMG_GS_TINTED].data )->data + CI4_PALETTE_SIZE + 128 * 32 / 2,
                             G_IM_FMT_I, 128, 32, 0, G_TX_CLAMP, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
                             G_TX_NOLOD );
     gSPTextureRectangle( game_gfx++, ( x - 8 ) << 2, ( y + 24 ) << 2, ( x + 120 ) << 2, ( y + 56 ) << 2,
                          G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10 );
 
     gDPLoadTextureBlock_4b( game_gfx++,
-                            ( (fileImage_t *)cache_files[0x960].data )->data + CI4_PALETTE_SIZE + 128 * 32,
+                            ( (fileImage_t *)cache_files[FILE_IMG_GS_TINTED].data )->data + CI4_PALETTE_SIZE + 128 * 32,
                             G_IM_FMT_I, 32, 64, 0, G_TX_CLAMP, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
                             G_TX_NOLOD );
     gSPTextureRectangle( game_gfx++, ( x + 120 ) << 2, ( y - 8 ) << 2, ( x + 152 ) << 2, ( y + 56 ) << 2,
@@ -184,27 +185,27 @@ s32 GS_NameEntry( void ) {
     if ( gs_nameCursorY == -1 && gs_nameCursorX >= 4 && gs_nameCursorX <= 6 ) {
         gs_nameCharSet = gs_nameCursorX - 4;
     }
-    Menu_SetItem( gs_nameEntryMenu, 0x17, 0x937, 0x30, 0x30, 0xFF );
+    Menu_SetItem( gs_nameEntryMenu, 0x17, FILE_MDL_GS_NAME_ENTRY, 0x30, 0x30, 0xFF );
     switch ( gs_nameCharSet ) {
     case 0:
         if ( gs_nameCharCase == 0 ) {
-            Menu_SetItem( gs_nameEntryMenu, 0x18, 0x93B, 0x40, 0x58, 0xFF );
+            Menu_SetItem( gs_nameEntryMenu, 0x18, FILE_IMG_GS_NAME_ENTRY_0, 0x40, 0x58, 0xFF );
         } else {
-            Menu_SetItem( gs_nameEntryMenu, 0x18, 0x93A, 0x40, 0x58, 0xFF );
+            Menu_SetItem( gs_nameEntryMenu, 0x18, FILE_IMG_GS_NAME_ENTRY_1, 0x40, 0x58, 0xFF );
         }
         break;
     case 1:
         if ( gs_nameCharCase == 0 ) {
-            Menu_SetItem( gs_nameEntryMenu, 0x18, 0x939, 0x40, 0x58, 0xFF );
+            Menu_SetItem( gs_nameEntryMenu, 0x18, FILE_IMG_GS_NAME_ENTRY_2, 0x40, 0x58, 0xFF );
         } else {
-            Menu_SetItem( gs_nameEntryMenu, 0x18, 0x938, 0x40, 0x58, 0xFF );
+            Menu_SetItem( gs_nameEntryMenu, 0x18, FILE_IMG_GS_NAME_ENTRY_3, 0x40, 0x58, 0xFF );
         }
         break;
     case 2:
         if ( gs_nameCharCase == 0 ) {
-            Menu_SetItem( gs_nameEntryMenu, 0x18, 0x93D, 0x40, 0x58, 0xFF );
+            Menu_SetItem( gs_nameEntryMenu, 0x18, FILE_IMG_GS_NAME_ENTRY_4, 0x40, 0x58, 0xFF );
         } else {
-            Menu_SetItem( gs_nameEntryMenu, 0x18, 0x93C, 0x40, 0x58, 0xFF );
+            Menu_SetItem( gs_nameEntryMenu, 0x18, FILE_IMG_GS_NAME_ENTRY_5, 0x40, 0x58, 0xFF );
         }
         break;
     }
@@ -212,9 +213,9 @@ s32 GS_NameEntry( void ) {
     if ( gs_nameCursorY == -1 ) {
         save_data.records[player].name[gs_nameLength] = 0xFFFF;
         if ( gs_nameCursorX == 7 ) {
-            Menu_SetItem( gs_nameEntryMenu, 0x19, 0xA8C, 0xC0, 0x40, game_pulseAlpha );
+            Menu_SetItem( gs_nameEntryMenu, 0x19, FILE_IMG_GS_NAME_ENTRY_6, 0xC0, 0x40, game_pulseAlpha );
         } else {
-            Menu_SetItem( gs_nameEntryMenu, 0x19, 0xA8B, gs_nameCursorX * 16 + 0x3E, 0x3E, game_pulseAlpha );
+            Menu_SetItem( gs_nameEntryMenu, 0x19, FILE_IMG_GS_NAME_ENTRY_7, gs_nameCursorX * 16 + 0x3E, 0x3E, game_pulseAlpha );
         }
     } else {
         if ( gs_nameLength < 5 ) {
@@ -223,7 +224,7 @@ s32 GS_NameEntry( void ) {
                                   ( ( gs_nameCharSet * 2 + gs_nameCharCase ) * 60 + gs_nameCursorX )];
             save_data.records[player].name[gs_nameLength + 1] = 0xFFFF;
         }
-        Menu_SetItem( gs_nameEntryMenu, 0x19, 0xA8B, gs_nameCursorX * 16 + 0x3E, gs_nameCursorY * 16 + 0x56,
+        Menu_SetItem( gs_nameEntryMenu, 0x19, FILE_IMG_GS_NAME_ENTRY_7, gs_nameCursorX * 16 + 0x3E, gs_nameCursorY * 16 + 0x56,
                        game_pulseAlpha );
     }
 
@@ -350,22 +351,22 @@ s32 GS_PlayerSetup( void ) {
                 kind = 0;
                 switch ( game_numPlayers ) {
                 case 1:
-                    Menu_SetItem( gs_setupMenu, 1, 0x897, 0x94, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x94, MENU_NONE, 0xFF );
                     break;
                 case 2:
-                    Menu_SetItem( gs_setupMenu, 1, 0x897, 0x80, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 2, 0x897, 0xA8, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x80, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_0, 0xA8, MENU_NONE, 0xFF );
                     break;
                 case 3:
-                    Menu_SetItem( gs_setupMenu, 1, 0x897, 0x68, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 2, 0x897, 0x94, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 3, 0x897, 0xC0, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x68, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_0, 0x94, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 3, FILE_IMG_GS_PLAYER_SETUP_0, 0xC0, MENU_NONE, 0xFF );
                     break;
                 case 4:
-                    Menu_SetItem( gs_setupMenu, 1, 0x897, 0x58, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 2, 0x897, 0x80, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 3, 0x897, 0xA8, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 4, 0x897, 0xD0, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x58, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_0, 0x80, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 3, FILE_IMG_GS_PLAYER_SETUP_0, 0xA8, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 4, FILE_IMG_GS_PLAYER_SETUP_0, 0xD0, MENU_NONE, 0xFF );
                     break;
                 }
                 break;
@@ -375,11 +376,11 @@ s32 GS_PlayerSetup( void ) {
                 kind = 1;
                 switch ( game_numPlayers ) {
                 case 2:
-                    Menu_SetItem( gs_setupMenu, 1, 0x895, 0x8C, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_1, 0x8C, MENU_NONE, 0xFF );
                     break;
                 case 4:
-                    Menu_SetItem( gs_setupMenu, 1, 0x895, 0x73, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 2, 0x895, 0xA5, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_1, 0x73, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_1, 0xA5, MENU_NONE, 0xFF );
                     break;
                 }
                 break;
@@ -389,11 +390,11 @@ s32 GS_PlayerSetup( void ) {
                 kind = 1;
                 switch ( game_numPlayers ) {
                 case 2:
-                    Menu_SetItem( gs_setupMenu, 1, 0x896, 0x8C, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_2, 0x8C, MENU_NONE, 0xFF );
                     break;
                 case 4:
-                    Menu_SetItem( gs_setupMenu, 1, 0x896, 0x73, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 2, 0x896, 0xA5, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_2, 0x73, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_2, 0xA5, MENU_NONE, 0xFF );
                     break;
                 }
                 break;
@@ -407,22 +408,22 @@ s32 GS_PlayerSetup( void ) {
                 kind = 0;
                 switch ( game_numPlayers ) {
                 case 1:
-                    Menu_SetItem( gs_setupMenu, 1, 0x897, 0x94, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x94, MENU_NONE, 0xFF );
                     break;
                 case 2:
-                    Menu_SetItem( gs_setupMenu, 1, 0x897, 0x80, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 2, 0x897, 0xA8, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x80, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_0, 0xA8, MENU_NONE, 0xFF );
                     break;
                 case 3:
-                    Menu_SetItem( gs_setupMenu, 1, 0x897, 0x68, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 2, 0x897, 0x94, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 3, 0x897, 0xC0, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x68, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_0, 0x94, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 3, FILE_IMG_GS_PLAYER_SETUP_0, 0xC0, MENU_NONE, 0xFF );
                     break;
                 case 4:
-                    Menu_SetItem( gs_setupMenu, 1, 0x897, 0x58, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 2, 0x897, 0x80, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 3, 0x897, 0xA8, MENU_NONE, 0xFF );
-                    Menu_SetItem( gs_setupMenu, 4, 0x897, 0xD0, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x58, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_0, 0x80, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 3, FILE_IMG_GS_PLAYER_SETUP_0, 0xA8, MENU_NONE, 0xFF );
+                    Menu_SetItem( gs_setupMenu, 4, FILE_IMG_GS_PLAYER_SETUP_0, 0xD0, MENU_NONE, 0xFF );
                     break;
                 }
                 break;
@@ -430,8 +431,8 @@ s32 GS_PlayerSetup( void ) {
                 minPlayers = 1;
                 maxPlayers = 2;
                 kind = 4;
-                Menu_SetItem( gs_setupMenu, 1, 0x897, 0x80, MENU_NONE, 0xFF );
-                Menu_SetItem( gs_setupMenu, 2, 0x897, 0xA8, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x80, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_0, 0xA8, MENU_NONE, 0xFF );
                 break;
             }
             break;
@@ -441,22 +442,22 @@ s32 GS_PlayerSetup( void ) {
             kind = 2;
             switch ( game_numPlayers ) {
             case 1:
-                Menu_SetItem( gs_setupMenu, 1, 0x897, 0x94, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x94, MENU_NONE, 0xFF );
                 break;
             case 2:
-                Menu_SetItem( gs_setupMenu, 1, 0x897, 0x80, MENU_NONE, 0xFF );
-                Menu_SetItem( gs_setupMenu, 2, 0x897, 0xA8, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x80, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_0, 0xA8, MENU_NONE, 0xFF );
                 break;
             case 3:
-                Menu_SetItem( gs_setupMenu, 1, 0x897, 0x68, MENU_NONE, 0xFF );
-                Menu_SetItem( gs_setupMenu, 2, 0x897, 0x94, MENU_NONE, 0xFF );
-                Menu_SetItem( gs_setupMenu, 3, 0x897, 0xC0, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x68, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_0, 0x94, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 3, FILE_IMG_GS_PLAYER_SETUP_0, 0xC0, MENU_NONE, 0xFF );
                 break;
             case 4:
-                Menu_SetItem( gs_setupMenu, 1, 0x897, 0x58, MENU_NONE, 0xFF );
-                Menu_SetItem( gs_setupMenu, 2, 0x897, 0x80, MENU_NONE, 0xFF );
-                Menu_SetItem( gs_setupMenu, 3, 0x897, 0xA8, MENU_NONE, 0xFF );
-                Menu_SetItem( gs_setupMenu, 4, 0x897, 0xD0, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x58, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_0, 0x80, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 3, FILE_IMG_GS_PLAYER_SETUP_0, 0xA8, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 4, FILE_IMG_GS_PLAYER_SETUP_0, 0xD0, MENU_NONE, 0xFF );
                 break;
             }
             break;
@@ -466,32 +467,32 @@ s32 GS_PlayerSetup( void ) {
         maxPlayers = 2;
         kind = 4;
         game_lastTeam = 1;
-        Menu_SetItem( gs_setupMenu, 1, 0x897, 0x80, MENU_NONE, 0xFF );
-        Menu_SetItem( gs_setupMenu, 2, 0x897, 0xA8, MENU_NONE, 0xFF );
+        Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x80, MENU_NONE, 0xFF );
+        Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_0, 0xA8, MENU_NONE, 0xFF );
     }
 
     gs_setupFrames++;
     Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
-    Draw_Image( 0xA58, 0, 0 );
+    Draw_Image( FILE_IMG_CA_CACHE_FRAME, 0, 0 );
     Menu_SetItem( gs_nameEntryMenu, 0x17, MENU_NONE, MENU_NONE, MENU_NONE, 0 );
     Menu_SetItem( gs_nameEntryMenu, 0x18, MENU_NONE, MENU_NONE, MENU_NONE, 0 );
     Menu_SetItem( gs_nameEntryMenu, 0x19, MENU_NONE, MENU_NONE, MENU_NONE, 0 );
     Menu_SetItem( gs_nameEntryMenu, 0x1A, MENU_NONE, MENU_NONE, MENU_NONE, 0 );
     Menu_SetItem( gs_nameEntryMenu, 0x1B, MENU_NONE, MENU_NONE, MENU_NONE, 0 );
     Menu_SetItem( gs_nameEntryMenu, 0x1C, MENU_NONE, MENU_NONE, MENU_NONE, 0 );
-    Menu_SetItem( gs_setupMenu, 0, 0xA79, MENU_NONE, MENU_NONE, MENU_NONE );
+    Menu_SetItem( gs_setupMenu, 0, FILE_IMG_GS_SETUP_MENU_2, MENU_NONE, MENU_NONE, MENU_NONE );
     Menu_SetItem( gs_setupMenu, 5, MENU_NONE, MENU_NONE, MENU_NONE, 0xFF );
-    Menu_SetItem( gs_setupMenu, 9, 0x910, MENU_NONE, MENU_NONE, 0xFF );
-    Menu_SetItem( gs_setupMenu, 0xD, 0x8FF, MENU_NONE, MENU_NONE, 0xFF );
+    Menu_SetItem( gs_setupMenu, 9, FILE_IMG_GS_SETUP_MENU_8, MENU_NONE, MENU_NONE, 0xFF );
+    Menu_SetItem( gs_setupMenu, 0xD, FILE_IMG_GS_PLAYER_SETUP_3, MENU_NONE, MENU_NONE, 0xFF );
     Menu_SetItem( gs_setupMenu, 6, MENU_NONE, MENU_NONE, MENU_NONE, 0x6F );
-    Menu_SetItem( gs_setupMenu, 0xA, 0x910, MENU_NONE, MENU_NONE, 0x6F );
-    Menu_SetItem( gs_setupMenu, 0xE, 0x8FF, MENU_NONE, MENU_NONE, 0x6F );
+    Menu_SetItem( gs_setupMenu, 0xA, FILE_IMG_GS_SETUP_MENU_8, MENU_NONE, MENU_NONE, 0x6F );
+    Menu_SetItem( gs_setupMenu, 0xE, FILE_IMG_GS_PLAYER_SETUP_3, MENU_NONE, MENU_NONE, 0x6F );
     Menu_SetItem( gs_setupMenu, 7, MENU_NONE, MENU_NONE, MENU_NONE, 0x6F );
-    Menu_SetItem( gs_setupMenu, 0xB, 0x910, MENU_NONE, MENU_NONE, 0x6F );
-    Menu_SetItem( gs_setupMenu, 0xF, 0x8FF, MENU_NONE, MENU_NONE, 0x6F );
+    Menu_SetItem( gs_setupMenu, 0xB, FILE_IMG_GS_SETUP_MENU_8, MENU_NONE, MENU_NONE, 0x6F );
+    Menu_SetItem( gs_setupMenu, 0xF, FILE_IMG_GS_PLAYER_SETUP_3, MENU_NONE, MENU_NONE, 0x6F );
     Menu_SetItem( gs_setupMenu, 8, MENU_NONE, MENU_NONE, MENU_NONE, 0x6F );
-    Menu_SetItem( gs_setupMenu, 0xC, 0x910, MENU_NONE, MENU_NONE, 0x6F );
-    Menu_SetItem( gs_setupMenu, 0x10, 0x8FF, MENU_NONE, MENU_NONE, 0x6F );
+    Menu_SetItem( gs_setupMenu, 0xC, FILE_IMG_GS_SETUP_MENU_8, MENU_NONE, MENU_NONE, 0x6F );
+    Menu_SetItem( gs_setupMenu, 0x10, FILE_IMG_GS_PLAYER_SETUP_3, MENU_NONE, MENU_NONE, 0x6F );
 
     if ( gs_setupState == CHOICE_RUN ) {
         switch ( gs_nameEntryStep ) {
@@ -561,10 +562,10 @@ s32 GS_PlayerSetup( void ) {
                 gs_setupState = CHOICE_BACK;
             }
             if ( minPlayers < game_numPlayers ) {
-                Menu_SetItem( gs_nameEntryMenu, 0x17, 0x84C, 0xE, 0x4A, game_pulseAlpha );
+                Menu_SetItem( gs_nameEntryMenu, 0x17, FILE_IMG_GS_PLAYER_SETUP_4, 0xE, 0x4A, game_pulseAlpha );
             }
             if ( game_numPlayers < maxPlayers ) {
-                Menu_SetItem( gs_nameEntryMenu, 0x18, 0x84B, 0x36, 0x4A, game_pulseAlpha );
+                Menu_SetItem( gs_nameEntryMenu, 0x18, FILE_IMG_GS_PLAYER_SETUP_5, 0x36, 0x4A, game_pulseAlpha );
             }
             break;
 
@@ -575,9 +576,9 @@ s32 GS_PlayerSetup( void ) {
             }
             Draw_RoundedBox( gs_namePlayer * 62 + 0x2F, 0x78, 0x28, 2, 0xE0, 0xE0, 0xE0, game_pulseAlpha );
             if ( game_players[gs_namePlayer] & 0x80 ) {
-                Draw_ImageScaled( 0x84C, gs_namePlayer * 62 + 0x1F, 0x71, game_pulseAlpha, 1.0f, 1.0f );
+                Draw_ImageScaled( FILE_IMG_GS_PLAYER_SETUP_4, gs_namePlayer * 62 + 0x1F, 0x71, game_pulseAlpha, 1.0f, 1.0f );
             } else {
-                Draw_ImageScaled( 0x84B, gs_namePlayer * 62 + 0x57, 0x71, game_pulseAlpha, 1.0f, 1.0f );
+                Draw_ImageScaled( FILE_IMG_GS_PLAYER_SETUP_5, gs_namePlayer * 62 + 0x57, 0x71, game_pulseAlpha, 1.0f, 1.0f );
             }
             if ( ( cont_allDpadRepeat & L_JPAD ) && ( game_players[gs_namePlayer] & 0x80 ) ) {
                 Sound_PlaySe( SE_CURSOR, SE_NO_REUSE );
@@ -690,20 +691,20 @@ s32 GS_PlayerSetup( void ) {
                 }
             } else {
                 Draw_RoundedBox( gs_namePlayer * 62 + 0x2B, 0x81, 0x30, 0x28, 0xE0, 0xE0, 0xE0, game_pulseAlpha );
-                Draw_ImageScaled( 0x84C, gs_namePlayer * 62 + 0x1B, 0x95, game_pulseAlpha, 1.0f, 1.0f );
-                Draw_ImageScaled( 0x84B, gs_namePlayer * 62 + 0x5B, 0x95, game_pulseAlpha, 1.0f, 1.0f );
+                Draw_ImageScaled( FILE_IMG_GS_PLAYER_SETUP_4, gs_namePlayer * 62 + 0x1B, 0x95, game_pulseAlpha, 1.0f, 1.0f );
+                Draw_ImageScaled( FILE_IMG_GS_PLAYER_SETUP_5, gs_namePlayer * 62 + 0x5B, 0x95, game_pulseAlpha, 1.0f, 1.0f );
                 switch ( ( game_players[gs_namePlayer] >> 4 ) & 7 ) {
                 case 1:
-                    Menu_SetItem( gs_nameEntryMenu, 0x17, 0x906, gs_namePlayer * 62 + 0x3F, 0x97, 0xFF );
+                    Menu_SetItem( gs_nameEntryMenu, 0x17, FILE_IMG_GS_PLAYER_SETUP_6, gs_namePlayer * 62 + 0x3F, 0x97, 0xFF );
                     break;
                 case 2:
-                    Menu_SetItem( gs_nameEntryMenu, 0x17, 0x905, gs_namePlayer * 62 + 0x3F, 0x97, 0xFF );
+                    Menu_SetItem( gs_nameEntryMenu, 0x17, FILE_IMG_GS_PLAYER_SETUP_7, gs_namePlayer * 62 + 0x3F, 0x97, 0xFF );
                     break;
                 case 3:
-                    Menu_SetItem( gs_nameEntryMenu, 0x17, 0x904, gs_namePlayer * 62 + 0x3F, 0x97, 0xFF );
+                    Menu_SetItem( gs_nameEntryMenu, 0x17, FILE_IMG_GS_PLAYER_SETUP_8, gs_namePlayer * 62 + 0x3F, 0x97, 0xFF );
                     break;
                 case 4:
-                    Menu_SetItem( gs_nameEntryMenu, 0x17, 0x903, gs_namePlayer * 62 + 0x3F, 0x97, 0xFF );
+                    Menu_SetItem( gs_nameEntryMenu, 0x17, FILE_IMG_GS_PLAYER_SETUP_9, gs_namePlayer * 62 + 0x3F, 0x97, 0xFF );
                     break;
                 }
             }
@@ -718,7 +719,7 @@ s32 GS_PlayerSetup( void ) {
                 gs_teamPromptChoice = 1;
                 Sound_PlaySe( SE_CURSOR, SE_NO_REUSE );
             }
-            Menu_SetItem( gs_nameEntryMenu, 0x17, 0x8FD, gs_namePlayer * 62 + 0x2B, 0x81, 0xFF );
+            Menu_SetItem( gs_nameEntryMenu, 0x17, FILE_IMG_GS_PLAYER_SETUP_10, gs_namePlayer * 62 + 0x2B, 0x81, 0xFF );
             Menu_SetItem( gs_nameEntryMenu, 0x18, 0x8FE, gs_namePlayer * 62 + 0x2B, gs_teamPromptChoice * 16 + 0x81,
                            game_pulseAlpha );
             if ( cont_allPressed & ( A_BUTTON | Z_TRIG ) ) {
@@ -772,25 +773,25 @@ s32 GS_PlayerSetup( void ) {
             if ( game_lastTeam == 0 ) {
                 Draw_RoundedBox( 0x3A, 0xBC, 0x64, 0x10, 0xFF, 0xFF, 0xFF, game_pulseAlpha );
                 if ( minPlayers < game_numPlayers ) {
-                    Menu_SetItem( gs_nameEntryMenu, 0x17, 0x84B, 0x9C, 0xBC, game_pulseAlpha );
+                    Menu_SetItem( gs_nameEntryMenu, 0x17, FILE_IMG_GS_PLAYER_SETUP_5, 0x9C, 0xBC, game_pulseAlpha );
                 }
             } else {
                 Draw_RoundedBox( 0xA4, 0xBC, 0x64, 0x10, 0xFF, 0xFF, 0xFF, game_pulseAlpha );
                 if ( minPlayers < game_numPlayers ) {
-                    Menu_SetItem( gs_nameEntryMenu, 0x17, 0x84C, 0x94, 0xBC, game_pulseAlpha );
+                    Menu_SetItem( gs_nameEntryMenu, 0x17, FILE_IMG_GS_PLAYER_SETUP_4, 0x94, 0xBC, game_pulseAlpha );
                 }
                 switch ( game_numPlayers ) {
                 case 2:
-                    Draw_ImageScaled( 0xAE4, 0x2C, 0x5A, 0x99, 1.0f, 1.0f );
-                    Draw_ImageScaled( 0x88E, 0x6A, 0x5A, 0x99, 1.0f, 1.0f );
+                    Draw_ImageScaled( FILE_IMG_GS_PLAYER_SETUP_11, 0x2C, 0x5A, 0x99, 1.0f, 1.0f );
+                    Draw_ImageScaled( FILE_IMG_GS_PLAYER_SETUP_12, 0x6A, 0x5A, 0x99, 1.0f, 1.0f );
                     break;
                 case 3:
-                    Draw_ImageScaled( 0xAE5, 0x2C, 0x5A, 0x99, 1.0f, 1.0f );
-                    Draw_ImageScaled( 0x88E, 0xA8, 0x5A, 0x99, 1.0f, 1.0f );
+                    Draw_ImageScaled( FILE_IMG_GS_PLAYER_SETUP_13, 0x2C, 0x5A, 0x99, 1.0f, 1.0f );
+                    Draw_ImageScaled( FILE_IMG_GS_PLAYER_SETUP_12, 0xA8, 0x5A, 0x99, 1.0f, 1.0f );
                     break;
                 case 4:
-                    Draw_ImageScaled( 0xAE5, 0x2C, 0x5A, 0x99, 1.0f, 1.0f );
-                    Draw_ImageScaled( 0x88F, 0xA8, 0x5A, 0x99, 1.0f, 1.0f );
+                    Draw_ImageScaled( FILE_IMG_GS_PLAYER_SETUP_13, 0x2C, 0x5A, 0x99, 1.0f, 1.0f );
+                    Draw_ImageScaled( FILE_IMG_GS_PLAYER_SETUP_14, 0xA8, 0x5A, 0x99, 1.0f, 1.0f );
                     break;
                 }
             }
@@ -874,56 +875,56 @@ s32 GS_PlayerSetup( void ) {
     }
 
     if ( game_players[0] & 0x80 ) {
-        Menu_SetItem( gs_setupMenu, 9, 0xAB6, MENU_NONE, MENU_NONE, MENU_NONE );
+        Menu_SetItem( gs_setupMenu, 9, FILE_IMG_GS_PLAYER_SETUP_15, MENU_NONE, MENU_NONE, MENU_NONE );
     } else if ( game_players[0] & 0x70 ) {
         if ( save_data.records[( ( game_players[0] >> 4 ) & 7 ) - 1].name[0] == 0xFFFF ) {
-            Menu_SetItem( gs_setupMenu, 0xD, 0x902, MENU_NONE, MENU_NONE, MENU_NONE );
+            Menu_SetItem( gs_setupMenu, 0xD, FILE_IMG_GS_SETUP_MENU_9, MENU_NONE, MENU_NONE, MENU_NONE );
         } else {
-            Menu_SetItem( gs_setupMenu, 0xD, 0xA83, MENU_NONE, MENU_NONE, MENU_NONE );
+            Menu_SetItem( gs_setupMenu, 0xD, FILE_IMG_GS_PLAYER_SETUP_16, MENU_NONE, MENU_NONE, MENU_NONE );
         }
     }
     if ( game_numPlayers >= 2 ) {
-        Menu_SetItem( gs_setupMenu, 0, 0xA78, MENU_NONE, MENU_NONE, MENU_NONE );
+        Menu_SetItem( gs_setupMenu, 0, FILE_IMG_GS_PLAYER_SETUP_17, MENU_NONE, MENU_NONE, MENU_NONE );
         Menu_SetItem( gs_setupMenu, 6, MENU_NONE, MENU_NONE, MENU_NONE, 0xFF );
         Menu_SetItem( gs_setupMenu, 0xA, MENU_NONE, MENU_NONE, MENU_NONE, 0xFF );
         Menu_SetItem( gs_setupMenu, 0xE, MENU_NONE, MENU_NONE, MENU_NONE, 0xFF );
         if ( game_players[1] & 0x80 ) {
-            Menu_SetItem( gs_setupMenu, 0xA, 0xAB6, MENU_NONE, MENU_NONE, MENU_NONE );
+            Menu_SetItem( gs_setupMenu, 0xA, FILE_IMG_GS_PLAYER_SETUP_15, MENU_NONE, MENU_NONE, MENU_NONE );
         } else if ( game_players[1] & 0x70 ) {
             if ( save_data.records[( ( game_players[1] >> 4 ) & 7 ) - 1].name[0] == 0xFFFF ) {
-                Menu_SetItem( gs_setupMenu, 0xE, 0x902, MENU_NONE, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 0xE, FILE_IMG_GS_SETUP_MENU_9, MENU_NONE, MENU_NONE, 0xFF );
             } else {
-                Menu_SetItem( gs_setupMenu, 0xE, 0xA83, MENU_NONE, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 0xE, FILE_IMG_GS_PLAYER_SETUP_16, MENU_NONE, MENU_NONE, 0xFF );
             }
         }
     }
     if ( game_numPlayers >= 3 ) {
-        Menu_SetItem( gs_setupMenu, 0, 0xA77, MENU_NONE, MENU_NONE, MENU_NONE );
+        Menu_SetItem( gs_setupMenu, 0, FILE_IMG_GS_PLAYER_SETUP_18, MENU_NONE, MENU_NONE, MENU_NONE );
         Menu_SetItem( gs_setupMenu, 7, MENU_NONE, MENU_NONE, MENU_NONE, 0xFF );
         Menu_SetItem( gs_setupMenu, 0xB, MENU_NONE, MENU_NONE, MENU_NONE, 0xFF );
         Menu_SetItem( gs_setupMenu, 0xF, MENU_NONE, MENU_NONE, MENU_NONE, 0xFF );
         if ( game_players[2] & 0x80 ) {
-            Menu_SetItem( gs_setupMenu, 0xB, 0xAB6, MENU_NONE, MENU_NONE, MENU_NONE );
+            Menu_SetItem( gs_setupMenu, 0xB, FILE_IMG_GS_PLAYER_SETUP_15, MENU_NONE, MENU_NONE, MENU_NONE );
         } else if ( game_players[2] & 0x70 ) {
             if ( save_data.records[( ( game_players[2] >> 4 ) & 7 ) - 1].name[0] == 0xFFFF ) {
-                Menu_SetItem( gs_setupMenu, 0xF, 0x902, MENU_NONE, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 0xF, FILE_IMG_GS_SETUP_MENU_9, MENU_NONE, MENU_NONE, 0xFF );
             } else {
-                Menu_SetItem( gs_setupMenu, 0xF, 0xA83, MENU_NONE, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 0xF, FILE_IMG_GS_PLAYER_SETUP_16, MENU_NONE, MENU_NONE, 0xFF );
             }
         }
     }
     if ( game_numPlayers >= 4 ) {
-        Menu_SetItem( gs_setupMenu, 0, 0xA76, MENU_NONE, MENU_NONE, MENU_NONE );
+        Menu_SetItem( gs_setupMenu, 0, FILE_IMG_GS_PLAYER_SETUP_19, MENU_NONE, MENU_NONE, MENU_NONE );
         Menu_SetItem( gs_setupMenu, 8, MENU_NONE, MENU_NONE, MENU_NONE, 0xFF );
         Menu_SetItem( gs_setupMenu, 0xC, MENU_NONE, MENU_NONE, MENU_NONE, 0xFF );
         Menu_SetItem( gs_setupMenu, 0x10, MENU_NONE, MENU_NONE, MENU_NONE, 0xFF );
         if ( game_players[3] & 0x80 ) {
-            Menu_SetItem( gs_setupMenu, 0xC, 0xAB6, MENU_NONE, MENU_NONE, MENU_NONE );
+            Menu_SetItem( gs_setupMenu, 0xC, FILE_IMG_GS_PLAYER_SETUP_15, MENU_NONE, MENU_NONE, MENU_NONE );
         } else if ( game_players[3] & 0x70 ) {
             if ( save_data.records[( ( game_players[3] >> 4 ) & 7 ) - 1].name[0] == 0xFFFF ) {
-                Menu_SetItem( gs_setupMenu, 0x10, 0x902, MENU_NONE, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 0x10, FILE_IMG_GS_SETUP_MENU_9, MENU_NONE, MENU_NONE, 0xFF );
             } else {
-                Menu_SetItem( gs_setupMenu, 0x10, 0xA83, MENU_NONE, MENU_NONE, 0xFF );
+                Menu_SetItem( gs_setupMenu, 0x10, FILE_IMG_GS_PLAYER_SETUP_16, MENU_NONE, MENU_NONE, 0xFF );
             }
         }
     }
@@ -947,7 +948,7 @@ s32 GS_PlayerSetup( void ) {
         if ( game_mode == 0 ) {
             for ( i = 0; i < game_numPlayers; i++ ) {
                 if ( score_plateNumbers[i] != 0 ) {
-                    Draw_Image( 0x9CF, i * 62 + 0x2B, 0x99 );
+                    Draw_Image( FILE_IMG_GS_PLAYER_SETUP_20, i * 62 + 0x2B, 0x99 );
                     if ( score_plateNumbers[i] / 10 != 0 ) {
                         Draw_Image( gs_handicapDigits[score_plateNumbers[i] / 10], i * 62 + 0x3F, 0xA1 );
                     }
@@ -956,19 +957,19 @@ s32 GS_PlayerSetup( void ) {
             }
         }
         if ( gs_nameEntryStep == 2 && game_mode == 0 && !( game_players[gs_namePlayer] & 0x80 ) ) {
-            Draw_Image( 0x9CF, gs_namePlayer * 62 + 0x2B, 0x99 );
+            Draw_Image( FILE_IMG_GS_PLAYER_SETUP_20, gs_namePlayer * 62 + 0x2B, 0x99 );
             if ( score_plateNumbers[gs_namePlayer] / 10 != 0 ) {
                 Draw_Image( gs_handicapDigits[score_plateNumbers[gs_namePlayer] / 10], gs_namePlayer * 62 + 0x3F,
                                0xA1 );
             }
             Draw_Image( gs_handicapDigits[score_plateNumbers[gs_namePlayer] % 10], gs_namePlayer * 62 + 0x47,
                            0xA1 );
-            Draw_Image( 0x9D0, gs_namePlayer * 62 + 0x51, 0xA1 );
-            Draw_Image( 0x9D1, gs_namePlayer * 62 + 0x2F, 0xA1 );
+            Draw_Image( FILE_IMG_GS_PLAYER_SETUP_21, gs_namePlayer * 62 + 0x51, 0xA1 );
+            Draw_Image( FILE_IMG_GS_PLAYER_SETUP_22, gs_namePlayer * 62 + 0x2F, 0xA1 );
             if ( ( cont_allPressed & R_CBUTTONS ) || ( ( cont_allHeld & R_CBUTTONS ) && gs_cHeldFrames >= 9 ) ) {
                 gs_cHeldFrames = 0;
                 Sound_PlaySe( SE_CURSOR, SE_NO_REUSE );
-                Draw_Image( 0x9D2, gs_namePlayer * 62 + 0x51, 0xA1 );
+                Draw_Image( FILE_IMG_GS_PLAYER_SETUP_23, gs_namePlayer * 62 + 0x51, 0xA1 );
                 score_plateNumbers[gs_namePlayer] += 5;
                 if ( score_plateNumbers[gs_namePlayer] >= 0x60 ) {
                     score_plateNumbers[gs_namePlayer] = 0;
@@ -977,7 +978,7 @@ s32 GS_PlayerSetup( void ) {
             if ( ( cont_allPressed & L_CBUTTONS ) || ( ( cont_allHeld & L_CBUTTONS ) && gs_cHeldFrames >= 9 ) ) {
                 gs_cHeldFrames = 0;
                 Sound_PlaySe( SE_CURSOR, SE_NO_REUSE );
-                Draw_Image( 0x9D3, gs_namePlayer * 62 + 0x2F, 0xA1 );
+                Draw_Image( FILE_IMG_GS_PLAYER_SETUP_24, gs_namePlayer * 62 + 0x2F, 0xA1 );
                 score_plateNumbers[gs_namePlayer] -= 5;
                 if ( score_plateNumbers[gs_namePlayer] < 0 ) {
                     score_plateNumbers[gs_namePlayer] = 0x5F;
@@ -1023,20 +1024,20 @@ s32 GS_PlayerSetup( void ) {
         Txt_DrawGlyphs( &game_gfx, 0x40, 0x40, 0xA,
                        save_data.records[( ( game_players[gs_namePlayer] >> 4 ) & 7 ) - 1].name );
         if ( gs_nameLength < 5 ) {
-            Draw_ImageScaled( 0xA5A, gs_nameLength * 10 + 0x40, 0x40, game_pulseAlpha, 1.0f, 1.0f );
+            Draw_ImageScaled( FILE_IMG_GS_PLAYER_SETUP_25, gs_nameLength * 10 + 0x40, 0x40, game_pulseAlpha, 1.0f, 1.0f );
             if ( gs_nameLength + 1 < 5 ) {
-                Draw_ImageScaled( 0xA5A, ( gs_nameLength + 1 ) * 10 + 0x40, 0x40, game_pulseAlpha, 1.0f, 1.0f );
+                Draw_ImageScaled( FILE_IMG_GS_PLAYER_SETUP_25, ( gs_nameLength + 1 ) * 10 + 0x40, 0x40, game_pulseAlpha, 1.0f, 1.0f );
             }
         }
     }
     switch ( gs_nameEntryStep ) {
     case 6:
-        if ( Save_ShowPrompt( 0x949, PROMPT_ANY_BUTTON ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_GS_PLAYER_SETUP_0, PROMPT_ANY_BUTTON ) ) {
             gs_nameEntryStep = 5;
         }
         break;
     case 7:
-        if ( Save_ShowPrompt( 0x93F, PROMPT_ANY_BUTTON ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_GS_PLAYER_SETUP_1, PROMPT_ANY_BUTTON ) ) {
             gs_nameEntryStep = 5;
         }
         break;

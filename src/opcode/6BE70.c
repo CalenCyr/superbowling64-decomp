@@ -3,6 +3,7 @@
 #include "common.h"
 #include "libultra.h"
 #include "opcode/opcode.h"
+#include "files.h"
 
 /* The unit's uninitialised state (it has no .data). */
 static u16 op_modeFrames; /* frames in the current mode */
@@ -62,7 +63,7 @@ s32 OP_Frame( void ) {
         break;
     case 0:
         Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
-        Draw_Image( 0x925, 0x3C, 0x58 );
+        Draw_Image( FILE_IMG_OP_FRAME_0, 0x3C, 0x58 );
         if ( ++op_modeFrames >= 70 ) {
             game_leaveState = 1;
             if ( game_fade == 0xFF ) {
@@ -78,8 +79,8 @@ s32 OP_Frame( void ) {
             Sound_PlayBgm( 0 );
         }
         Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
-        Draw_Image( 0xADD, 0, 0 );
-        Draw_ImageScaled( 0x890, 0x44, 0xA0, game_pulseAlpha, 1.0f, 1.0f );
+        Draw_Image( FILE_IMG_OP_FRAME_1, 0, 0 );
+        Draw_ImageScaled( FILE_IMG_OP_FRAME_2, 0x44, 0xA0, game_pulseAlpha, 1.0f, 1.0f );
         if ( ++op_modeFrames >= 450 ) {
             game_leaveState = 1;
             if ( game_fade == 0xFF ) {
@@ -133,7 +134,7 @@ s32 OP_Frame( void ) {
         break;
     case 2:
         Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
-        Draw_Image( 0xADD, 0, 0 );
+        Draw_Image( FILE_IMG_OP_FRAME_1, 0, 0 );
         if ( !OP_CheckSettings() ) {
             game_leaveState = 1;
             op_nextMode = 3;
@@ -141,7 +142,7 @@ s32 OP_Frame( void ) {
         break;
     case 3:
         Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
-        Draw_Image( 0xADD, 0, 0 );
+        Draw_Image( FILE_IMG_OP_FRAME_1, 0, 0 );
         if ( game_fade == 0xFF ) {
             game_fade = 0x107;
             game_leaveState = 2;

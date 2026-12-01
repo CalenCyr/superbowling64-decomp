@@ -1769,3 +1769,17 @@ sndConfig_t.sampleFlags	structs.h	invented: Snd_Init copies it to audio_sampleFl
 waveBank_t.magic	structs.h	evidence: holds the string "N64 PtrTablesV2" in BGMPTR and SEPTR (ROM); never read
 fileType3_t.image	filecache.h	invented: the background image (fileImage_t) Scene_Draw draws when the path's flags have bit 1
 gaCharacterData_t.posZ	gacode.h	invented: becomes objParams_t.args[4] of the player's scene object, the z translation Obj_CreateSceneObject passes to Mtx_SetRotScaleTrans (980 for every character)
+
+# files.h: the str file indices the code names (FILE_NUM( us, jp ), tools/filemap.py --check include/files.h)
+FILE_NUM	files.h	invented: the file index of the version being built, from its US and JP indices
+FILE_<KIND>_<USER>[_<n>]	files.h	invented: 778 constants, one per file (and per JP index where JP names another file); <KIND> from the file's contents (IMG, MDL, ANIM, CAM, MTL, BGM, GRID), <USER> the table or function that names it first, <n> its order there
+FILE_IMG_GLYPH_SHEET	files.h	invented: Txt_LoadGlyphSheet's glyph sheet
+FILE_IMG_BOX_CORNER	files.h	invented: the 16 by 16 corner Draw_RoundedBox mirrors into four quadrants
+FILE_IMG_GA_PIN_DIAGRAM	files.h	invented: GA_DrawPinDiagram's frame; FILE_IMG_GA_PIN_DIAGRAM_PIN its pin
+FILE_IMG_RS_PIN_DIAGRAM	files.h	invented: RS_DrawPinDiagram's frame; _FIRST and _SECOND the pins of the first and second ball
+FILE_IMG_RS_PIN_PAGE_0	files.h	invented: RS_DrawPinDiagrams' page heading for rs_pinPage 0; _1 for page 1
+FILE_IMG_RS_FINISHED_MESSAGE	files.h	invented: RS_FinishedMessage's message; FILE_IMG_RS_PERFECT_MESSAGE RS_PerfectMessage's
+FILE_IMG_GS_TINTED	files.h	invented: the image GS_DrawTintedImage draws
+FILE_MDL_TWO_CHOICE_PROMPT	files.h	invented: Menu_TwoChoicePrompt's prompt
+FILE_IMG_GA_LEADS	files.h	invented: GA_DrawLeadPanel's image for the leading lane; FILE_IMG_GA_LEVEL for level scores
+FILE_MTL_GA_UNUSED	files.h	invented: the file of 4C560's unreferenced datum

@@ -4,6 +4,7 @@
 #include "libultra.h"
 #include "libc.h"
 #include "gacode/gacode.h"
+#include "files.h"
 
 /*
 ================
@@ -39,12 +40,12 @@ void GA_SetupLanes( u8 twoTeams, f32 offset, u8 distanceMode ) {
     s32 base;
     s32 player;
 
-    GA_SetupSprite( &ga_speedGauge[0], 0xA49, 0x10, 0x41 );
-    GA_SetupSprite( &ga_speedGauge[1], 0xA47, 0x10, 0x41 );
-    GA_SetupSprite( &ga_spinGauge[0], 0xA49, 0x50, 0x7D );
-    GA_SetupSprite( &ga_spinGauge[1], 0xA47, 0x50, 0x7D );
-    GA_SetupSprite( &ga_timingGauge[0], 0xA48, 0x10, 0x58 );
-    GA_SetupSprite( &ga_timingGauge[1], 0xA46, 0x10, 0x58 );
+    GA_SetupSprite( &ga_speedGauge[0], FILE_IMG_GA_SETUP_LANES_0, 0x10, 0x41 );
+    GA_SetupSprite( &ga_speedGauge[1], FILE_IMG_GA_SETUP_LANES_1, 0x10, 0x41 );
+    GA_SetupSprite( &ga_spinGauge[0], FILE_IMG_GA_SETUP_LANES_0, 0x50, 0x7D );
+    GA_SetupSprite( &ga_spinGauge[1], FILE_IMG_GA_SETUP_LANES_1, 0x50, 0x7D );
+    GA_SetupSprite( &ga_timingGauge[0], FILE_IMG_GA_SETUP_LANES_2, 0x10, 0x58 );
+    GA_SetupSprite( &ga_timingGauge[1], FILE_IMG_GA_SETUP_LANES_3, 0x10, 0x58 );
     for ( i = 0; i < 2; i++ ) {
         base = i != 0 ? 120 : 100;
         ga_lanes[i].offsetX = i != 0 ? offset : 0.0f;
@@ -2110,7 +2111,7 @@ void GA_DrawScorePanel( s32 player, u8 lane ) {
 ================
 GA_DrawPinDiagram
 
-Draws the pin diagram of the player's lane on its side of the screen: the frame (0x92A), then image 0x929 for
+Draws the pin diagram of the player's lane on its side of the screen: the frame (FILE_IMG_GA_PIN_DIAGRAM), then image FILE_IMG_GA_PIN_DIAGRAM_PIN for
 each pin still standing. Declared inline: GA_PanelWeight and GA_PanelFrame repeat its body.
 ================
 */
@@ -2130,10 +2131,10 @@ inline void GA_DrawPinDiagram( gaPlayer_t *pl ) {
     s16 y = 0x30;
     s32 i;
 
-    Draw_Image( 0x92A, x, y );
+    Draw_Image( FILE_IMG_GA_PIN_DIAGRAM, x, y );
     for ( i = 1; i < NUM_BODIES; i++ ) {
         if ( pl->lane->bodies[i].standState == 1 ) {
-            Draw_Image( 0x929, x + offsets[i][0], y + offsets[i][1] );
+            Draw_Image( FILE_IMG_GA_PIN_DIAGRAM_PIN, x + offsets[i][0], y + offsets[i][1] );
         }
     }
 }
@@ -2159,18 +2160,18 @@ void GA_DrawWeightSelector( gaPlayer_t *pl ) {
     }
     x = pl->laneIndex == 0 ? 0x6C : 0xA4;
     y = 0xC8;
-    Draw_Image( 0xAF7, x, y );
+    Draw_Image( FILE_IMG_GA_DRAW_WEIGHT_SELECTOR_0, x, y );
     Draw_Image( ga_panelImages.weights[pl->ballWeight], x + 0x10, y );
-    Draw_Image( 0xAF5, x + 0x20, y );
+    Draw_Image( FILE_IMG_GA_DRAW_WEIGHT_SELECTOR_1, x + 0x20, y );
     Score_DrawNumber( pl->ballWeight + 6, x - 6, 0xD9 );
-    Draw_Image( 0xAF3, x + 0x10, 0xD8 );
+    Draw_Image( FILE_IMG_GA_DRAW_WEIGHT_SELECTOR_2, x + 0x10, 0xD8 );
     if ( cont_pressed[pl->port] & L_CBUTTONS ) {
-        Draw_Image( 0xAF6, x, y );
+        Draw_Image( FILE_IMG_GA_DRAW_WEIGHT_SELECTOR_3, x, y );
         GA_PlayLaneSound( pl->laneIndex, 0 );
         pl->ballWeight = pl->ballWeight == 0 ? 10 : pl->ballWeight - 1;
     }
     if ( cont_pressed[pl->port] & R_CBUTTONS ) {
-        Draw_Image( 0xAF4, x + 0x20, y );
+        Draw_Image( FILE_IMG_GA_DRAW_WEIGHT_SELECTOR_4, x + 0x20, y );
         GA_PlayLaneSound( pl->laneIndex, 0 );
         if ( pl->ballWeight == 10 ) {
             pl->ballWeight = 0;
@@ -2232,7 +2233,7 @@ inline void GA_DrawPlayerPanel( s32 player, u8 full ) {
         x = 0x18;
     }
     y = 0xA8;
-    Draw_ImageCopyPalette( pl->laneIndex != 0 ? 0xA46 : 0xA48, x, y );
+    Draw_ImageCopyPalette( pl->laneIndex != 0 ? FILE_IMG_GA_SETUP_LANES_3 : FILE_IMG_GA_SETUP_LANES_2, x, y );
     if ( full ) {
         Draw_ImageCopyPalette( pl->laneIndex != 0 ? 0xA47 : 0xA49, x + 0x1D, y );
     }
@@ -2259,7 +2260,7 @@ void GA_DrawParPanel( s32 player, u8 lane ) {
     x = lane != 0 ? 0xA8 : 0x18;
     Menu_DrawNamePlate( player, game_players[player] >> 7, game_playerNames[player].chars, x, 0x18 );
     x += 0x38;
-    Draw_Image( 0xA3B, x, 0x10 );
+    Draw_Image( FILE_IMG_GA_DRAW_PAR_PANEL_0, x, 0x10 );
     Score_DrawNumber( ga_parFrame + 1, x + 0x24, 0x15 );
     Score_DrawNumber( game_frameFlags[0][ga_parFrame], x + 0x24, 0x21 );
     y = 0x30;
@@ -2269,10 +2270,10 @@ void GA_DrawParPanel( s32 player, u8 lane ) {
     Draw_Image( game_frameFlags[0][ga_parFrame] == 1 ? 0xA1B : 0xA1A, x, y );
     x += 2;
     for ( i = 0; i < game_firstRolls[player][game_frame[player]]; i++ ) {
-        Draw_Image( 0xA19, x, y );
+        Draw_Image( FILE_IMG_GA_DRAW_PAR_PANEL_1, x, y );
         x += 0xA;
     }
-    Draw_ImageScaled( 0xA19, x, y, (u8)ga_blinkLevel + 0x1F, 1.0f, 1.0f );
+    Draw_ImageScaled( FILE_IMG_GA_DRAW_PAR_PANEL_1, x, y, (u8)ga_blinkLevel + 0x1F, 1.0f, 1.0f );
 }
 #endif
 
@@ -2295,13 +2296,13 @@ void GA_DrawParFramePanel( s32 player, u8 lane ) {
 
     x = lane != 0 ? 0xB0 : 0x20;
     y = 0x30;
-    Draw_Image( 0xA1D, x, y );
+    Draw_Image( FILE_IMG_GA_DRAW_PAR_FRAME_PANEL_0, x, y );
     Draw_Image( ga_panelImages.numbers[ga_parFrame + 1], x + 0x48, 0x36 );
     Draw_Image( ga_panelImages.numbers[game_frameFlags[0][ga_parFrame]], x + 0x48, 0x46 );
     GA_UnpackPinMask( pins, ga_parPinSets[game_setup.frameSetups[ga_parFrame]].pins );
     for ( i = 0; i < NUM_PINS; i++ ) {
         if ( pins[i] == 1 ) {
-            Draw_Image( 0xA2B, x + ga_parChartPins[i][0], y + ga_parChartPins[i][1] );
+            Draw_Image( FILE_IMG_GA_DRAW_PAR_FRAME_PANEL_1, x + ga_parChartPins[i][0], y + ga_parChartPins[i][1] );
         }
     }
     Draw_Image( ga_parStageImages[game_stage], x + 0xC, y + 0x80 );
@@ -2328,17 +2329,17 @@ void GA_DrawFramePanel( s32 player, u8 lane ) {
     x = lane != 0 ? 0xA8 : 0x18;
     Menu_DrawNamePlate( player, game_players[player] >> 7, game_playerNames[player].chars, x, 0x18 );
     x += 0x38;
-    Draw_Image( 0xAB7, x, 0x10 );
+    Draw_Image( FILE_IMG_GA_DRAW_FRAME_PANEL_0, x, 0x10 );
     Score_GetDigits( digits, game_frame[player] + 1, 0, 0 );
     Menu_DrawImage( digits[2], x + 0x30, 0x11 );
     Menu_DrawImage( digits[3], x + 0x38, 0x11 );
     x += 0xF;
     y = 0x20;
     for ( i = 0; i < game_throw[player] - 1; i++ ) {
-        Draw_Image( 0xADB, x, y );
+        Draw_Image( FILE_IMG_GA_DRAW_FRAME_PANEL_1, x, y );
         x += 0xA;
     }
-    Draw_ImageScaled( 0xADB, x, y, (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
+    Draw_ImageScaled( FILE_IMG_GA_DRAW_FRAME_PANEL_1, x, y, (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
 }
 #endif
 
@@ -2363,17 +2364,17 @@ void GA_DrawPinPanel( s32 player, u8 lane ) {
     x = lane != 0 ? 0xBC : 0x24;
     y = 0x40;
     setup = game_setup.frameSetups[game_frame[player]];
-    Draw_Image( 0xABA, x, y );
+    Draw_Image( FILE_IMG_GA_DRAW_PIN_PANEL_0, x, y );
     GA_UnpackPinMask( pins, ga_setupPinSets[setup].pins );
     for ( i = 0; i < NUM_PINS; i++ ) {
         if ( pins[i] == 1 ) {
-            Draw_Image( 0xAB9, x + ga_pinPanelPins[i][0], y + ga_pinPanelPins[i][1] );
+            Draw_Image( FILE_IMG_GA_DRAW_PIN_PANEL_1, x + ga_pinPanelPins[i][0], y + ga_pinPanelPins[i][1] );
         }
     }
     Score_DrawNumber( game_frame[player] + 1, x + 0x3E, y + 6 );
     Draw_Image( ga_setupPinSets[setup].image, x + 7, y + 0x11 );
     for ( i = 0; i < ga_setupPinSets[setup].par; i++ ) {
-        Draw_Image( 0xAB8, x + 0x26 + i * 0xA, y + 0x68 );
+        Draw_Image( FILE_IMG_GA_DRAW_PIN_PANEL_2, x + 0x26 + i * 0xA, y + 0x68 );
     }
 }
 #endif
@@ -2401,22 +2402,22 @@ void GA_DrawAimPanel( s32 player, u8 lane ) {
         Draw_FillRect( lane ? 0xA0 : 0, 0, 0xA0, 0xF0, 0xFF, 0x7F, 0, (u8)ga_blinkLevel );
     }
     x = lane ? 0xA8 : 0x18;
-    Draw_Image( 0x9E0, x + 0x38, 0x10 );
-    Draw_Image( 0x9DF, x + 0x58, 0x10 );
+    Draw_Image( FILE_IMG_GA_DRAW_AIM_PANEL_0, x + 0x38, 0x10 );
+    Draw_Image( FILE_IMG_GA_DRAW_AIM_PANEL_1, x + 0x58, 0x10 );
     Menu_DrawNamePlate( player, game_players[player] >> 7, game_playerNames[player].chars, x, 0x19 );
     x += 0x38;
     y = 0x19;
-    Draw_Image( 0x86D, x, y );
+    Draw_Image( FILE_IMG_GA_DRAW_AIM_PANEL_2, x, y );
     aim = ga_laneAim[player].push;
     Score_DrawNumber( aim < 0 ? -aim : aim, x + 0xB, 0x20 );
     if ( ga_laneAim[player].push != 0 ) {
         Draw_Image( ga_laneAim[player].push < 0 ? 0x9F0 : 0x9EF, x + 3, 0x1D );
         if ( ga_laneAim[player].push > 0 ) {
-            Draw_ImageScaled( 0x86C, x, y, (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
+            Draw_ImageScaled( FILE_IMG_GA_DRAW_AIM_PANEL_3, x, y, (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
         }
     }
     x += 0x20;
-    Draw_Image( 0x86B, x, y );
+    Draw_Image( FILE_IMG_GA_DRAW_AIM_PANEL_4, x, y );
     Score_GetDigits( digits, FABS( 730.0f - pl->lane->markerSpots[2].pos[2] ), 1, 0 );
     y += 4;
     Menu_DrawImage( digits[0], x + 0x5, y );
@@ -2448,11 +2449,11 @@ void GA_DrawDistancePanels( void ) {
         x = i != 0 ? 0xB8 : 0x28;
         y = 0x60;
         pl = &ga_players[i];
-        Draw_Image( 0x9DF, x + 0x38, y );
+        Draw_Image( FILE_IMG_GA_DRAW_AIM_PANEL_1, x + 0x38, y );
         y += 9;
         Menu_DrawNamePlate( i, game_players[i] >> 7, game_playerNames[i].chars, x, y );
         x += 0x38;
-        Draw_Image( 0x86B, x, y );
+        Draw_Image( FILE_IMG_GA_DRAW_AIM_PANEL_4, x, y );
         Score_GetDigits( digits, FABS( 730.0f - pl->lane->markerSpots[2].pos[2] ), 1, 0 );
         y += 4;
         Menu_DrawImage( digits[0], x + 5, y );
@@ -2498,19 +2499,19 @@ void GA_PinEditor( gaPlayer_t *pl ) {
 
     x = 0x20;
     y = 0x30;
-    Draw_Image( 0x881, x, y );
+    Draw_Image( FILE_IMG_GA_PIN_EDITOR_0, x, y );
     GA_UnpackPinMask( pins, ga_editorPins );
     for ( i = 0; i < NUM_PINS; i++ ) {
         if ( pins[i] == 1 ) {
-            Draw_Image( 0x883, x + ga_editorPinPos[i][0], y + ga_editorPinPos[i][1] );
+            Draw_Image( FILE_IMG_GA_PIN_EDITOR_1, x + ga_editorPinPos[i][0], y + ga_editorPinPos[i][1] );
         }
     }
     if ( ga_editorOnPins ) {
-        Draw_ImageScaled( 0x887, x + ga_editorPinPos[ga_editorCursor][0] - 1,
+        Draw_ImageScaled( FILE_IMG_GA_PIN_EDITOR_2, x + ga_editorPinPos[ga_editorCursor][0] - 1,
                        y + ga_editorPinPos[ga_editorCursor][1] - 1, (u8)ga_blinkLevel + 0x7F, 1.0f, 1.0f );
     }
     if ( !ga_editorOnPins ) {
-        Draw_ImageScaled( 0x886, x + 8, y + 0x7A, (u8)ga_blinkLevel + 0x30, 1.0f, 1.0f );
+        Draw_ImageScaled( FILE_IMG_GA_PIN_EDITOR_3, x + 8, y + 0x7A, (u8)ga_blinkLevel + 0x30, 1.0f, 1.0f );
     }
     if ( game_leaveState ) {
         return;
@@ -2756,7 +2757,7 @@ void GA_PanelFade( s32 player ) {
         return;
     }
     x = pl->laneIndex != 0 ? 0xB0 : 0x18;
-    Draw_ImageCopyPalette( pl->laneIndex != 0 ? 0xA46 : 0xA48, x, 0xA8 );
+    Draw_ImageCopyPalette( pl->laneIndex != 0 ? FILE_IMG_GA_SETUP_LANES_3 : FILE_IMG_GA_SETUP_LANES_2, x, 0xA8 );
     Draw_ImageCopyPalette( pl->laneIndex != 0 ? 0xA47 : 0xA49, x + 0x1D, 0xA8 );
     Menu_DrawImage( ga_spinImages[pl->laneIndex].ids[ga_spinImages[pl->laneIndex].cur], x + 0xD, 0xA8 + 0x11 );
 }
@@ -2786,7 +2787,7 @@ void GA_PanelTiming( s32 player ) {
     GA_FillPaletteFraction( &ga_timingGauge[pl->laneIndex], 0x7C1, t );
     if ( pl->port >= 0 ) {
         x = pl->laneIndex != 0 ? 0xB0 : 0x18;
-        Draw_ImageCopyPalette( pl->laneIndex != 0 ? 0xA46 : 0xA48, x, 0xA8 );
+        Draw_ImageCopyPalette( pl->laneIndex != 0 ? FILE_IMG_GA_SETUP_LANES_3 : FILE_IMG_GA_SETUP_LANES_2, x, 0xA8 );
         Menu_DrawImage( ga_spinImages[pl->laneIndex].ids[ga_spinImages[pl->laneIndex].cur], x + 0xD,
                        0xA8 + 0x11 );
     }
@@ -2819,7 +2820,7 @@ void GA_PanelRelease( s32 player ) {
         return;
     }
     x = pl->laneIndex != 0 ? 0xB0 : 0x18;
-    Draw_ImageCopyPalette( pl->laneIndex != 0 ? 0xA46 : 0xA48, x, 0xA8 );
+    Draw_ImageCopyPalette( pl->laneIndex != 0 ? FILE_IMG_GA_SETUP_LANES_3 : FILE_IMG_GA_SETUP_LANES_2, x, 0xA8 );
     Menu_DrawImage( ga_spinImages[pl->laneIndex].ids[ga_spinImages[pl->laneIndex].cur], x + 0xD, 0xA8 + 0x11 );
 }
 #endif
@@ -2855,7 +2856,7 @@ void GA_DrawCallout( s32 player ) {
 ================
 GA_DrawLeadPanel
 
-Shows image 0x851 over the lane's side when its score leads, or 0xA6B when the two scores are level; then,
+Shows image FILE_IMG_GA_LEADS over the lane's side when its score leads, or FILE_IMG_GA_LEVEL when the two scores are level; then,
 except in mode GA_ScoreBattle, draws the lane's panel.
 ================
 */
@@ -2866,9 +2867,9 @@ void GA_DrawLeadPanel( s32 lane ) {
     s32 rival = lane == 0;
 
     if ( game_totals[lane] > game_totals[rival] ) {
-        Draw_ImageScaled( 0x851, lane == 0 ? 0x14 : 0xA4, 0x94, (u8)ga_blinkLevel + 0x7F, 1.0f, 1.0f );
+        Draw_ImageScaled( FILE_IMG_GA_LEADS, lane == 0 ? 0x14 : 0xA4, 0x94, (u8)ga_blinkLevel + 0x7F, 1.0f, 1.0f );
     } else if ( game_totals[lane] == game_totals[rival] ) {
-        Draw_ImageScaled( 0xA6B, lane != 0 ? 0xB4 : 0x24, 0x94, (u8)ga_blinkLevel + 0x7F, 1.0f, 1.0f );
+        Draw_ImageScaled( FILE_IMG_GA_LEVEL, lane != 0 ? 0xB4 : 0x24, 0x94, (u8)ga_blinkLevel + 0x7F, 1.0f, 1.0f );
     }
     if ( ga_gameMode != GA_ScoreBattle ) {
         Score_DrawPlayerBoard( lane, 0x18, lane == 0 ? 0x10 : 0xC0 );
@@ -2888,7 +2889,7 @@ void GA_DrawParkedPrompt( s32 player ) {
     s32 x;
 
     x = ga_players[player].laneIndex == 0 ? 0x14 : 0xA4;
-    Draw_ImageScaled( 0x891, x, 0xB4, (u8)ga_blinkLevel + 0x5F, 1.0f, 1.0f );
+    Draw_ImageScaled( FILE_IMG_GA_DRAW_PARKED_PROMPT, x, 0xB4, (u8)ga_blinkLevel + 0x5F, 1.0f, 1.0f );
 }
 #endif
 

@@ -11,6 +11,7 @@
 #include "save.h"
 #include "sprite.h"
 #include "menu.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
@@ -21,31 +22,31 @@ static u16 menu_slidePositions[MENU_SLIDE_STEPS] = {  /* position of a sliding i
     0x050D, 0x041F, 0x0326, 0x0224, 0x0118, 0x0003, 0x0001, 0x0000,
 };
 static u16 score_images[16] = {             /* image of each digit, then of the scoreboard's symbols */
-    0x0A56, 0x0A55, 0x0A54, 0x0A53, 0x0A52, 0x0A51, 0x0A50, 0x0A4F,
-    0x0A4E, 0x0A4D, 0x0861, 0x085D, 0x0A4A, 0x0A4C, 0x090C, 0x085F,
+    FILE_IMG_SCORE_0, FILE_IMG_SCORE_1, FILE_IMG_SCORE_2, FILE_IMG_SCORE_3, FILE_IMG_SCORE_4, FILE_IMG_SCORE_5, FILE_IMG_SCORE_6, FILE_IMG_SCORE_7,
+    FILE_IMG_SCORE_8, FILE_IMG_SCORE_9, 0x0861, 0x085D, 0x0A4A, 0x0A4C, 0x090C, 0x085F,
 };
 static s32 D_8005CAE0 = 0;             /* unreferenced */
 static s16 score_playerIcons[16] = {        /* icon of each player, then of the computer */
-    0x08DA, 0x08D8, 0x08D6, 0x08D4, 0x08CE, 0x0000, -1, 0x09DC,
-    0x09DB, 0x09DA, 0x09D9, 0x09D8, 0x09D7, 0x09D6, 0x09D5, 0x09D4,
+    FILE_IMG_SCORE_PLAYER_ICONS_0, FILE_IMG_SCORE_PLAYER_ICONS_1, FILE_IMG_SCORE_PLAYER_ICONS_2, FILE_IMG_SCORE_PLAYER_ICONS_3, FILE_IMG_SCORE_PLAYER_ICONS_4, 0x0000, -1, FILE_IMG_SCORE_PLAYER_ICONS_5,
+    FILE_IMG_SCORE_PLAYER_ICONS_6, FILE_IMG_SCORE_PLAYER_ICONS_7, FILE_IMG_SCORE_PLAYER_ICONS_8, FILE_IMG_SCORE_PLAYER_ICONS_9, FILE_IMG_SCORE_PLAYER_ICONS_10, FILE_IMG_SCORE_PLAYER_ICONS_11, FILE_IMG_SCORE_PLAYER_ICONS_12, FILE_IMG_SCORE_PLAYER_ICONS_13,
 };
 static u16 score_smallDigitImages[10] = {   /* image of each small digit */
-    0x09FA, 0x09F9, 0x09F8, 0x09F7, 0x09F6, 0x09F5, 0x09F4, 0x09F3, 0x09F2, 0x09F1,
+    FILE_IMG_SCORE_SMALL_DIGIT_0, FILE_IMG_SCORE_SMALL_DIGIT_1, FILE_IMG_SCORE_SMALL_DIGIT_2, FILE_IMG_SCORE_SMALL_DIGIT_3, FILE_IMG_SCORE_SMALL_DIGIT_4, FILE_IMG_SCORE_SMALL_DIGIT_5, FILE_IMG_SCORE_SMALL_DIGIT_6, FILE_IMG_SCORE_SMALL_DIGIT_7, FILE_IMG_SCORE_SMALL_DIGIT_8, FILE_IMG_SCORE_SMALL_DIGIT_9,
 };
 static u16 score_digitImages[10] = {        /* image of each digit */
-    0x09FA, 0x09F9, 0x09F8, 0x09F7, 0x09F6, 0x09F5, 0x09F4, 0x09F3, 0x09F2, 0x09F1,
+    FILE_IMG_SCORE_SMALL_DIGIT_0, FILE_IMG_SCORE_SMALL_DIGIT_1, FILE_IMG_SCORE_SMALL_DIGIT_2, FILE_IMG_SCORE_SMALL_DIGIT_3, FILE_IMG_SCORE_SMALL_DIGIT_4, FILE_IMG_SCORE_SMALL_DIGIT_5, FILE_IMG_SCORE_SMALL_DIGIT_6, FILE_IMG_SCORE_SMALL_DIGIT_7, FILE_IMG_SCORE_SMALL_DIGIT_8, FILE_IMG_SCORE_SMALL_DIGIT_9,
 };
 static u16 score_parFrameImages[9] = {      /* Score_DrawParCard: image of each frame's number */
-    0x0A44, 0x0A43, 0x0A42, 0x0A41, 0x0A40, 0x0A3F, 0x0A3E, 0x0A3D, 0x0A3C,
+    FILE_IMG_SCORE_PAR_FRAME_0, FILE_IMG_SCORE_PAR_FRAME_1, FILE_IMG_SCORE_PAR_FRAME_2, FILE_IMG_SCORE_PAR_FRAME_3, FILE_IMG_SCORE_PAR_FRAME_4, FILE_IMG_SCORE_PAR_FRAME_5, FILE_IMG_SCORE_PAR_FRAME_6, FILE_IMG_SCORE_PAR_FRAME_7, FILE_IMG_SCORE_PAR_FRAME_8,
 };
 static u16 score_parFrameBoxes[6] = {       /* Score_DrawParCard: per row, the image of a frame's box */
-    0x0A39, 0x0A39, 0x0A37, 0x0A37, 0x0A37, 0x0A37,
+    FILE_IMG_SCORE_PAR_FRAME_BOXES_0, FILE_IMG_SCORE_PAR_FRAME_BOXES_0, FILE_IMG_SCORE_PAR_FRAME_BOXES_1, FILE_IMG_SCORE_PAR_FRAME_BOXES_1, FILE_IMG_SCORE_PAR_FRAME_BOXES_1, FILE_IMG_SCORE_PAR_FRAME_BOXES_1,
 };
 static u16 score_parTotalBoxes[6] = {       /* Score_DrawParCard: per row, the image of the total's box */
-    0x0A38, 0x0A38, 0x0A36, 0x0A36, 0x0A36, 0x0A36,
+    FILE_IMG_SCORE_PAR_TOTAL_BOXES_0, FILE_IMG_SCORE_PAR_TOTAL_BOXES_0, FILE_IMG_SCORE_PAR_TOTAL_BOXES_1, FILE_IMG_SCORE_PAR_TOTAL_BOXES_1, FILE_IMG_SCORE_PAR_TOTAL_BOXES_1, FILE_IMG_SCORE_PAR_TOTAL_BOXES_1,
 };
 static u16 score_signImages[4] = {          /* Score_DrawCardFrame: sign of a score: negative, zero, positive */
-    0x09EF, 0x09EE, 0x09F0, 0x0000,
+    FILE_IMG_SCORE_SIGN_0, FILE_IMG_SCORE_SIGN_1, FILE_IMG_SCORE_SIGN_2, 0x0000,
 };
 u8 game_replay = 0;
 
@@ -288,7 +289,7 @@ inline void Menu_DrawNamePlate( s32 player, u8 cpu, u16 *name, s16 x, s16 y ) {
     s16 *icons;
 
     icons = score_playerIcons;
-    Draw_Image( 0x90B, x, y );
+    Draw_Image( FILE_IMG_MENU_DRAW_NAME_PLATE, x, y );
     if ( score_plateNumbers[player] != 0 ) {
         Score_DrawNumber( score_plateNumbers[player], x - 6, y + 12 );
     }
@@ -307,7 +308,7 @@ void Menu_DrawSmallNamePlate( s32 player, u8 cpu, u16 *name, u8 noIcon, s16 x, s
     s16 *icons;
 
     icons = score_playerIcons;
-    Draw_Image( 0x9FE, x, y );
+    Draw_Image( FILE_IMG_MENU_DRAW_SMALL_NAME_PLATE, x, y );
     if ( !noIcon ) {
         Menu_DrawImage( icons[cpu ? 4 : player], x + 2, y + 1 );
         Txt_DrawGlyphs( &game_gfx, x + 3, y + 10, 8, name );
@@ -333,9 +334,9 @@ inline void Score_DrawFrameHeaders( u8 count, u8 first, s16 x, s16 y ) {
     for ( i = 0; i < count; i++ ) {
         frame = first + i;
         if ( frame == 9 ) {
-            Draw_Image( 0x87B, x, y );
+            Draw_Image( FILE_IMG_SCORE_DRAW_FRAME_HEADERS_0, x, y );
         } else {
-            Draw_Image( 0x87C, x, y );
+            Draw_Image( FILE_IMG_SCORE_DRAW_FRAME_HEADERS_1, x, y );
             Draw_Image( images[frame + 1], x + 7, y + 1 );
         }
         x += 20;
@@ -356,11 +357,11 @@ void Score_DrawHeaders( u8 tenth, s16 x, s16 y ) {
 
     images = score_images;
     if ( tenth ) {
-        Draw_Image( 0x87B, x + 16, y );
+        Draw_Image( FILE_IMG_SCORE_DRAW_FRAME_HEADERS_0, x + 16, y );
         return;
     }
     for ( i = 0; i < 9; i++ ) {
-        Draw_Image( 0x87C, x, y );
+        Draw_Image( FILE_IMG_SCORE_DRAW_FRAME_HEADERS_1, x, y );
         Draw_Image( images[i + 1], x + 7, y + 1 );
         x += 24;
     }
@@ -400,18 +401,18 @@ void Score_DrawFrame( s32 player, u8 frame, u8 last, u8 throw, u8 done, s16 x, s
     s32 foul;
 
     if ( frame == 9 ) {
-        Draw_Image( 0x87D, x, y );
+        Draw_Image( FILE_IMG_SCORE_DRAW_FRAME_0, x, y );
         rowY = y + 2;
         if ( last == 9 && throw != 0 ) {
             if ( ( game_frameFlags[player][9] & 1 ) && ( game_frameFlags[player][9] & 0x10 ) ) {
-                Draw_Image( 0x85F, x - 1, y );
+                Draw_Image( FILE_IMG_SCORE_DRAW_FRAME_1, x - 1, y );
             }
             roll = game_firstRolls[player][frame] == -1 ? -2 : game_firstRolls[player][frame];
             Menu_DrawImage( Score_RollImage( roll, FALSE ), x + 1, rowY );
         }
         if ( last == 9 && ( throw >= 2 || done ) ) {
             if ( ( game_frameFlags[player][frame] & 1 ) && ( game_frameFlags[player][frame] & 0x20 ) ) {
-                Draw_Image( 0x85F, x + 9, rowY - 2 );
+                Draw_Image( FILE_IMG_SCORE_DRAW_FRAME_1, x + 9, rowY - 2 );
             }
             pins = game_secondRolls[player][frame];
             roll = pins == -1 && game_firstRolls[player][frame] == pins ? -2 : pins;
@@ -435,11 +436,11 @@ void Score_DrawFrame( s32 player, u8 frame, u8 last, u8 throw, u8 done, s16 x, s
             Score_DrawNumber( Score_FrameTotal( player, frame ), x + 5, rowY );
         }
     } else {
-        Draw_Image( 0x87E, x, y );
+        Draw_Image( FILE_IMG_SCORE_DRAW_FRAME_2, x, y );
         rowY = y + 2;
         if ( last > frame || ( last == frame && throw != 0 ) ) {
             if ( game_frameFlags[player][frame] != 0 ) {
-                Draw_Image( 0x85F, x - 1, y );
+                Draw_Image( FILE_IMG_SCORE_DRAW_FRAME_1, x - 1, y );
             }
             Menu_DrawImage( Score_RollImage( game_firstRolls[player][frame], FALSE ), x + 1, rowY );
         }
@@ -583,7 +584,7 @@ void Score_DrawTeamBoard( u8 mode, u8 all, s16 x, s16 y ) {
     u8 cpu;             /* the plate's player is played by the game */
 
     if ( mode == 2 ) {
-        Draw_Image( 0xA12, x, y - 3 );
+        Draw_Image( FILE_IMG_SCORE_DRAW_TEAM_BOARD_0, x, y - 3 );
     }
     Score_DrawFrameHeaders( 10, 0, x + 0x38, y );
     y += 9;
@@ -591,7 +592,7 @@ void Score_DrawTeamBoard( u8 mode, u8 all, s16 x, s16 y ) {
     for ( i = 0; i < count; i++ ) {
         frameX = x;
         if ( mode == 2 && i == 2 ) {
-            Draw_Image( 0x9FB, frameX, y + 4 );
+            Draw_Image( FILE_IMG_SCORE_DRAW_TEAM_BOARD_1, frameX, y + 4 );
             y += 16;
         }
         if ( mode == 1 ) {
@@ -615,7 +616,7 @@ void Score_DrawTeamBoard( u8 mode, u8 all, s16 x, s16 y ) {
         Score_DrawFrame( i, 9, all ? 9 : game_frame[i], game_throw[i], game_playerDone[i], frameX, y );
         y += mode == 1 ? 40 : 20;
         if ( mode == 2 && i % 2 == 1 ) {
-            Draw_Image( i == 1 ? 0xA13 : 0x9FC, 0xCC, y );
+            Draw_Image( i == 1 ? FILE_IMG_SCORE_DRAW_TEAM_BOARD_2 : FILE_IMG_SCORE_DRAW_TEAM_BOARD_3, 0xCC, y );
             Score_DrawNumber( game_totals[i - 1] + game_totals[i], 0x10E, y + 4 );
         }
     }
@@ -637,17 +638,17 @@ void Score_DrawParCard( u8 kind, u8 all, s16 x, s16 y ) {
     s16 rowX;
     s16 rowY;
 
-    Draw_Image( !kind ? 0xA1C : 0xA2D, x, y );
+    Draw_Image( !kind ? FILE_IMG_SCORE_DRAW_PAR_CARD_0 : FILE_IMG_SCORE_DRAW_PAR_CARD_1, x, y );
     rowY = y + 16;
     for ( row = 0; row < game_numPlayers + 2; row++ ) {
         player = row - 2;
         rowX = x;
         switch ( row ) {
         case 0:
-            Draw_Image( 0xA3A, rowX, rowY );
+            Draw_Image( FILE_IMG_SCORE_DRAW_PAR_CARD_2, rowX, rowY );
             break;
         case 1:
-            Draw_Image( 0xA2C, rowX, rowY );
+            Draw_Image( FILE_IMG_SCORE_DRAW_PAR_CARD_3, rowX, rowY );
             break;
         default:
             Menu_DrawNamePlate( player, game_players[player] >> 7, game_playerNames[player].chars, rowX, rowY );
@@ -672,7 +673,7 @@ void Score_DrawParCard( u8 kind, u8 all, s16 x, s16 y ) {
         Draw_Image( score_parTotalBoxes[row], rowX, rowY );
         switch ( row ) {
         case 0:
-            Draw_Image( 0x9E8, rowX, rowY );
+            Draw_Image( FILE_IMG_SCORE_DRAW_PAR_CARD_4, rowX, rowY );
             break;
         case 1:
             Score_DrawNumber( game_splits[0], rowX + 2, rowY + 4 );
@@ -763,9 +764,9 @@ void Score_DrawAllBoards( s32 unused, s16 x, s16 y ) {
         Menu_DrawNamePlate( player, game_players[player] >> 7, game_playerNames[player].chars, frameX, y );
         frameX += 0x38;
         for ( i = 0; i < 10; i++ ) {
-            Draw_Image( i == 9 ? 0xA36 : 0xAD3, frameX, y );
+            Draw_Image( i == 9 ? FILE_IMG_SCORE_PAR_TOTAL_BOXES_1 : FILE_IMG_SCORE_DRAW_ALL_BOARDS_0, frameX, y );
             if ( i < game_frame[player] ) {
-                Draw_Image( 0x9EB, frameX + ( i == 9 ? 10 : 5 ), y + 3 );
+                Draw_Image( FILE_IMG_SCORE_DRAW_ALL_BOARDS_1, frameX + ( i == 9 ? 10 : 5 ), y + 3 );
             }
             frameX += 20;
         }
@@ -836,21 +837,21 @@ void Score_DrawRecordTable( u16 count, playerRecord_t *records, u8 kind, s16 x, 
     s16 topY;      /* of the upper number */
 
     rowX = x + 0x2C;
-    Draw_Image( 0x9E1, rowX, y );
-    Draw_Image( 0xA15, rowX + 0x26, y );
-    Draw_Image( 0xA11, rowX + 0x4C, y );
-    Draw_Image( 0x9E2, rowX + 0x72, y );
-    Draw_Image( 0x9E4, rowX + 0x98, y );
-    Draw_Image( 0x9E3, rowX + 0xBE, y );
+    Draw_Image( FILE_IMG_SCORE_DRAW_RECORD_TABLE_0, rowX, y );
+    Draw_Image( FILE_IMG_SCORE_DRAW_RECORD_TABLE_1, rowX + 0x26, y );
+    Draw_Image( FILE_IMG_SCORE_DRAW_RECORD_TABLE_2, rowX + 0x4C, y );
+    Draw_Image( FILE_IMG_SCORE_DRAW_RECORD_TABLE_3, rowX + 0x72, y );
+    Draw_Image( FILE_IMG_SCORE_DRAW_RECORD_TABLE_4, rowX + 0x98, y );
+    Draw_Image( FILE_IMG_SCORE_DRAW_RECORD_TABLE_5, rowX + 0xBE, y );
     rowY = y + 16;
     for ( i = 0; i < count; i++ ) {
         played = records[i].games != 0;
         rowX = x;
-        Draw_Image( 0x9FE, rowX, rowY );
+        Draw_Image( FILE_IMG_MENU_DRAW_SMALL_NAME_PLATE, rowX, rowY );
         Txt_DrawGlyphs( &game_gfx, rowX + 3, rowY + 6, 8, records[i].name );
         rowX += 0x2C;
         topY = rowY + 2;
-        Draw_Image( 0x9E7, rowX, rowY );
+        Draw_Image( FILE_IMG_SCORE_DRAW_RECORD_TABLE_6, rowX, rowY );
         if ( played ) {
             Score_GetDigits( digits, records[i].games, TRUE, FALSE );
             Menu_DrawImage( digits[0], rowX + 2, rowY + 7 );
@@ -858,7 +859,7 @@ void Score_DrawRecordTable( u16 count, playerRecord_t *records, u8 kind, s16 x, 
             Menu_DrawImage( digits[2], rowX + 18, rowY + 7 );
             Menu_DrawImage( digits[3], rowX + 26, rowY + 7 );
         }
-        Draw_Image( played ? 0x9E6 : 0x9E7, rowX + 0x26, rowY );
+        Draw_Image( played ? 0x9E6 : FILE_IMG_SCORE_DRAW_RECORD_TABLE_6, rowX + 0x26, rowY );
         if ( played ) {
             Score_GetDigits( digits, score_averages[kind][i] * 10.0f, TRUE, TRUE );
             Menu_DrawImage( digits[0], rowX + 0x2A, rowY + 7 );
@@ -866,7 +867,7 @@ void Score_DrawRecordTable( u16 count, playerRecord_t *records, u8 kind, s16 x, 
             Menu_DrawImage( digits[2], rowX + 0x39, rowY + 7 );
             Menu_DrawImage( digits[3], rowX + 0x43, rowY + 7 );
         }
-        Draw_Image( 0x9E7, rowX + 0x4C, rowY );
+        Draw_Image( FILE_IMG_SCORE_DRAW_RECORD_TABLE_6, rowX + 0x4C, rowY );
         if ( played ) {
             Score_GetDigits( digits, records[i].high, FALSE, FALSE );
             Menu_DrawImage( digits[0], rowX + 0x4E, topY );
@@ -899,7 +900,7 @@ void Score_DrawNumberBox( s32 a, s32 b, u8 show, s16 x, s16 y ) {
 
     topY = y + 2;
     if ( show ) {
-        Draw_Image( 0x9E5, x, y );
+        Draw_Image( FILE_IMG_SCORE_DRAW_NUMBER_BOX, x, y );
         Score_GetDigits( digits, a, FALSE, FALSE );
         Menu_DrawImage( digits[0], x + 4, topY );
         Menu_DrawImage( digits[1], x + 10, topY );
@@ -911,7 +912,7 @@ void Score_DrawNumberBox( s32 a, s32 b, u8 show, s16 x, s16 y ) {
         Menu_DrawImage( digits[2], x + 16, y + 14 );
         Menu_DrawImage( digits[3], x + 24, y + 14 );
     } else {
-        Draw_Image( 0x9E7, x, y );
+        Draw_Image( FILE_IMG_SCORE_DRAW_RECORD_TABLE_6, x, y );
     }
 }
 
@@ -952,7 +953,7 @@ void Menu_DrawImage( s16 image, s16 x, s16 y ) {
 ================
 Menu_TwoChoicePrompt
 
-Runs the two-choice prompt 0x957 for a frame; returns 1 or 2 for the choice taken, 0 until then.
+Runs the two-choice prompt FILE_MDL_TWO_CHOICE_PROMPT for a frame; returns 1 or 2 for the choice taken, 0 until then.
 ================
 */
 s32 Menu_TwoChoicePrompt( void ) {
@@ -962,7 +963,7 @@ s32 Menu_TwoChoicePrompt( void ) {
     save_choiceY[0] = 0x1E;
     save_choiceX[1] = 0x5E;
     save_choiceY[1] = 0x1E;
-    if ( Save_ShowPrompt( 0x957, PROMPT_CHOICE2_H ) ) {
+    if ( Save_ShowPrompt( FILE_MDL_TWO_CHOICE_PROMPT, PROMPT_CHOICE2_H ) ) {
         if ( save_promptChoice == 0 ) {
             return 1;
         }

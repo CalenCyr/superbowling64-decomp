@@ -3,12 +3,13 @@
 #include "common.h"
 #include "libultra.h"
 #include "gscode/gscode.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
 /* images of a blinking marker */
 static s16 gs_pakCheckImages[4] = {
-    0x943, 0x942, 0x941, 0x942,
+    FILE_IMG_GS_PAK_CHECK_0, FILE_IMG_GS_PAK_CHECK_1, FILE_IMG_GS_PAK_CHECK_2, FILE_IMG_GS_PAK_CHECK_1,
 };
 
 static s32 gs_pakCheckFrames = 0; /* frame counter of the pak check */
@@ -112,7 +113,7 @@ s32 GS_PakCheck( void ) {
             }
             gs_lastContStatus[i] = cont_status[i].status;
         }
-        if ( Save_ShowPrompt( 0x948, 1 ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_GS_PAK_CHECK_0, 1 ) ) {
             if ( cont_hasRumble[0] == 1 || ( gs_secondController == 1 && cont_hasRumble[1] == 1 ) ) {
                 gs_pakCheckStep = 1;
                 return 0;
@@ -124,15 +125,15 @@ s32 GS_PakCheck( void ) {
             return 0;
         }
         if ( cont_hasRumble[0] ) {
-            Draw_Image( 0x945, 0xD0, 0x65 );
+            Draw_Image( FILE_IMG_GS_PAK_CHECK_3, 0xD0, 0x65 );
         } else {
-            Draw_Image( 0x947, 0xD0, 0x65 );
+            Draw_Image( FILE_IMG_GS_PAK_CHECK_4, 0xD0, 0x65 );
         }
         if ( gs_secondController == 1 ) {
             if ( cont_hasRumble[1] ) {
-                Draw_Image( 0x944, 0xD0, 0x75 );
+                Draw_Image( FILE_IMG_GS_PAK_CHECK_5, 0xD0, 0x75 );
             } else {
-                Draw_Image( 0x946, 0xD0, 0x75 );
+                Draw_Image( FILE_IMG_GS_PAK_CHECK_6, 0xD0, 0x75 );
             }
         }
         if ( cont_hasRumble[0] || ( gs_secondController == 1 && cont_hasRumble[1] ) ) {
@@ -142,7 +143,7 @@ s32 GS_PakCheck( void ) {
         }
         return 0;
     case 1:
-        if ( Save_ShowPrompt( 0x940, 0 ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_GS_PAK_CHECK_1, 0 ) ) {
             gs_pakCheckStep = 2;
         }
         return 0;

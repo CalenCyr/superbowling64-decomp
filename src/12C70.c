@@ -7,6 +7,7 @@
 #include "archive.h"
 #include "fat.h"
 #include "gamesnd.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
@@ -20,8 +21,8 @@ static u8 sound_bgmIsMusic[20] = {          /* nonzero: the BGM is skipped while
     0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0,
 };
 static s16 sound_bgmFiles[20] = {           /* str file of each BGM */
-    0x0B72, 0x0B71, 0x0B70, 0x0B6F, 0x0B6E, 0x0B6D, 0x0B6C, 0x0B6B, 0x0B6A, 0x0B69,
-    0x0B68, 0x0B67, 0x0B66, 0x0B65, 0x0B64, 0x0B63, 0x0B62, 0x0B61, 0x0B60, 0x0B5F,
+    FILE_BGM_SOUND_0, FILE_BGM_SOUND_1, FILE_BGM_SOUND_2, FILE_BGM_SOUND_3, FILE_BGM_SOUND_4, FILE_BGM_SOUND_5, FILE_BGM_SOUND_6, FILE_BGM_SOUND_7, FILE_BGM_SOUND_8, FILE_BGM_SOUND_9,
+    FILE_BGM_SOUND_10, FILE_BGM_SOUND_11, FILE_BGM_SOUND_12, 0x0B65, FILE_BGM_SOUND_13, FILE_BGM_SOUND_14, FILE_BGM_SOUND_15, FILE_BGM_SOUND_16, FILE_BGM_SOUND_17, FILE_BGM_SOUND_18,
 };
 static audioTaskFuncs_t sound_taskFuncs = { Sound_AudioInit, Sound_WaitFrame, Sound_RunAudioTask };
 

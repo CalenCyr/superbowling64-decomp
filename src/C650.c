@@ -9,11 +9,12 @@
 #include "filecache.h"
 #include "object.h"
 #include "sprite.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
 static u16 scene_powersOfTwo[9] = { 2, 4, 8, 16, 32, 64, 128, 256, 512 };
-static u16 scene_puffImages[2] = { 0x093E, 0x093E };  /* image files of the two kinds of puff */
+static u16 scene_puffImages[2] = { FILE_IMG_SCENE_PUFF, FILE_IMG_SCENE_PUFF };  /* image files of the two kinds of puff */
 static s32 D_8005C1E8[2] = { 0 };           /* unreferenced */
 static Vtx scene_puffSquares[NUM_PUFF_SIZES * 4] = {  /* squares of four vertices, by size; Scene_InitPuffs fills all but the first */
     { { { -1, 1, 0 }, 0, { 0, 0 }, { 0xFF, 0xFF, 0xFF, 0xFF } } },

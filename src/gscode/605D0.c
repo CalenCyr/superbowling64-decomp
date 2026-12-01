@@ -4,63 +4,64 @@
 #include "libultra.h"
 #include "gscode/gscode.h"
 #include "dbgtext.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
 /* the options screen; [5] its title, id 0 the cursor */
 static menuItem_t gs_optionsMenu[20] = {
-    { -1, 0x85B, 0, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 64, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 128, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 192, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 256, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x8DB, 100, 12, 0xFF, SLIDE_LEFT },
-    { -1, 0x8DC, 56, 64, 0xFF, SLIDE_BOTTOM },
-    { 0, 0x8F0, 73, 70, 0xFF, SLIDE_NONE },
-    { 10, 0x8DD, 184, 114, 0xFF, SLIDE_NONE },
-    { 11, 0x8DE, 175, 130, 0xFF, SLIDE_NONE },
-    { 1, 0x8E4, 176, 74, 0xFF, SLIDE_NONE },
-    { 2, 0x8E1, 180, 88, 0xFF, SLIDE_NONE },
-    { 3, 0x8EE, 216, 115, 0xFF, SLIDE_NONE },
-    { 4, 0x8EE, 228, 115, 0xFF, SLIDE_NONE },
-    { 8, 0x8DF, 189, 130, 0xFF, SLIDE_NONE },
-    { 7, 0x8DF, 202, 130, 0xFF, SLIDE_NONE },
-    { 6, 0x8DF, 215, 130, 0xFF, SLIDE_NONE },
-    { 5, 0x8DF, 228, 130, 0xFF, SLIDE_NONE },
-    { 12, 0x8E1, 180, 148, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 0, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 64, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 128, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 192, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 256, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_OPTIONS_MENU_0, 100, 12, 0xFF, SLIDE_LEFT },
+    { -1, FILE_MDL_GS_OPTIONS_MENU, 56, 64, 0xFF, SLIDE_BOTTOM },
+    { 0, FILE_IMG_GS_OPTIONS_MENU_1, 73, 70, 0xFF, SLIDE_NONE },
+    { 10, FILE_IMG_GS_OPTIONS_MENU_2, 184, 114, 0xFF, SLIDE_NONE },
+    { 11, FILE_IMG_GS_OPTIONS_MENU_3, 175, 130, 0xFF, SLIDE_NONE },
+    { 1, FILE_IMG_GS_OPTIONS_MENU_4, 176, 74, 0xFF, SLIDE_NONE },
+    { 2, FILE_IMG_GS_OPTIONS_MENU_5, 180, 88, 0xFF, SLIDE_NONE },
+    { 3, FILE_IMG_GS_OPTIONS_MENU_6, 216, 115, 0xFF, SLIDE_NONE },
+    { 4, FILE_IMG_GS_OPTIONS_MENU_6, 228, 115, 0xFF, SLIDE_NONE },
+    { 8, FILE_IMG_GS_OPTIONS_MENU_7, 189, 130, 0xFF, SLIDE_NONE },
+    { 7, FILE_IMG_GS_OPTIONS_MENU_7, 202, 130, 0xFF, SLIDE_NONE },
+    { 6, FILE_IMG_GS_OPTIONS_MENU_7, 215, 130, 0xFF, SLIDE_NONE },
+    { 5, FILE_IMG_GS_OPTIONS_MENU_7, 228, 130, 0xFF, SLIDE_NONE },
+    { 12, FILE_IMG_GS_OPTIONS_MENU_5, 180, 148, 0xFF, SLIDE_NONE },
     { -1, MENU_END, 0, 0, 0xFF, SLIDE_NONE },
 };
 
 /* the credits script */
 static creditCmd_t gs_creditsScript[142] = {
-    { CREDIT_SHOW, 0, 0x971, 168, 18, 0, 255 },
+    { CREDIT_SHOW, 0, FILE_IMG_GS_CREDITS_SCRIPT_0, 168, 18, 0, 255 },
     { CREDIT_WAIT, 30, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 3, 0xAB4, 88, 64, 0, 0 },
+    { CREDIT_SHOW, 3, FILE_IMG_GS_CREDITS_SCRIPT_1, 88, 64, 0, 0 },
     { CREDIT_FADE, 3, 255, 20, 0, 0, 0 },
-    { CREDIT_SHOW, 1, 0xA9A, 56, 48, 0, 0 },
+    { CREDIT_SHOW, 1, FILE_IMG_GS_CREDITS_SCRIPT_2, 56, 48, 0, 0 },
     { CREDIT_FADE, 1, 255, 20, 0, 0, 0 },
-    { CREDIT_SHOW, 5, 0xAB1, 320, 88, 0, 0 },
+    { CREDIT_SHOW, 5, FILE_IMG_GS_CREDITS_SCRIPT_3, 320, 88, 0, 0 },
     { CREDIT_MOVE, 5, 96, 88, 20, 0, 0 },
     { CREDIT_FADE, 5, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 20, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 6, 0xAB0, 320, 112, 0, 0 },
+    { CREDIT_SHOW, 6, FILE_IMG_GS_CREDITS_SCRIPT_4, 320, 112, 0, 0 },
     { CREDIT_MOVE, 6, 96, 112, 20, 0, 0 },
     { CREDIT_FADE, 6, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 120, 0, 0, 0, 0, 0 },
     { CREDIT_FADE, 5, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 6, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 1, 0, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 2, 0xAB2, 56, 48, 0, 0 },
+    { CREDIT_SHOW, 2, FILE_IMG_GS_CREDITS_SCRIPT_5, 56, 48, 0, 0 },
     { CREDIT_FADE, 2, 255, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 9, 0xAAF, 320, 88, 0, 0 },
+    { CREDIT_SHOW, 9, FILE_IMG_GS_CREDITS_SCRIPT_6, 320, 88, 0, 0 },
     { CREDIT_MOVE, 9, 96, 88, 20, 0, 0 },
     { CREDIT_FADE, 9, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 20, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 10, 0xAAE, 320, 112, 0, 0 },
+    { CREDIT_SHOW, 10, FILE_IMG_GS_CREDITS_SCRIPT_7, 320, 112, 0, 0 },
     { CREDIT_MOVE, 10, 96, 112, 20, 0, 0 },
     { CREDIT_FADE, 10, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 20, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 11, 0xAAD, 320, 136, 0, 0 },
+    { CREDIT_SHOW, 11, FILE_IMG_GS_CREDITS_SCRIPT_8, 320, 136, 0, 0 },
     { CREDIT_MOVE, 11, 96, 136, 20, 0, 0 },
     { CREDIT_FADE, 11, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 120, 0, 0, 0, 0, 0 },
@@ -68,71 +69,71 @@ static creditCmd_t gs_creditsScript[142] = {
     { CREDIT_FADE, 10, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 11, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 2, 0, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 1, 0xA97, 56, 48, 0, 0 },
+    { CREDIT_SHOW, 1, FILE_IMG_GS_CREDITS_SCRIPT_9, 56, 48, 0, 0 },
     { CREDIT_FADE, 1, 255, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 5, 0xAAC, 320, 88, 0, 0 },
+    { CREDIT_SHOW, 5, FILE_IMG_GS_CREDITS_SCRIPT_10, 320, 88, 0, 0 },
     { CREDIT_MOVE, 5, 96, 88, 20, 0, 0 },
     { CREDIT_FADE, 5, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 20, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 6, 0xAAB, 320, 112, 0, 0 },
+    { CREDIT_SHOW, 6, FILE_IMG_GS_CREDITS_SCRIPT_11, 320, 112, 0, 0 },
     { CREDIT_MOVE, 6, 96, 112, 20, 0, 0 },
     { CREDIT_FADE, 6, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 120, 0, 0, 0, 0, 0 },
     { CREDIT_FADE, 5, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 6, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 1, 0, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 2, 0xA9C, 56, 48, 0, 0 },
+    { CREDIT_SHOW, 2, FILE_IMG_GS_CREDITS_SCRIPT_12, 56, 48, 0, 0 },
     { CREDIT_FADE, 2, 255, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 9, 0xAAA, 320, 88, 0, 0 },
+    { CREDIT_SHOW, 9, FILE_IMG_GS_CREDITS_SCRIPT_13, 320, 88, 0, 0 },
     { CREDIT_MOVE, 9, 96, 88, 20, 0, 0 },
     { CREDIT_FADE, 9, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 120, 0, 0, 0, 0, 0 },
     { CREDIT_FADE, 9, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 2, 0, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 1, 0xA99, 56, 48, 0, 0 },
+    { CREDIT_SHOW, 1, FILE_IMG_GS_CREDITS_SCRIPT_14, 56, 48, 0, 0 },
     { CREDIT_FADE, 1, 255, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 5, 0xAA9, 320, 88, 0, 0 },
+    { CREDIT_SHOW, 5, FILE_IMG_GS_CREDITS_SCRIPT_15, 320, 88, 0, 0 },
     { CREDIT_MOVE, 5, 96, 88, 20, 0, 0 },
     { CREDIT_FADE, 5, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 20, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 6, 0xAA8, 320, 112, 0, 0 },
+    { CREDIT_SHOW, 6, FILE_IMG_GS_CREDITS_SCRIPT_16, 320, 112, 0, 0 },
     { CREDIT_MOVE, 6, 96, 112, 20, 0, 0 },
     { CREDIT_FADE, 6, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 120, 0, 0, 0, 0, 0 },
     { CREDIT_FADE, 5, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 6, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 1, 0, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 2, 0xA98, 56, 48, 0, 0 },
+    { CREDIT_SHOW, 2, FILE_IMG_GS_CREDITS_SCRIPT_17, 56, 48, 0, 0 },
     { CREDIT_FADE, 2, 255, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 9, 0xAA7, 320, 88, 0, 0 },
+    { CREDIT_SHOW, 9, FILE_IMG_GS_CREDITS_SCRIPT_18, 320, 88, 0, 0 },
     { CREDIT_MOVE, 9, 96, 88, 20, 0, 0 },
     { CREDIT_FADE, 9, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 20, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 10, 0xAA6, 320, 112, 0, 0 },
+    { CREDIT_SHOW, 10, FILE_IMG_GS_CREDITS_SCRIPT_19, 320, 112, 0, 0 },
     { CREDIT_MOVE, 10, 96, 112, 20, 0, 0 },
     { CREDIT_FADE, 10, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 120, 0, 0, 0, 0, 0 },
     { CREDIT_FADE, 9, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 10, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 2, 0, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 1, 0xA96, 56, 48, 0, 0 },
+    { CREDIT_SHOW, 1, FILE_IMG_GS_CREDITS_SCRIPT_20, 56, 48, 0, 0 },
     { CREDIT_FADE, 1, 255, 60, 0, 0, 0 },
     { CREDIT_FADE, 3, 0, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 4, 0xAB3, 88, 64, 0, 0 },
+    { CREDIT_SHOW, 4, FILE_IMG_GS_CREDITS_SCRIPT_21, 88, 64, 0, 0 },
     { CREDIT_FADE, 4, 255, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 5, 0xAA5, 320, 88, 0, 0 },
+    { CREDIT_SHOW, 5, FILE_IMG_GS_CREDITS_SCRIPT_22, 320, 88, 0, 0 },
     { CREDIT_MOVE, 5, 96, 88, 20, 0, 0 },
     { CREDIT_FADE, 5, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 20, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 6, 0xAA4, 320, 112, 0, 0 },
+    { CREDIT_SHOW, 6, FILE_IMG_GS_CREDITS_SCRIPT_23, 320, 112, 0, 0 },
     { CREDIT_MOVE, 6, 96, 112, 20, 0, 0 },
     { CREDIT_FADE, 6, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 20, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 7, 0xAA3, 320, 136, 0, 0 },
+    { CREDIT_SHOW, 7, FILE_IMG_GS_CREDITS_SCRIPT_24, 320, 136, 0, 0 },
     { CREDIT_MOVE, 7, 96, 136, 20, 0, 0 },
     { CREDIT_FADE, 7, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 20, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 8, 0xAA2, 320, 160, 0, 0 },
+    { CREDIT_SHOW, 8, FILE_IMG_GS_CREDITS_SCRIPT_25, 320, 160, 0, 0 },
     { CREDIT_MOVE, 8, 96, 160, 20, 0, 0 },
     { CREDIT_FADE, 8, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 120, 0, 0, 0, 0, 0 },
@@ -140,19 +141,19 @@ static creditCmd_t gs_creditsScript[142] = {
     { CREDIT_FADE, 6, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 7, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 8, 0, 40, 0, 0, 0 },
-    { CREDIT_SHOW, 9, 0xAA1, 320, 88, 0, 0 },
+    { CREDIT_SHOW, 9, FILE_IMG_GS_CREDITS_SCRIPT_26, 320, 88, 0, 0 },
     { CREDIT_MOVE, 9, 96, 88, 20, 0, 0 },
     { CREDIT_FADE, 9, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 20, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 10, 0xAA0, 320, 112, 0, 0 },
+    { CREDIT_SHOW, 10, FILE_IMG_GS_CREDITS_SCRIPT_27, 320, 112, 0, 0 },
     { CREDIT_MOVE, 10, 96, 112, 20, 0, 0 },
     { CREDIT_FADE, 10, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 20, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 11, 0xA9F, 320, 136, 0, 0 },
+    { CREDIT_SHOW, 11, FILE_IMG_GS_CREDITS_SCRIPT_28, 320, 136, 0, 0 },
     { CREDIT_MOVE, 11, 96, 136, 20, 0, 0 },
     { CREDIT_FADE, 11, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 20, 0, 0, 0, 0, 0 },
-    { CREDIT_SHOW, 12, 0xA9E, 320, 160, 0, 0 },
+    { CREDIT_SHOW, 12, FILE_IMG_GS_CREDITS_SCRIPT_29, 320, 160, 0, 0 },
     { CREDIT_MOVE, 12, 96, 160, 20, 0, 0 },
     { CREDIT_FADE, 12, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 120, 0, 0, 0, 0, 0 },
@@ -161,9 +162,9 @@ static creditCmd_t gs_creditsScript[142] = {
     { CREDIT_FADE, 11, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 12, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 1, 0, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 2, 0xA9B, 56, 48, 0, 0 },
+    { CREDIT_SHOW, 2, FILE_IMG_GS_CREDITS_SCRIPT_30, 56, 48, 0, 0 },
     { CREDIT_FADE, 2, 255, 60, 0, 0, 0 },
-    { CREDIT_SHOW, 5, 0xA9D, 320, 88, 0, 0 },
+    { CREDIT_SHOW, 5, FILE_IMG_GS_CREDITS_SCRIPT_31, 320, 88, 0, 0 },
     { CREDIT_MOVE, 5, 96, 88, 20, 0, 0 },
     { CREDIT_FADE, 5, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 120, 0, 0, 0, 0, 0 },
@@ -171,7 +172,7 @@ static creditCmd_t gs_creditsScript[142] = {
     { CREDIT_FADE, 4, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 5, 0, 40, 0, 0, 0 },
     { CREDIT_FADE, 0, 0, 40, 0, 0, 0 },
-    { CREDIT_SHOW, 9, 0x88A, 104, 88, 0, 0 },
+    { CREDIT_SHOW, 9, FILE_IMG_GS_CREDITS_SCRIPT_32, 104, 88, 0, 0 },
     { CREDIT_FADE, 9, 255, 60, 0, 0, 0 },
     { CREDIT_WAIT, 150, 0, 0, 0, 0, 0 },
     { CREDIT_END, 0, 0, 0, 0, 0, 0 },
@@ -181,18 +182,18 @@ static u32 gs_soundTestFrames = 0; /* frames since the last sound test */
 
 /* per save_data.difficulty: its image */
 static s16 gs_difficultyImages[4] = {
-    0x8E4, 0x8E3, 0x8E2, 0x0,
+    FILE_IMG_GS_OPTIONS_MENU_4, FILE_IMG_GS_DIFFICULTY_0, FILE_IMG_GS_DIFFICULTY_1, 0x0,
 };
 
 /* per save_data.music and unk_7B: their image */
 static s16 gs_onOffImages[2] = {
-    0x8E0, 0x8E1,
+    FILE_IMG_GS_ON_OFF, FILE_IMG_GS_OPTIONS_MENU_5,
 };
 
 /* image of each digit */
 static s16 gs_digitImages[10] = {
-    0x8EE, 0x8ED, 0x8EC, 0x8EB, 0x8EA, 0x8E9, 0x8E8, 0x8E7,
-    0x8E6, 0x8E5,
+    FILE_IMG_GS_OPTIONS_MENU_6, FILE_IMG_GS_DIGIT_0, FILE_IMG_GS_DIGIT_1, FILE_IMG_GS_DIGIT_2, FILE_IMG_GS_DIGIT_3, FILE_IMG_GS_DIGIT_4, FILE_IMG_GS_DIGIT_5, FILE_IMG_GS_DIGIT_6,
+    FILE_IMG_GS_DIGIT_7, FILE_IMG_GS_DIGIT_8,
 };
 
 static u8 gs_optionsSlide = 30; /* slide step of the options screen */
@@ -224,7 +225,7 @@ s32 GS_Options( void ) {
     }
 
     Draw_ClearScreen( 0, 0, 0 );
-    Draw_Image( 0xA58, 0, 0 );
+    Draw_Image( FILE_IMG_CA_CACHE_FRAME, 0, 0 );
 
     for ( i = 0; i < 13; i++ ) {
         Menu_SetItem( gs_optionsMenu, i, MENU_NONE, MENU_NONE, MENU_NONE, 0 );
@@ -353,9 +354,9 @@ s32 GS_Options( void ) {
         }
 
         if ( gs_optionsCursor < OPTION_EXIT ) {
-            Menu_SetItem( gs_optionsMenu, 0, 0x8F0, 0x49, gs_optionsCursor * 20 + 0x46, game_pulseAlpha );
+            Menu_SetItem( gs_optionsMenu, 0, FILE_IMG_GS_OPTIONS_MENU_1, 0x49, gs_optionsCursor * 20 + 0x46, game_pulseAlpha );
         } else {
-            Menu_SetItem( gs_optionsMenu, 0, 0x8EF, 0xD0, 0xB0, game_pulseAlpha );
+            Menu_SetItem( gs_optionsMenu, 0, FILE_IMG_GS_OPTIONS, 0xD0, 0xB0, game_pulseAlpha );
         }
     }
 

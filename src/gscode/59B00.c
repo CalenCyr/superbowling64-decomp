@@ -3,28 +3,29 @@
 #include "common.h"
 #include "libultra.h"
 #include "gscode/gscode.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
 /* the three-choice menu; [5]: its title */
 static menuItem_t gs_subModeMenu[10] = {
-    { -1, 0x85B, 0, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 64, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 128, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 192, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 256, 8, 0xFF, SLIDE_NONE },
-    { -1, 0xADC, 52, 12, 0xFF, SLIDE_LEFT },
-    { 0, 0x9AD, 40, 56, 0xFF, SLIDE_LEFT },
-    { 1, 0x9B8, 184, 56, 0xFF, SLIDE_RIGHT },
-    { 2, 0x9CA, 112, 144, 0xFF, SLIDE_BOTTOM },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 0, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 64, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 128, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 192, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 256, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_SUB_MODE_MENU_0, 52, 12, 0xFF, SLIDE_LEFT },
+    { 0, FILE_IMG_GS_SUB_MODE_MENU_1, 40, 56, 0xFF, SLIDE_LEFT },
+    { 1, FILE_IMG_GS_SUB_MODE_MENU_2, 184, 56, 0xFF, SLIDE_RIGHT },
+    { 2, FILE_IMG_GS_SUB_MODE_MENU_3, 112, 144, 0xFF, SLIDE_BOTTOM },
     { -1, MENU_END, 0, 0, 0xFF, SLIDE_NONE },
 };
 
 /* per choice: images of its blink */
 static s16 gs_subModeBlink[3][6] = {
-    { 0x9AD, 0x9AC, 0x9AB, 0x9AA, 0x9A9, 0x9A8 },
-    { 0x9B8, 0x9B7, 0x9B5, 0x9B6, 0x9B5, 0x9B4 },
-    { 0x9CA, 0x9C9, 0x9C8, 0x9C7, 0x9C6, 0x9C5 },
+    { FILE_IMG_GS_SUB_MODE_MENU_1, FILE_IMG_GS_SUB_MODE_BLINK_0, FILE_IMG_GS_SUB_MODE_BLINK_1, FILE_IMG_GS_SUB_MODE_BLINK_2, FILE_IMG_GS_SUB_MODE_BLINK_3, FILE_IMG_GS_SUB_MODE_BLINK_4 },
+    { FILE_IMG_GS_SUB_MODE_MENU_2, FILE_IMG_GS_SUB_MODE_BLINK_5, FILE_IMG_GS_SUB_MODE_BLINK_6, FILE_IMG_GS_SUB_MODE_BLINK_7, FILE_IMG_GS_SUB_MODE_BLINK_6, FILE_IMG_GS_SUB_MODE_BLINK_8 },
+    { FILE_IMG_GS_SUB_MODE_MENU_3, FILE_IMG_GS_SUB_MODE_BLINK_9, FILE_IMG_GS_SUB_MODE_BLINK_10, FILE_IMG_GS_SUB_MODE_BLINK_11, FILE_IMG_GS_SUB_MODE_BLINK_12, FILE_IMG_GS_SUB_MODE_BLINK_13 },
 };
 
 static u8 gs_subModeSlide = 30; /* slide step of the three-choice menu */
@@ -68,7 +69,7 @@ s32 GS_SubModeMenu( void ) {
     }
 
     Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
-    Draw_Image( 0xA58, 0, 0 );
+    Draw_Image( FILE_IMG_CA_CACHE_FRAME, 0, 0 );
     Menu_SetItem( gs_subModeMenu, 0, gs_subModeBlink[0][0], MENU_NONE, MENU_NONE, MENU_NONE );
     Menu_SetItem( gs_subModeMenu, 1, gs_subModeBlink[1][0], MENU_NONE, MENU_NONE, MENU_NONE );
     Menu_SetItem( gs_subModeMenu, 2, gs_subModeBlink[2][0], MENU_NONE, MENU_NONE, MENU_NONE );

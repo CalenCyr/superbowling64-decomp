@@ -180,7 +180,12 @@ objdiff measures US.
   (pfsfilestate, pfsnumfiles, pfsreadwritefile, pfssearchfile, contramread, contramwrite, pfschecker) match no
   ultralib build and are asm (`ver/jp/asm/libultra/`).
 - **Asset file numbers differ.** JP's str/idx files are numbered differently, so code and tables that name a file
-  by number (`Cache_GetFile( 0x9CE, ... )`, image tables) differ between the versions.
+  by number differ between the versions. The shared source names each file by a constant of `include/files.h`,
+  `#define FILE_IMG_GLYPH_SHEET FILE_NUM( 0x09CE, 0x08B1 )` (US index, JP index; `FILE_NUM` picks the build's).
+  `tools/filemap.py` maps US files to JP's by content (`--lookup`, `--reverse`) and `--check include/files.h`
+  verifies every pair against that map (`FILEMAP OK`); a JP index the content can't decide (a localised image)
+  comes from the JP code that names it, and one the content contradicts needs a `/* JP: ... */` note. A JP-only
+  function that names a file takes the constant (or a new one, named as the header's comment says).
 - **Gating both.** `make gate` and `make gate VERSION=jp` (after `make split VERSION=jp`); `tools/merge-lane.sh`
   runs both when `baserom.jp.z64` is in the main checkout, and CI's build job when the baserom repository holds it.
 

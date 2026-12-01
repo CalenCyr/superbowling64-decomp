@@ -3,6 +3,7 @@
 #include "common.h"
 #include "libultra.h"
 #include "mgcode/mgcode.h"
+#include "files.h"
 
 /*
 ================
@@ -14,7 +15,7 @@ Entry of the overlay: creates the scene's objects, then builds a new maze and it
 void MG_Init( void ) {
     Obj_CreateAll( mg_classes, mg_sceneObjects );
     Maze_Build( MG_MAZE_SIZE, MG_MAZE_SIZE, mg_maze );
-    Maze_Draw( 0x90F, MG_MAZE_SIZE, MG_MAZE_SIZE, mg_maze );
+    Maze_Draw( FILE_IMG_MG_SCENE_OBJECTS, MG_MAZE_SIZE, MG_MAZE_SIZE, mg_maze );
 }
 
 /*
@@ -29,7 +30,7 @@ void MG_Frame( void ) {
 
     if ( cont_allPressed & A_BUTTON ) {
         Maze_Build( MG_MAZE_SIZE, MG_MAZE_SIZE, mg_maze );
-        Maze_Draw( 0x90F, MG_MAZE_SIZE, MG_MAZE_SIZE, mg_maze );
+        Maze_Draw( FILE_IMG_MG_SCENE_OBJECTS, MG_MAZE_SIZE, MG_MAZE_SIZE, mg_maze );
     }
     Obj_Frame();
     if ( obj_paramsEnded ) {
@@ -89,13 +90,13 @@ objClass_t mg_classes[] = {
 
 /*
 The scene: two cameras on path 2083, each 160 x 240, side by side; a scene object of model 1318 and animation
-2018; the maze's image 0x90F (2319, drawn by Maze_Draw) at 20, 20.
+2018; the maze's image FILE_IMG_MG_SCENE_OBJECTS (2319, drawn by Maze_Draw) at 20, 20.
 */
 objParams_t mg_sceneObjects[] = {
-    { 1.0f, 0.0f, { 2083.0f, 160.0f, 240.0f, 0.0f } },
-    { 1.0f, 0.0f, { 2083.0f, 160.0f, 240.0f, 160.0f } },
-    { 0.0f, 5.0f, { 1318.0f, 2018.0f, 0.0f, 0.0f, 0.0f, 3.0f, 1.0f, 1.0f } },
-    { OBJ_PARAMS_SKIP, 2319.0f, { 20.0f, 20.0f, 255.0f, 3.0f, 3.0f } },
+    { 1.0f, 0.0f, { FILE_CAM_GA_STAGE_SCENE1, 160.0f, 240.0f, 0.0f } },
+    { 1.0f, 0.0f, { FILE_CAM_GA_STAGE_SCENE1, 160.0f, 240.0f, 160.0f } },
+    { 0.0f, 5.0f, { FILE_MDL_GA_STAGE_SCENE1_0, FILE_ANIM_GA_STAGE_SCENE1_0, 0.0f, 0.0f, 0.0f, 3.0f, 1.0f, 1.0f } },
+    { OBJ_PARAMS_SKIP, FILE_IMG_MG_SCENE_OBJECTS, { 20.0f, 20.0f, 255.0f, 3.0f, 3.0f } },
     { OBJ_PARAMS_END },
 };
 

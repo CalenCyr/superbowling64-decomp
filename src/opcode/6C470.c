@@ -5,6 +5,7 @@
 #include "libc.h"
 #include "save.h"
 #include "opcode/opcode.h"
+#include "files.h"
 
 static u8 op_checkStep = 0; /* step of OP_CheckSettings */
 static contMsg_t op_contMsg; /* message to and from the controller thread */
@@ -51,7 +52,7 @@ s32 OP_CheckSettings( void ) {
         }
         break;
     case 2:
-        if ( Save_ShowPrompt( 0x94C, PROMPT_TIMED ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_SAVE_SAVE_SETTINGS_0, PROMPT_TIMED ) ) {
             op_checkStep = 10;
             save_promptChoice = 0;
         }
@@ -93,7 +94,7 @@ s32 OP_CheckSettings( void ) {
         save_choiceY[0] = 0x1C;
         save_choiceX[1] = 0x58;
         save_choiceY[1] = 0x1C;
-        if ( Save_ShowPrompt( 0x950, PROMPT_CHOICE2_H ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_0, PROMPT_CHOICE2_H ) ) {
             if ( save_promptChoice == 0 ) {
                 save_enabled = 0;
                 return FALSE;
@@ -110,7 +111,7 @@ s32 OP_CheckSettings( void ) {
     case 14:
         break;
     case 15:
-        if ( Save_ShowPrompt( 0x95A, PROMPT_ANY_BUTTON ) ) {
+        if ( Save_ShowPrompt( FILE_IMG_SAVE_SAVE_SETTINGS_2, PROMPT_ANY_BUTTON ) ) {
             op_checkStep = 0;
         }
         break;
@@ -140,7 +141,7 @@ s32 OP_CheckSettings( void ) {
         save_choiceY[0] = 0x44;
         save_choiceX[1] = 0x5E;
         save_choiceY[1] = 0x44;
-        if ( Save_ShowPrompt( 0x94F, PROMPT_CHOICE2_H ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_1, PROMPT_CHOICE2_H ) ) {
             if ( save_promptChoice == 0 ) {
                 op_contMsg = CONT_REQ_ALLOCATE_FILE;
                 osSendMesg( &cont_requestQueue, &op_contMsg, OS_MESG_NOBLOCK );
@@ -153,7 +154,7 @@ s32 OP_CheckSettings( void ) {
         }
         break;
     case 22:
-        if ( Save_ShowPrompt( 0x955, PROMPT_CLOSE ) ) {
+        if ( Save_ShowPrompt( FILE_IMG_OP_CHECK_SETTINGS_0, PROMPT_CLOSE ) ) {
             osRecvMesg( &cont_replyQueue, (OSMesg *)&op_contMsg, OS_MESG_BLOCK );
             if ( cont_result == 0 ) {
                 /* the checksum word through a raw view, as Save_SaveSettings does: a member store sinks past the
@@ -172,12 +173,12 @@ s32 OP_CheckSettings( void ) {
         }
         break;
     case 23:
-        if ( Save_ShowPrompt( 0x94E, PROMPT_TIMED_LONG ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_2, PROMPT_TIMED_LONG ) ) {
             op_checkStep = 10;
         }
         break;
     case 24:
-        if ( Save_ShowPrompt( 0x95C, PROMPT_CLOSE ) ) {
+        if ( Save_ShowPrompt( FILE_IMG_SAVE_SAVE_SETTINGS_0, PROMPT_CLOSE ) ) {
             osRecvMesg( &cont_replyQueue, (OSMesg *)&op_contMsg, OS_MESG_BLOCK );
             if ( cont_result == 0 ) {
                 save_enabled = 1;
@@ -202,7 +203,7 @@ s32 OP_CheckSettings( void ) {
         save_choiceY[1] = 0x36;
         save_choiceX[2] = 0x78;
         save_choiceY[2] = 0x36;
-        if ( Save_ShowPrompt( 0x954, PROMPT_CHOICE3 ) ) {
+        if ( Save_ShowPrompt( FILE_IMG_OP_CHECK_SETTINGS_1, PROMPT_CHOICE3 ) ) {
             if ( save_promptChoice == 0 ) {
                 save_promptChoice = 0;
                 op_checkStep = 29;
@@ -240,13 +241,13 @@ s32 OP_CheckSettings( void ) {
         }
         break;
     case 26:
-        if ( Save_ShowPrompt( 0x953, PROMPT_CLOSE ) ) {
+        if ( Save_ShowPrompt( FILE_IMG_OP_CHECK_SETTINGS_2, PROMPT_CLOSE ) ) {
             osRecvMesg( &cont_replyQueue, (OSMesg *)&op_contMsg, OS_MESG_BLOCK );
             op_checkStep = 0;
         }
         break;
     case 27:
-        if ( Save_ShowPrompt( 0x94D, PROMPT_TIMED ) ) {
+        if ( Save_ShowPrompt( FILE_IMG_OP_CHECK_SETTINGS_3, PROMPT_TIMED ) ) {
             op_checkStep = 10;
         }
         break;
@@ -281,7 +282,7 @@ s32 OP_CheckSettings( void ) {
         }
         break;
     case 30:
-        if ( Save_ShowPrompt( 0x956, PROMPT_TIMED ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_3, PROMPT_TIMED ) ) {
             op_checkStep = 10;
         }
         break;
@@ -291,7 +292,7 @@ s32 OP_CheckSettings( void ) {
     case 34:
         break;
     case 35:
-        if ( Save_ShowPrompt( 0x951, PROMPT_CLOSE ) ) {
+        if ( Save_ShowPrompt( FILE_IMG_OP_CHECK_SETTINGS_4, PROMPT_CLOSE ) ) {
             osRecvMesg( &cont_replyQueue, (OSMesg *)&op_contMsg, OS_MESG_BLOCK );
             if ( cont_result == 0 && save_dataPtr->checksum == Save_Checksum() ) {
                 save_enabled = 1;
@@ -302,7 +303,7 @@ s32 OP_CheckSettings( void ) {
         }
         break;
     case 36:
-        if ( Save_ShowPrompt( 0x952, PROMPT_TIMED ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_4, PROMPT_TIMED ) ) {
             op_checkStep = 10;
         }
         break;

@@ -4,6 +4,7 @@
 #include "libultra.h"
 #include "dbgtext.h"
 #include "filecache.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
@@ -345,14 +346,14 @@ void Txt_DrawString( Gfx **gdl, s16 x, s16 y, u8 *str ) {
 ================
 Txt_LoadGlyphSheet
 
-Loads the glyph sheet (file 0x9CE) and its palette, and sets the render state for drawing it.
+Loads the glyph sheet (file FILE_IMG_GLYPH_SHEET) and its palette, and sets the render state for drawing it.
 ================
 */
 #if VERSION_JP
 INCLUDE_ASM("asm/nonmatchings/3D50", Txt_LoadGlyphSheet);
 #else
 void Txt_LoadGlyphSheet( Gfx **gdl ) {
-    txt_glyphs = Cache_GetFile( 0x9CE, 0 );
+    txt_glyphs = Cache_GetFile( FILE_IMG_GLYPH_SHEET, 0 );
     gDPLoadTLUT_pal16( ( *gdl )++, 0, txt_glyphs + 0x10 );
     txt_glyphs += 0x30;
     gDPSetTextureFilter( ( *gdl )++, G_TF_POINT );

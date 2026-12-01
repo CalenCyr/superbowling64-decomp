@@ -3,33 +3,34 @@
 #include "common.h"
 #include "libultra.h"
 #include "gscode/gscode.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
 /* the character menu: [0-7] the characters, [9] the cursor, [10] the name */
 static menuItem_t gs_menuItems[17] = {
-    { -1, 0x85B, 0, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 64, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 128, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 192, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 256, 8, 0xFF, SLIDE_NONE },
-    { -1, 0xA8D, 40, 12, 0xFF, SLIDE_LEFT },
-    { 10, 0xA95, 216, 48, 0xFF, SLIDE_RIGHT },
-    { 0, 0x8C2, 32, 188, 0xFF, SLIDE_BOTTOM },
-    { 1, 0x8C5, 64, 188, 0xFF, SLIDE_BOTTOM },
-    { 2, 0x8BE, 96, 188, 0xFF, SLIDE_BOTTOM },
-    { 3, 0x8C3, 128, 188, 0xFF, SLIDE_BOTTOM },
-    { 4, 0x8BF, 160, 188, 0xFF, SLIDE_BOTTOM },
-    { 5, 0x8C4, 192, 188, 0xFF, SLIDE_BOTTOM },
-    { 6, 0x8C1, 224, 188, 0xFF, SLIDE_BOTTOM },
-    { 7, 0x8C0, 256, 188, 0xFF, SLIDE_BOTTOM },
-    { 9, 0x92D, 32, 180, 0xFF, SLIDE_BOTTOM },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 0, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 64, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 128, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 192, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 256, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MENU_ITEMS_0, 40, 12, 0xFF, SLIDE_LEFT },
+    { 10, FILE_IMG_GS_MENU_ITEMS_1, 216, 48, 0xFF, SLIDE_RIGHT },
+    { 0, FILE_IMG_GS_TEAM_ITEMS_10, 32, 188, 0xFF, SLIDE_BOTTOM },
+    { 1, FILE_IMG_GS_TEAM_ITEMS_11, 64, 188, 0xFF, SLIDE_BOTTOM },
+    { 2, FILE_IMG_GS_TEAM_ITEMS_12, 96, 188, 0xFF, SLIDE_BOTTOM },
+    { 3, FILE_IMG_GS_TEAM_ITEMS_13, 128, 188, 0xFF, SLIDE_BOTTOM },
+    { 4, FILE_IMG_GS_TEAM_ITEMS_14, 160, 188, 0xFF, SLIDE_BOTTOM },
+    { 5, FILE_IMG_GS_TEAM_ITEMS_15, 192, 188, 0xFF, SLIDE_BOTTOM },
+    { 6, FILE_IMG_GS_TEAM_ITEMS_16, 224, 188, 0xFF, SLIDE_BOTTOM },
+    { 7, FILE_IMG_GS_TEAM_ITEMS_17, 256, 188, 0xFF, SLIDE_BOTTOM },
+    { 9, FILE_IMG_GS_MENU_ITEMS_2, 32, 180, 0xFF, SLIDE_BOTTOM },
     { -1, MENU_END, 0, 0, 0xFF, SLIDE_NONE },
 };
 
 /* per character: its image once unlocked */
 static s16 gs_menuPortraits[8] = {
-    0x8C2, 0x8C5, 0x8BE, 0x8C3, 0x8BF, 0x8C4, 0x8C1, 0x8C0,
+    FILE_IMG_GS_TEAM_ITEMS_10, FILE_IMG_GS_TEAM_ITEMS_11, FILE_IMG_GS_TEAM_ITEMS_12, FILE_IMG_GS_TEAM_ITEMS_13, FILE_IMG_GS_TEAM_ITEMS_14, FILE_IMG_GS_TEAM_ITEMS_15, FILE_IMG_GS_TEAM_ITEMS_16, FILE_IMG_GS_TEAM_ITEMS_17,
 };
 
 /* the scene of the character menu */
@@ -46,7 +47,7 @@ static f32 gs_modelScales[8] = {
 
 /* per character: file of its model */
 static s16 gs_modelFiles[8] = {
-    0x462, 0x4E0, 0x6DC, 0x5BE, 0x13A, 0x2AA, 0x590, 0x238,
+    FILE_MDL_CA_SCENE_PARAMS, FILE_MDL_GA_CHARACTER_0, FILE_MDL_GA_CHARACTER_1, FILE_MDL_GA_CHARACTER_2, FILE_MDL_GA_CHARACTER_3, FILE_MDL_GA_CHARACTER_4, FILE_MDL_GA_CHARACTER_5, FILE_MDL_GA_CHARACTER_6,
 };
 
 /* per character: animations in gs_animFiles */
@@ -101,7 +102,7 @@ s32 GS_CharacterMenu( void ) {
         if ( save_data.unlocks & ( 1 << i ) ) {
             Menu_SetItem( gs_menuItems, i, gs_menuPortraits[i], MENU_NONE, MENU_NONE, MENU_NONE );
         } else {
-            Menu_SetItem( gs_menuItems, i, 0x8BC, MENU_NONE, MENU_NONE, MENU_NONE );
+            Menu_SetItem( gs_menuItems, i, FILE_IMG_GS_TEAM_SELECT_2, MENU_NONE, MENU_NONE, MENU_NONE );
         }
     }
 
@@ -142,7 +143,7 @@ s32 GS_CharacterMenu( void ) {
     Menu_SetItem( gs_menuItems, 9, MENU_NONE, ( gs_menuCharacter + 1 ) * 32, MENU_NONE, MENU_NONE );
     Draw_ClearScreen( 0, 0, 0 );
     if ( gs_menuFlags & 1 ) {
-        Draw_Image( 0xA58, 0, 0 );
+        Draw_Image( FILE_IMG_CA_CACHE_FRAME, 0, 0 );
     }
     Menu_DrawItems( gs_menuItems, gs_menuSlideStep );
 
@@ -190,7 +191,7 @@ s32 GS_CharacterMenu( void ) {
         if ( gs_menuSlideStep == 30 ) {
             Sound_PlayBgm( 1 );
             Obj_FreeAll();
-            Cache_FreeBelow( 0x825 );
+            Cache_FreeBelow( FILE_CAM_GS_CHARACTER_SELECT );
             gs_menuItems[5].slide = SLIDE_LEFT;
             if ( gs_menuChoice == CHOICE_TAKEN ) {
                 gs_menuChoice = CHOICE_IN;

@@ -3,26 +3,27 @@
 #include "common.h"
 #include "libultra.h"
 #include "gscode/gscode.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
 /* the two-choice menu; [5]: its title */
 static menuItem_t gs_twoChoiceMenu[9] = {
-    { -1, 0x85B, 0, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 64, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 128, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 192, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x85B, 256, 8, 0xFF, SLIDE_NONE },
-    { -1, 0x863, 72, 12, 0xFF, SLIDE_LEFT },
-    { 0, 0x9A1, 40, 84, 0xFF, SLIDE_LEFT },
-    { 1, 0x9C4, 184, 84, 0xFF, SLIDE_RIGHT },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 0, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 64, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 128, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 192, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_MODE_MENU_0, 256, 8, 0xFF, SLIDE_NONE },
+    { -1, FILE_IMG_GS_TEAM_SIZE_MENU_0, 72, 12, 0xFF, SLIDE_LEFT },
+    { 0, FILE_IMG_GS_TWO_CHOICE_MENU_0, 40, 84, 0xFF, SLIDE_LEFT },
+    { 1, FILE_IMG_GS_TWO_CHOICE_MENU_1, 184, 84, 0xFF, SLIDE_RIGHT },
     { -1, MENU_END, 0, 0, 0xFF, SLIDE_NONE },
 };
 
 /* per choice: images of its blink */
 static s16 gs_twoChoiceBlink[2][6] = {
-    { 0x9A1, 0x9A0, 0x99F, 0x99E, 0x99D, 0x99C },
-    { 0x9C4, 0x9C3, 0x9C2, 0x9C1, 0x9C0, 0x9BF },
+    { FILE_IMG_GS_TWO_CHOICE_MENU_0, FILE_IMG_GS_TWO_CHOICE_BLINK_0, FILE_IMG_GS_TWO_CHOICE_BLINK_1, FILE_IMG_GS_TWO_CHOICE_BLINK_2, FILE_IMG_GS_TWO_CHOICE_BLINK_3, FILE_IMG_GS_TWO_CHOICE_BLINK_4 },
+    { FILE_IMG_GS_TWO_CHOICE_MENU_1, FILE_IMG_GS_TWO_CHOICE_BLINK_5, FILE_IMG_GS_TWO_CHOICE_BLINK_6, FILE_IMG_GS_TWO_CHOICE_BLINK_7, FILE_IMG_GS_TWO_CHOICE_BLINK_8, FILE_IMG_GS_TWO_CHOICE_BLINK_9 },
 };
 
 static u8 gs_twoChoiceSlide = 30; /* slide step of the two-choice menu */
@@ -59,7 +60,7 @@ s32 GS_TwoChoiceMenu( void ) {
     }
 
     Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
-    Draw_Image( 0xA58, 0, 0 );
+    Draw_Image( FILE_IMG_CA_CACHE_FRAME, 0, 0 );
     Menu_SetItem( gs_twoChoiceMenu, 0, gs_twoChoiceBlink[0][0], MENU_NONE, MENU_NONE, MENU_NONE );
     Menu_SetItem( gs_twoChoiceMenu, 1, gs_twoChoiceBlink[1][0], MENU_NONE, MENU_NONE, MENU_NONE );
 

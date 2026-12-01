@@ -4,6 +4,7 @@
 #include "libultra.h"
 #include "dbgtext.h"
 #include "rscode/rscode.h"
+#include "files.h"
 
 /*
 The overlay's uninitialised state, private to the unit. File-scope statics: the assembler allocates them in .bss
@@ -60,7 +61,7 @@ void RS_Frame( void ) {
     rs_buttonsPressed = game_leaveState ? 0 : cont_allPressed;
     Txt_LoadGlyphSheet( &game_gfx );
     Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
-    Draw_Image( 0xA58, 0, 0 );
+    Draw_Image( FILE_IMG_CA_CACHE_FRAME, 0, 0 );
     rs_state();
     if ( rs_boxAlphaFalling == 1 ) {
         rs_boxAlpha -= 8;
@@ -176,7 +177,7 @@ void RS_StartMode0( void ) {
 ================
 RS_FinishedMessage
 
-Shows message 0x88C in a box for 300 frames or until A or Z, then goes to RS_ResultsPage2.
+Shows message FILE_IMG_RS_FINISHED_MESSAGE in a box for 300 frames or until A or Z, then goes to RS_ResultsPage2.
 ================
 */
 #if VERSION_JP
@@ -184,7 +185,7 @@ INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_FinishedMessage);
 #else
 void RS_FinishedMessage( void ) {
     Draw_RoundedBox( 0x26, 0x50, 0xF0, 0x40, 0xE0, 0xE0, 0xE0, rs_boxAlpha + 0x40 );
-    Draw_Image( 0x88C, 0x26, 0x50 );
+    Draw_Image( FILE_IMG_RS_FINISHED_MESSAGE, 0x26, 0x50 );
     if ( ++rs_messageFrames >= 300 || ( rs_buttonsPressed & ( A_BUTTON | Z_TRIG ) ) ) {
         Sound_PlaySe( SE_DECIDE, 0 );
         rs_state = RS_ResultsPage2;
@@ -196,7 +197,7 @@ void RS_FinishedMessage( void ) {
 ================
 RS_PerfectMessage
 
-Shows message 0xAE3 in a box for 300 frames or until A or Z, then goes to RS_ScoreSheet.
+Shows message FILE_IMG_RS_PERFECT_MESSAGE in a box for 300 frames or until A or Z, then goes to RS_ScoreSheet.
 ================
 */
 #if VERSION_JP
@@ -204,7 +205,7 @@ INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_PerfectMessage);
 #else
 void RS_PerfectMessage( void ) {
     Draw_RoundedBox( 0x26, 0x50, 0xF0, 0x40, 0xE0, 0xE0, 0xE0, rs_boxAlpha + 0x40 );
-    Draw_Image( 0xAE3, 0x26, 0x50 );
+    Draw_Image( FILE_IMG_RS_PERFECT_MESSAGE, 0x26, 0x50 );
     if ( ++rs_messageFrames >= 300 || ( rs_buttonsPressed & ( A_BUTTON | Z_TRIG ) ) ) {
         Sound_PlaySe( SE_DECIDE, 0 );
         rs_state = RS_ScoreSheet;
@@ -258,7 +259,7 @@ empty, down goes to the records of RS_Records.
 INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_ScoreSheet);
 #else
 void RS_ScoreSheet( void ) {
-    u16 images[2] = { 0x87A, 0x898 };
+    u16 images[2] = { FILE_IMG_RS_SCORE_SHEET_0, FILE_IMG_RS_SCORE_SHEET_1 };
     s16 y = 0x10;
     s16 empty = 0;
     s16 i;
@@ -274,7 +275,7 @@ void RS_ScoreSheet( void ) {
         Sound_PlaySe( SE_CURSOR, 0 );
         rs_sheetPage = 1;
     }
-    Draw_Image( 0x88D, 0x64, y );
+    Draw_Image( FILE_IMG_RS_SCORE_SHEET_2, 0x64, y );
     y += 0x18;
     switch ( rs_sheetPage ) {
     case 0:
@@ -288,8 +289,8 @@ void RS_ScoreSheet( void ) {
     RS_DrawChoices( rs_sheetPage, images, y, 0x50, 0x10 );
     y += 0x1C;
     if ( !rs_modeArg && empty != 4 ) {
-        Draw_ImageScaled( 0xA82, 0x48, y, 0x60, 1.0f, 1.0f );
-        Draw_ImageScaled( 0xA81, 0xA8, y, 0x60, 1.0f, 1.0f );
+        Draw_ImageScaled( FILE_IMG_RS_SCORE_SHEET_3, 0x48, y, 0x60, 1.0f, 1.0f );
+        Draw_ImageScaled( FILE_IMG_RS_SCORE_SHEET_4, 0xA8, y, 0x60, 1.0f, 1.0f );
     }
     if ( rs_buttonsPressed & ( A_BUTTON | Z_TRIG ) ) {
         Sound_PlaySe( SE_DECIDE, 0 );
@@ -316,7 +317,7 @@ RS_ScoreSheet.
 INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_Records);
 #else
 void RS_Records( void ) {
-    u16 images[2] = { 0xA82, 0xA81 };
+    u16 images[2] = { FILE_IMG_RS_SCORE_SHEET_3, FILE_IMG_RS_SCORE_SHEET_4 };
     s16 y = 0x10;
 
     if ( ( rs_dpadPressed & L_JPAD ) && rs_sheetPage == 3 ) {
@@ -327,7 +328,7 @@ void RS_Records( void ) {
         Sound_PlaySe( SE_CURSOR, 0 );
         rs_sheetPage = 3;
     }
-    Draw_Image( 0x88D, 0x64, y );
+    Draw_Image( FILE_IMG_RS_SCORE_SHEET_2, 0x64, y );
     y += 0x18;
     switch ( rs_sheetPage ) {
     case 2:
@@ -338,8 +339,8 @@ void RS_Records( void ) {
         break;
     }
     y += 0x8C;
-    Draw_ImageScaled( 0x87A, 0x48, y, 0x60, 1.0f, 1.0f );
-    Draw_ImageScaled( 0x898, 0xA8, y, 0x60, 1.0f, 1.0f );
+    Draw_ImageScaled( FILE_IMG_RS_SCORE_SHEET_0, 0x48, y, 0x60, 1.0f, 1.0f );
+    Draw_ImageScaled( FILE_IMG_RS_SCORE_SHEET_1, 0xA8, y, 0x60, 1.0f, 1.0f );
     y += 0x1C;
     RS_DrawChoices( rs_sheetPage - 2, images, y, 0x50, 0x10 );
     if ( rs_buttonsPressed & ( A_BUTTON | Z_TRIG ) ) {
@@ -366,7 +367,7 @@ Results page; A or Z opens the menu of RS_Menu, which comes back here.
 INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_ResultsPage1);
 #else
 void RS_ResultsPage1( void ) {
-    Draw_Image( 0x88D, 0x64, 0x10 );
+    Draw_Image( FILE_IMG_RS_SCORE_SHEET_2, 0x64, 0x10 );
     Score_DrawParCard( game_mode >> 6, 1, 0x20, 0x28 );
     if ( rs_buttonsPressed & ( A_BUTTON | Z_TRIG ) ) {
         Sound_PlaySe( SE_DECIDE, 0 );
@@ -387,7 +388,7 @@ Results page; A or Z opens the menu of RS_Menu, which comes back here.
 INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_ResultsPage2);
 #else
 void RS_ResultsPage2( void ) {
-    Draw_Image( 0x88D, 0x64, 0x10 );
+    Draw_Image( FILE_IMG_RS_SCORE_SHEET_2, 0x64, 0x10 );
     Score_DrawAllBoards( 1, 0x18, 0x28 );
     if ( rs_buttonsPressed & ( A_BUTTON | Z_TRIG ) ) {
         Sound_PlaySe( SE_DECIDE, 0 );
@@ -419,7 +420,7 @@ void RS_DuelResults( void ) {
     s32 opponent;
     s32 i;
 
-    Draw_Image( 0x88D, 0x64, 0x10 );
+    Draw_Image( FILE_IMG_RS_SCORE_SHEET_2, 0x64, 0x10 );
     left = 0x40; // the table's left edge: the name plates; the game headers and score boxes start 0x38 further right
     y = 0x28;
     x = left + 0x38;
@@ -428,7 +429,7 @@ void RS_DuelResults( void ) {
         Draw_Image( images[i], x, y );
         x += 0x20;
     }
-    Draw_Image( 0x871, x, y );
+    Draw_Image( FILE_IMG_RS_DUEL_RESULTS_0, x, y );
     y += 9;
     for ( player = 0; player < 2; player++ ) {
         opponent = !player;
@@ -436,24 +437,24 @@ void RS_DuelResults( void ) {
         Menu_DrawNamePlate( player, game_players[player] >> 7, game_playerNames[player].chars, x, y );
         x += 0x38;
         for ( i = 0; i < games; i++ ) {
-            Draw_Image( 0x86D, x, y );
+            Draw_Image( FILE_IMG_GA_DRAW_AIM_PANEL_2, x, y );
             Score_DrawNumber( game_duelScores[player][i], x + 6, y + 6 );
             if ( game_duelScores[player][i] > game_duelScores[opponent][i] ) {
-                Draw_ImageScaled( 0x86C, x, y, rs_boxAlpha + 0x20, 1.0f, 1.0f );
+                Draw_ImageScaled( FILE_IMG_GA_DRAW_AIM_PANEL_3, x, y, rs_boxAlpha + 0x20, 1.0f, 1.0f );
             }
             x += 0x20;
         }
-        Draw_Image( 0x86B, x, y );
+        Draw_Image( FILE_IMG_GA_DRAW_AIM_PANEL_4, x, y );
         Menu_DrawBox( player, game_gamesWon[player], 1, x + 4, y + 2 );
         y += 0x14;
     }
     if ( game_gamesWon[0] > game_gamesWon[1] ) {
-        Draw_ImageScaled( 0x869, 0x2C, y + 8, rs_boxAlpha + 0x7F, 1.0f, 1.0f );
+        Draw_ImageScaled( FILE_IMG_RS_DUEL_RESULTS_1, 0x2C, y + 8, rs_boxAlpha + 0x7F, 1.0f, 1.0f );
         if ( !( save_data.unlocks & ( 1 << game_stage ) ) ) {
-            Draw_Image( 0x870, 0x38, 0xAC );
+            Draw_Image( FILE_IMG_RS_DUEL_RESULTS_2, 0x38, 0xAC );
         }
     } else {
-        Draw_ImageScaled( 0x86A, 0x2C, y + 8, rs_boxAlpha + 0x7F, 1.0f, 1.0f );
+        Draw_ImageScaled( FILE_MDL_RS_DUEL_RESULTS, 0x2C, y + 8, rs_boxAlpha + 0x7F, 1.0f, 1.0f );
     }
     if ( rs_buttonsPressed & ( A_BUTTON | Z_TRIG ) ) {
         Sound_PlaySe( SE_DECIDE, 0 );
@@ -479,7 +480,7 @@ Results page; A or Z opens the menu of RS_Menu, which comes back here.
 INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_ResultsPage);
 #else
 void RS_ResultsPage( void ) {
-    Draw_Image( 0x88D, 0x64, 0x10 );
+    Draw_Image( FILE_IMG_RS_SCORE_SHEET_2, 0x64, 0x10 );
     if ( rs_buttonsPressed & ( A_BUTTON | Z_TRIG ) ) {
         Sound_PlaySe( SE_DECIDE, 0 );
         rs_state = RS_Menu;
@@ -499,7 +500,7 @@ Menu of two choices: leave the results, or RS_MenuConfirm's; B goes back to the 
 INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_Menu);
 #else
 void RS_Menu( void ) {
-    u16 images[2] = { 0xAB5, 0xA57 };
+    u16 images[2] = { FILE_IMG_RS_MENU_0, FILE_IMG_RS_MENU_1 };
 
     if ( ( rs_dpadPressed & L_JPAD ) && rs_menuChoice == 1 ) {
         Sound_PlaySe( SE_CURSOR, 0 );
@@ -581,8 +582,8 @@ void RS_Idle( void ) {
 ================
 RS_DrawPinDiagram
 
-Draws the pin diagram of a player's frame at (x, y): image 0x89D for a pin of the first mask (game_firstBallPins),
-else 0x89C for a pin of the second (game_secondBallPins). Declared inline: RS_DrawPinDiagrams repeats its body.
+Draws the pin diagram of a player's frame at (x, y): image FILE_IMG_RS_PIN_DIAGRAM_FIRST for a pin of the first mask (game_firstBallPins),
+else FILE_IMG_RS_PIN_DIAGRAM_SECOND for a pin of the second (game_secondBallPins). Declared inline: RS_DrawPinDiagrams repeats its body.
 ================
 */
 #if VERSION_JP
@@ -591,12 +592,12 @@ INCLUDE_ASM("asm/nonmatchings/rscode/56FF0", RS_DrawPinDiagram);
 inline void RS_DrawPinDiagram( s32 player, u8 frame, s16 x, s16 y ) {
     s32 pin;
 
-    Draw_Image( 0x899, x, y );
+    Draw_Image( FILE_IMG_RS_PIN_DIAGRAM, x, y );
     for ( pin = 0; pin < 10; pin++ ) {
         if ( ( game_firstBallPins[player][frame] >> ( 9 - pin ) ) & 1 ) {
-            Draw_Image( 0x89D, x + rs_pinPos[pin][0], y + rs_pinPos[pin][1] );
+            Draw_Image( FILE_IMG_RS_PIN_DIAGRAM_FIRST, x + rs_pinPos[pin][0], y + rs_pinPos[pin][1] );
         } else if ( ( game_secondBallPins[player][frame] >> ( 9 - pin ) ) & 1 ) {
-            Draw_Image( 0x89C, x + rs_pinPos[pin][0], y + rs_pinPos[pin][1] );
+            Draw_Image( FILE_IMG_RS_PIN_DIAGRAM_SECOND, x + rs_pinPos[pin][0], y + rs_pinPos[pin][1] );
         }
     }
 }
@@ -629,9 +630,9 @@ void RS_DrawPinDiagrams( s16 x, s16 y ) {
         Sound_PlaySe( 0x33, 0 );
         rs_pinPage = 0;
     }
-    Draw_Image( rs_pinPage ? 0x89B : 0x89A, 0xF8, 0x18 );
+    Draw_Image( rs_pinPage ? FILE_IMG_RS_PIN_PAGE_1 : FILE_IMG_RS_PIN_PAGE_0, 0xF8, 0x18 );
     if ( rs_modeArg == 2 ) {
-        Draw_Image( 0xA12, x, y - 3 );
+        Draw_Image( FILE_IMG_SCORE_DRAW_TEAM_BOARD_0, x, y - 3 );
     }
     Score_DrawHeaders( rs_pinPage, x + 0x2C, y );
     y += 9;
@@ -639,7 +640,7 @@ void RS_DrawPinDiagrams( s16 x, s16 y ) {
     for ( player = 0; player < players; player++ ) {
         rowX = x;
         if ( rs_modeArg == 2 && player == 2 ) {
-            Draw_Image( 0x9FB, rowX, y + 4 );
+            Draw_Image( FILE_IMG_SCORE_DRAW_TEAM_BOARD_1, rowX, y + 4 );
             y += 0x10;
         }
         if ( rs_modeArg == 1 ) {

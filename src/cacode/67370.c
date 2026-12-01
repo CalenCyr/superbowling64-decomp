@@ -4,6 +4,7 @@
 #include "libultra.h"
 #include "cacode/cacode.h"
 #include "sched.h"
+#include "files.h"
 
 /* ===== Bss ===== */
 
@@ -111,7 +112,7 @@ void CA_CacheFrame( s32 frame, s32 clip ) {
         sprintf( name, "%1.1d - Frame %4.4d.bmp", clip, frame + ca_clipFrameBase[clip] );
         Host_LoadFile( name, ca_bmpBuffer, 54 + 320 * 240 * 2 );    /* the headers and the picture */
     } else {
-        Str_ReadFile( 0xA58, ca_bmpBuffer );
+        Str_ReadFile( FILE_IMG_CA_CACHE_FRAME, ca_bmpBuffer );
     }
 
     ca_frameCache[slot].frame = frame;
@@ -784,12 +785,12 @@ Vtx ca_axes[4] = {
 
 /* The scene: cameras 0 to 2 (class 1), then objects 0 to 2 (class 0). */
 objParams_t ca_sceneParams[6] = {
-    { 1.0f, 0.0f, { 2057.0f, 320.0f, 240.0f } },
-    { 1.0f, 0.0f, { 2057.0f, 120.0f, 120.0f, 200.0f } },
-    { 1.0f, 0.0f, { 2057.0f, 120.0f, 120.0f, 200.0f, 120.0f } },
-    { 0.0f, 1.0f, { 1122.0f, 1983.0f, 0.0f, 0.0f, 0.0f, 1.0f } },
-    { 0.0f, 1.0f, { 1122.0f, 1983.0f, 0.0f, 0.0f, 0.0f, 2.0f } },
-    { 0.0f, 1.0f, { 1122.0f, 1983.0f, 0.0f, 0.0f, 0.0f, 4.0f } },
+    { 1.0f, 0.0f, { FILE_CAM_CA_SCENE_PARAMS, 320.0f, 240.0f } },
+    { 1.0f, 0.0f, { FILE_CAM_CA_SCENE_PARAMS, 120.0f, 120.0f, 200.0f } },
+    { 1.0f, 0.0f, { FILE_CAM_CA_SCENE_PARAMS, 120.0f, 120.0f, 200.0f, 120.0f } },
+    { 0.0f, 1.0f, { FILE_MDL_CA_SCENE_PARAMS, FILE_ANIM_CA_SCENE_PARAMS, 0.0f, 0.0f, 0.0f, 1.0f } },
+    { 0.0f, 1.0f, { FILE_MDL_CA_SCENE_PARAMS, FILE_ANIM_CA_SCENE_PARAMS, 0.0f, 0.0f, 0.0f, 2.0f } },
+    { 0.0f, 1.0f, { FILE_MDL_CA_SCENE_PARAMS, FILE_ANIM_CA_SCENE_PARAMS, 0.0f, 0.0f, 0.0f, 4.0f } },
 };
 
 u8 ca_clipAlpha = 0xB4;

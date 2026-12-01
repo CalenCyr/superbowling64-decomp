@@ -17,6 +17,7 @@
 #include "sprite.h"
 #include "dbgtext.h"
 #include "overlay.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
@@ -57,7 +58,7 @@ static OSTask sched_gfxTask = { {
     NULL, 0,                            /* data_ptr, set per task */
     boot_yieldBuffer, OS_YIELD_DATA_SIZE,
 } };
-static u16 game_demoTitles[4] = { 0x0A72, 0x0A73, 0x0A74, 0x0A70 };  /* per demo (game_demo): the image the demo shows its title by */
+static u16 game_demoTitles[4] = { FILE_IMG_GAME_DEMO_TITLES_0, FILE_IMG_GAME_DEMO_TITLES_1, FILE_IMG_GAME_DEMO_TITLES_2, FILE_IMG_GAME_DEMO_TITLES_3 };  /* per demo (game_demo): the image the demo shows its title by */
 static u8 game_blankFrames = 0;         /* blank frames drawn before the next scene loads */
 
 /* ===== State ===== */
@@ -411,7 +412,7 @@ void Game_Thread( void *arg ) {
     }
     osViSetSpecialFeatures( OS_VI_GAMMA_OFF | OS_VI_DITHER_FILTER_ON );
     Cont_ReadPads();
-    i = Str_ReadFile( 0xB5C, (u8 *)&game_floorGrids[0] );
+    i = Str_ReadFile( FILE_GRID_GA_STAGES_0, (u8 *)&game_floorGrids[0] );
 #ifdef TARGET_NATIVE
     Port_ConvertFloorGrid( &game_floorGrids[0], i );
 #endif
@@ -623,8 +624,8 @@ void Game_Thread( void *arg ) {
 
         if ( cont_demoMode != 0 ) {
             draw_rdpMode = DRAW2D_FILL;
-            Draw_ImageScaled( 0xA71, 80, 120, game_pulseAlpha, 1.0f, 1.0f );
-            Draw_Image( 0x87F, 200, 152 );
+            Draw_ImageScaled( FILE_IMG_GAME_THREAD_0, 80, 120, game_pulseAlpha, 1.0f, 1.0f );
+            Draw_Image( FILE_IMG_GAME_THREAD_1, 200, 152 );
             Draw_Image( game_demoTitles[game_demo], 200, 200 );
             if ( --cont_demoFrames < 40 ) {
                 game_leaveState = 1;

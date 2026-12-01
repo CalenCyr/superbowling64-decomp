@@ -9,6 +9,7 @@
 #include "input.h"
 #include "sprite.h"
 #include "save.h"
+#include "files.h"
 
 /* ===== State ===== */
 
@@ -227,7 +228,7 @@ s32 Save_SaveSettings( void ) {
         }
         break;
     case 2:
-        if ( Save_ShowPrompt( 0x94C, PROMPT_TIMED ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_SAVE_SAVE_SETTINGS_0, PROMPT_TIMED ) ) {
             save_step = 10;
             save_promptChoice = 0;
         }
@@ -282,21 +283,21 @@ s32 Save_SaveSettings( void ) {
                 save_step = 11;
             }
         }
-        Save_ShowPrompt( 0x95C, PROMPT_OPEN );
+        Save_ShowPrompt( FILE_IMG_SAVE_SAVE_SETTINGS_0, PROMPT_OPEN );
         break;
     case 7:
-        if ( Save_ShowPrompt( 0x95C, PROMPT_CLOSE ) ) {
+        if ( Save_ShowPrompt( FILE_IMG_SAVE_SAVE_SETTINGS_0, PROMPT_CLOSE ) ) {
             save_step = 0;
             return FALSE;
         }
         break;
     case 8:
-        if ( Save_ShowPrompt( 0x959, PROMPT_TIMED ) ) {
+        if ( Save_ShowPrompt( FILE_IMG_SAVE_SAVE_SETTINGS_1, PROMPT_TIMED ) ) {
             save_step = 9;
         }
         break;
     case 9:
-        if ( Save_ShowPrompt( 0x95A, PROMPT_ANY_BUTTON ) ) {
+        if ( Save_ShowPrompt( FILE_IMG_SAVE_SAVE_SETTINGS_2, PROMPT_ANY_BUTTON ) ) {
             save_step = 0;
         }
         break;
@@ -308,7 +309,7 @@ s32 Save_SaveSettings( void ) {
         save_choiceY[0] = 0x2A;
         save_choiceX[1] = 0x6E;
         save_choiceY[1] = 0x2A;
-        if ( Save_ShowPrompt( 0x95B, PROMPT_CHOICE2_H ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_SAVE_SAVE_SETTINGS_1, PROMPT_CHOICE2_H ) ) {
             if ( save_promptChoice == 0 ) {
                 save_step = 9;
             }
@@ -326,7 +327,7 @@ s32 Save_SaveSettings( void ) {
         save_choiceY[0] = 0x2A;
         save_choiceX[1] = 0x66;
         save_choiceY[1] = 0x2A;
-        if ( Save_ShowPrompt( 0x958, PROMPT_CHOICE2_H ) ) {
+        if ( Save_ShowPrompt( FILE_MDL_SAVE_SAVE_SETTINGS_2, PROMPT_CHOICE2_H ) ) {
             if ( save_promptChoice == 0 ) {
                 save_step = 9;
             }

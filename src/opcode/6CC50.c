@@ -5,6 +5,7 @@
 #include "libc.h"
 #include "save.h"
 #include "opcode/opcode.h"
+#include "files.h"
 
 /* ===== Data ===== */
 
@@ -31,22 +32,22 @@ static u16 op_charEntries[0x85] = {
 
 /* The images of the Controller Pak screen, ended by an id of -1. */
 static opImage_t op_pakImages[] = {
-    { 0x880, 64, 192, 0xFF },
-    { 0x878, 176, 192, 0xFF },
-    { 0x85B, 0, 8, 0xFF },
-    { 0x85B, 64, 8, 0xFF },
-    { 0x85B, 128, 8, 0xFF },
-    { 0x85B, 192, 8, 0xFF },
-    { 0x85B, 256, 8, 0xFF },
-    { 0x927, 36, 56, 0xC8 },
-    { 0x928, 36, 72, 0xC8 },
-    { 0x928, 36, 90, 0xC8 },
-    { 0x928, 36, 108, 0xC8 },
-    { 0x928, 36, 126, 0xC8 },
-    { 0x928, 36, 144, 0xC8 },
-    { 0x901, 40, 168, 0xC8 },
-    { 0x900, 178, 168, 0xC8 },
-    { 0x8A2, 32, 12, 0xFF },
+    { FILE_IMG_OP_PAK_0, 64, 192, 0xFF },
+    { FILE_IMG_OP_PAK_1, 176, 192, 0xFF },
+    { FILE_IMG_GS_MODE_MENU_0, 0, 8, 0xFF },
+    { FILE_IMG_GS_MODE_MENU_0, 64, 8, 0xFF },
+    { FILE_IMG_GS_MODE_MENU_0, 128, 8, 0xFF },
+    { FILE_IMG_GS_MODE_MENU_0, 192, 8, 0xFF },
+    { FILE_IMG_GS_MODE_MENU_0, 256, 8, 0xFF },
+    { FILE_IMG_OP_PAK_2, 36, 56, 0xC8 },
+    { FILE_IMG_OP_PAK_3, 36, 72, 0xC8 },
+    { FILE_IMG_OP_PAK_3, 36, 90, 0xC8 },
+    { FILE_IMG_OP_PAK_3, 36, 108, 0xC8 },
+    { FILE_IMG_OP_PAK_3, 36, 126, 0xC8 },
+    { FILE_IMG_OP_PAK_3, 36, 144, 0xC8 },
+    { FILE_IMG_OP_PAK_4, 40, 168, 0xC8 },
+    { FILE_IMG_OP_PAK_5, 178, 168, 0xC8 },
+    { FILE_IMG_OP_PAK_6, 32, 12, 0xFF },
     { -1, 0, 0, 0xFF },
 };
 
@@ -58,7 +59,7 @@ static u16 op_glyphsHigh[17] = {
     16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 0xFFFF,
 };
 
-static u16 op_cursorImages[3] = { 0xAE0, 0xADF, 0xADE }; /* cursor images, a frame each */
+static u16 op_cursorImages[3] = { FILE_IMG_OP_CURSOR_0, FILE_IMG_OP_CURSOR_1, FILE_IMG_OP_CURSOR_2 }; /* cursor images, a frame each */
 static u8 op_pakStep = 0;                                  /* step of OP_PakScreen */
 static u8 op_promptChoice = 1;                             /* choice of the first prompt */
 static u8 op_cursorLine = 0;                               /* line of the cursor */
@@ -153,7 +154,7 @@ s32 OP_PakScreen( void ) {
         op_pakStep = 2;
         break;
     case 2:
-        Draw_Image( 0xA58, 0, 0 );
+        Draw_Image( FILE_IMG_CA_CACHE_FRAME, 0, 0 );
         if ( op_pakState == 0 ) {
             Draw_RoundedBox( op_promptChoice == 0 ? 0x40 : 0xB0, 0xC0, 0x50, 0x10, 0xFF, 0xFF, 0xFF, game_pulseAlpha );
         }
@@ -164,10 +165,10 @@ s32 OP_PakScreen( void ) {
             }
         }
         if ( op_firstNote != 0 ) {
-            Draw_ImageScaled( 0x888, 0x98, 0x38, game_pulseAlpha, 1.0f, 1.0f );
+            Draw_ImageScaled( FILE_IMG_OP_PAK_SCREEN_0, 0x98, 0x38, game_pulseAlpha, 1.0f, 1.0f );
         }
         if ( op_numNotes - op_firstNote >= 6 ) {
-            Draw_ImageScaled( 0x889, 0x98, 0xA4, game_pulseAlpha, 1.0f, 1.0f );
+            Draw_ImageScaled( FILE_IMG_OP_PAK_SCREEN_1, 0x98, 0xA4, game_pulseAlpha, 1.0f, 1.0f );
         }
         Txt_LoadGlyphSheet( &game_gfx );
         for ( i = 0; i < PAK_NOTES_SHOWN; i++ ) {
@@ -257,7 +258,7 @@ s32 OP_PakScreen( void ) {
                 save_choiceX[1] = 0x4E;
                 save_choiceY[1] = 0x1E;
                 Draw_FillRect( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0, 0, 0, 0x80 );
-                if ( Save_ShowPrompt( 0x94B, PROMPT_CHOICE2_H ) ) {
+                if ( Save_ShowPrompt( FILE_MDL_OP_PAK_SCREEN, PROMPT_CHOICE2_H ) ) {
                     if ( save_promptChoice == 0 ) {
                         Sound_PlaySe( 8, 0 );
                         op_pakMsg = CONT_REQ_FILE_STATE;
@@ -301,7 +302,7 @@ s32 OP_PakScreen( void ) {
                 Draw_Image( op_cursorImages[sched_frameCount / 5 % 3], 0x12, op_cursorLine * 18 + 0x48 );
                 Draw_RectOutline( 0x25, op_cursorLine * 18 + 0x48, 0xF6, 0x11, 0xFF, 0, 0, game_pulseAlpha );
                 Draw_FillRect( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0, 0, 0, 0x80 );
-                if ( Save_ShowPrompt( 0x94A, PROMPT_TIMED ) ) {
+                if ( Save_ShowPrompt( FILE_IMG_OP_PAK_SCREEN_2, PROMPT_TIMED ) ) {
                     op_pakState = 1;
                 }
                 break;
