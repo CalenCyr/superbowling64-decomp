@@ -27,17 +27,17 @@ static u16 D_8012C998_gacode[2] = { 0x0000, FILE_MTL_GA_UNUSED };
 static u16 ga_flickerTimer = 1;         /* frames to the next flicker of GA_FlickerLight */
 /* image files of GA_LoadLanePalettes, by its index */
 static u16 ga_lanePaletteImages[11][4] = {
-    { FILE_IMG_GA_LANE_PALETTE_0, FILE_IMG_GA_LANE_PALETTE_1, 0x0B56, FILE_IMG_GA_LANE_PALETTE_1 },
-    { 0x0B52, 0x0B54, 0x0B53, 0x0B54 },
-    { 0x0B4F, 0x0B51, 0x0B50, 0x0B51 },
-    { 0x0B4C, 0x0B4E, 0x0B4D, 0x0B4E },
-    { 0x0B46, 0x0B48, 0x0B47, 0x0B48 },
-    { 0x0B42, 0x0B44, 0x0B43, 0x0B44 },
-    { 0x0B3E, 0x0B40, 0x0B3F, 0x0B40 },
-    { 0x0B3A, 0x0B3C, 0x0B3B, 0x0B3C },
-    { 0x0B37, 0x0B39, 0x0B38, 0x0B39 },
-    { 0x0B34, 0x0B36, 0x0B35, 0x0B36 },
-    { 0x0B30, 0x0B32, 0x0B31, 0x0B32 },
+    { FILE_IMG_GA_LANE_PALETTE_0, FILE_IMG_GA_LANE_PALETTE_1, FILE_IMG_GA_LANE_PALETTE_2, FILE_IMG_GA_LANE_PALETTE_1 },
+    { FILE_IMG_GA_LANE_PALETTE_3, FILE_IMG_GA_LANE_PALETTE_4, FILE_IMG_GA_LANE_PALETTE_5, FILE_IMG_GA_LANE_PALETTE_4 },
+    { FILE_IMG_GA_LANE_PALETTE_6, FILE_IMG_GA_LANE_PALETTE_7, FILE_IMG_GA_LANE_PALETTE_8, FILE_IMG_GA_LANE_PALETTE_7 },
+    { FILE_IMG_GA_LANE_PALETTE_9, FILE_IMG_GA_LANE_PALETTE_10, FILE_IMG_GA_LANE_PALETTE_11, FILE_IMG_GA_LANE_PALETTE_10 },
+    { FILE_IMG_GA_LANE_PALETTE_12, FILE_IMG_GA_LANE_PALETTE_13, FILE_IMG_GA_LANE_PALETTE_14, FILE_IMG_GA_LANE_PALETTE_13 },
+    { FILE_IMG_GA_LANE_PALETTE_15, FILE_IMG_GA_LANE_PALETTE_16, FILE_IMG_GA_LANE_PALETTE_17, FILE_IMG_GA_LANE_PALETTE_16 },
+    { FILE_IMG_GA_LANE_PALETTE_18, FILE_IMG_GA_LANE_PALETTE_19, FILE_IMG_GA_LANE_PALETTE_20, FILE_IMG_GA_LANE_PALETTE_19 },
+    { FILE_IMG_GA_LANE_PALETTE_21, FILE_IMG_GA_LANE_PALETTE_22, FILE_IMG_GA_LANE_PALETTE_23, FILE_IMG_GA_LANE_PALETTE_22 },
+    { FILE_IMG_GA_LANE_PALETTE_24, FILE_IMG_GA_LANE_PALETTE_25, FILE_IMG_GA_LANE_PALETTE_26, FILE_IMG_GA_LANE_PALETTE_25 },
+    { FILE_IMG_GA_LANE_PALETTE_27, FILE_IMG_GA_LANE_PALETTE_28, FILE_IMG_GA_LANE_PALETTE_29, FILE_IMG_GA_LANE_PALETTE_28 },
+    { FILE_IMG_GA_LANE_PALETTE_30, FILE_IMG_GA_LANE_PALETTE_31, FILE_IMG_GA_LANE_PALETTE_32, FILE_IMG_GA_LANE_PALETTE_31 },
 };
 
 /* The unit's uninitialised state: file-scope statics, which the assembler allocates in .bss in definition order
@@ -57,8 +57,8 @@ nothing calls (gcc 2.7 emits an extern inline function).
 inline void GA_CountFrame( void ) {
     ga_frameCount++;
     if ( ( game_mode & 0xF ) == 3 ) {
-        ( (unkImage_t *)cache_files[1673].data )->alpha = game_pulseAlpha;
-        ( (unkImage_t *)cache_files[1674].data )->alpha = game_pulseAlpha;
+        ( (unkImage_t *)cache_files[FILE_IMG_GA_COUNT_FRAME_0].data )->alpha = game_pulseAlpha;
+        ( (unkImage_t *)cache_files[FILE_IMG_GA_COUNT_FRAME_1].data )->alpha = game_pulseAlpha;
     }
 }
 
@@ -154,10 +154,10 @@ void GA_AnimateTextures( void ) {
     if ( ga_sceneryStarted == 0 ) {
         ga_sceneryStarted = 1;
         GA_SetPlayerObjectFlags( 0 );
-        Cache_GetFile( 2682, FILE_RAW );
-        Cache_GetFile( 2698, FILE_RAW );
-        ga_savedTexels[0] = ( (fileRefB_t *)cache_files[1523].data )->texels;
-        ga_savedTexels[1] = ( (fileRefB_t *)cache_files[1524].data )->texels;
+        Cache_GetFile( FILE_IMG_GA_ANIMATE_TEXTURES_0, FILE_RAW );
+        Cache_GetFile( FILE_IMG_GA_ANIMATE_TEXTURES_1, FILE_RAW );
+        ga_savedTexels[0] = ( (fileRefB_t *)cache_files[FILE_MTL_GA_ANIMATE_TEXTURES_0].data )->texels;
+        ga_savedTexels[1] = ( (fileRefB_t *)cache_files[FILE_MTL_GA_ANIMATE_TEXTURES_1].data )->texels;
         for ( i = 0; i < 11; i++ ) {
             Cache_GetFile( ga_animImages1663[i], FILE_RAW );
             Cache_GetFile( ga_animImages1664[i], FILE_RAW );
@@ -171,24 +171,24 @@ void GA_AnimateTextures( void ) {
             Cache_GetFile( ga_animImages1648[i], FILE_RAW );
         }
     }
-    ( (fileRefB_t *)cache_files[1648].data )->texels =
+    ( (fileRefB_t *)cache_files[FILE_MTL_GA_ANIMATE_TEXTURES_2].data )->texels =
         ( (unkImage_t *)cache_files[ga_animImages1648[sched_frameCount / 20 % 9]].data )->palette;
-    ( (fileRefB_t *)cache_files[1528].data )->texels =
+    ( (fileRefB_t *)cache_files[FILE_MTL_GA_ANIMATE_TEXTURES_3].data )->texels =
         ( (unkImage_t *)cache_files[ga_animImages1528[sched_frameCount / 64 & 1]].data )->palette;
-    ( (fileRefB_t *)cache_files[1529].data )->texels =
+    ( (fileRefB_t *)cache_files[FILE_MTL_GA_ANIMATE_TEXTURES_4].data )->texels =
         ( (unkImage_t *)cache_files[ga_animImages1529[sched_frameCount / 64 & 1]].data )->palette;
-    ( (fileRefB_t *)cache_files[1496].data )->texels =
+    ( (fileRefB_t *)cache_files[FILE_MTL_GA_ANIMATE_TEXTURES_5].data )->texels =
         ( (unkImage_t *)cache_files[ga_animImages1496[sched_frameCount / 2 & 1]].data )->palette;
-    ( (fileRefB_t *)cache_files[1663].data )->texels =
+    ( (fileRefB_t *)cache_files[FILE_MTL_GA_ANIMATE_TEXTURES_6].data )->texels =
         ( (unkImage_t *)cache_files[ga_animImages1663[sched_frameCount / 20 % 11]].data )->palette;
-    ( (fileRefB_t *)cache_files[1664].data )->texels =
+    ( (fileRefB_t *)cache_files[FILE_MTL_GA_ANIMATE_TEXTURES_7].data )->texels =
         ( (unkImage_t *)cache_files[ga_animImages1664[sched_frameCount / 20 % 11]].data )->palette;
     if ( sched_frameCount & 0x40 ) {
-        ( (fileRefB_t *)cache_files[1523].data )->texels = ( (unkImage_t *)cache_files[2682].data )->palette;
-        ( (fileRefB_t *)cache_files[1524].data )->texels = ( (unkImage_t *)cache_files[2698].data )->palette;
+        ( (fileRefB_t *)cache_files[FILE_MTL_GA_ANIMATE_TEXTURES_0].data )->texels = ( (unkImage_t *)cache_files[FILE_IMG_GA_ANIMATE_TEXTURES_0].data )->palette;
+        ( (fileRefB_t *)cache_files[FILE_MTL_GA_ANIMATE_TEXTURES_1].data )->texels = ( (unkImage_t *)cache_files[FILE_IMG_GA_ANIMATE_TEXTURES_1].data )->palette;
     } else {
-        ( (fileRefB_t *)cache_files[1523].data )->texels = ga_savedTexels[0];
-        ( (fileRefB_t *)cache_files[1524].data )->texels = ga_savedTexels[1];
+        ( (fileRefB_t *)cache_files[FILE_MTL_GA_ANIMATE_TEXTURES_0].data )->texels = ga_savedTexels[0];
+        ( (fileRefB_t *)cache_files[FILE_MTL_GA_ANIMATE_TEXTURES_1].data )->texels = ga_savedTexels[1];
     }
     GA_CountFrame();
 }
@@ -262,13 +262,13 @@ void GA_FlickerLight( void ) {
     Cam_SetAmbient( 0, color );
     Cam_SetAmbient( 1, color );
     step = ( level - 100 ) / 39;
-    ( (fileRefB_t *)cache_files[1903].data )->texels =
+    ( (fileRefB_t *)cache_files[FILE_MTL_GA_FLICKER_LIGHT_0].data )->texels =
         ( (unkImage_t *)cache_files[ga_flickerImages1903[step]].data )->palette;
-    ( (fileRefB_t *)cache_files[1904].data )->texels =
+    ( (fileRefB_t *)cache_files[FILE_MTL_GA_FLICKER_LIGHT_1].data )->texels =
         ( (unkImage_t *)cache_files[ga_flickerImages1904[step]].data )->palette;
-    ( (fileRefB_t *)cache_files[1905].data )->texels =
+    ( (fileRefB_t *)cache_files[FILE_MTL_GA_FLICKER_LIGHT_2].data )->texels =
         ( (unkImage_t *)cache_files[ga_flickerImages1905[step]].data )->palette;
-    ( (fileRefB_t *)cache_files[1906].data )->texels =
+    ( (fileRefB_t *)cache_files[FILE_MTL_GA_FLICKER_LIGHT_3].data )->texels =
         ( (unkImage_t *)cache_files[ga_flickerImages1906[step]].data )->palette;
     GA_CountFrame();
 }
@@ -287,7 +287,7 @@ void GA_StageFrame6( void ) {
         ga_sceneryStarted = 1;
         GA_SetPlayerObjectFlags( 1 );
     }
-    ( (fileRefB_t *)cache_files[883].data )->scroll[0]--;
+    ( (fileRefB_t *)cache_files[FILE_MTL_GA_STAGE_FRAME6].data )->scroll[0]--;
     GA_CountFrame();
     if ( game_lastTeam == 1 ) {
         if ( game_ballState[0] == 3 && ( ga_frameCount & 3 ) == 0 ) {

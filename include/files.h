@@ -287,6 +287,31 @@ function that names it first, then its order there.
 #define FILE_IMG_GA_SETUP_LANES_2                FILE_NUM( 0x0A48, 0x08AE )
 #define FILE_IMG_GA_SETUP_LANES_3                FILE_NUM( 0x0A46, 0x08B0 )
 
+/* GA_AnimateTextures (gacode/4C560.c) */
+#define FILE_MTL_GA_ANIMATE_TEXTURES_0           FILE_NUM( 0x05F3, 0x0455 )
+#define FILE_MTL_GA_ANIMATE_TEXTURES_1           FILE_NUM( 0x05F4, 0x0456 )
+#define FILE_MTL_GA_ANIMATE_TEXTURES_2           FILE_NUM( 0x0670, 0x0428 )
+#define FILE_MTL_GA_ANIMATE_TEXTURES_3           FILE_NUM( 0x05F8, 0x045A )
+#define FILE_MTL_GA_ANIMATE_TEXTURES_4           FILE_NUM( 0x05F9, 0x045B )
+#define FILE_MTL_GA_ANIMATE_TEXTURES_5           FILE_NUM( 0x05D8, 0x0469 )
+#define FILE_MTL_GA_ANIMATE_TEXTURES_6           FILE_NUM( 0x067F, 0x0437 )
+#define FILE_MTL_GA_ANIMATE_TEXTURES_7           FILE_NUM( 0x0680, 0x0438 )
+#define FILE_IMG_GA_ANIMATE_TEXTURES_0           FILE_NUM( 0x0A7A, 0x0B05 )
+#define FILE_IMG_GA_ANIMATE_TEXTURES_1           FILE_NUM( 0x0A8A, 0x0B08 )
+
+/* GA_CountFrame (gacode/4C560.c) */
+#define FILE_IMG_GA_COUNT_FRAME_0                FILE_NUM( 0x0689, 0x0726 )
+#define FILE_IMG_GA_COUNT_FRAME_1                FILE_NUM( 0x068A, 0x0727 )
+
+/* GA_FlickerLight (gacode/4C560.c) */
+#define FILE_MTL_GA_FLICKER_LIGHT_0              FILE_NUM( 0x076F, 0x0749 )
+#define FILE_MTL_GA_FLICKER_LIGHT_1              FILE_NUM( 0x0770, 0x074A )
+#define FILE_MTL_GA_FLICKER_LIGHT_2              FILE_NUM( 0x0771, 0x074B )
+#define FILE_MTL_GA_FLICKER_LIGHT_3              FILE_NUM( 0x0772, 0x074C )
+
+/* GA_StageFrame6 (gacode/4C560.c) */
+#define FILE_MTL_GA_STAGE_FRAME6                 FILE_NUM( 0x0373, 0x01F5 )
+
 /* D_8012C998_gacode (gacode/4C560.c) */
 #define FILE_MTL_GA_UNUSED                       FILE_NUM( 0x0765, 0x073F )
 
@@ -349,6 +374,37 @@ function that names it first, then its order there.
 /* ga_lanePaletteImages (gacode/4C560.c) */
 #define FILE_IMG_GA_LANE_PALETTE_0               FILE_NUM( 0x0B55, 0x098E )
 #define FILE_IMG_GA_LANE_PALETTE_1               FILE_NUM( 0x0B57, 0x098C )
+#define FILE_IMG_GA_LANE_PALETTE_2               FILE_NUM( 0x0B56, 0x098D )
+#define FILE_IMG_GA_LANE_PALETTE_3               FILE_NUM( 0x0B52, 0x0A1B )
+#define FILE_IMG_GA_LANE_PALETTE_4               FILE_NUM( 0x0B54, 0x098F )
+#define FILE_IMG_GA_LANE_PALETTE_5               FILE_NUM( 0x0B53, 0x0A06 )
+#define FILE_IMG_GA_LANE_PALETTE_6               FILE_NUM( 0x0B4F, 0x0AC6 )
+#define FILE_IMG_GA_LANE_PALETTE_7               FILE_NUM( 0x0B51, 0x0A3B )
+#define FILE_IMG_GA_LANE_PALETTE_8               FILE_NUM( 0x0B50, 0x0A3C )
+#define FILE_IMG_GA_LANE_PALETTE_9               FILE_NUM( 0x0B4C, 0x0AF6 )
+#define FILE_IMG_GA_LANE_PALETTE_10              FILE_NUM( 0x0B4E, 0x0AC7 )
+#define FILE_IMG_GA_LANE_PALETTE_11              FILE_NUM( 0x0B4D, 0x0AF5 )
+#define FILE_IMG_GA_LANE_PALETTE_12              FILE_NUM( 0x0B46, 0x0AF8 )
+#define FILE_IMG_GA_LANE_PALETTE_13              FILE_NUM( 0x0B48, 0x0AF7 )
+#define FILE_IMG_GA_LANE_PALETTE_14              FILE_NUM( 0x0B47, 0x0987 )
+#define FILE_IMG_GA_LANE_PALETTE_15              FILE_NUM( 0x0B42, 0x0B14 )
+#define FILE_IMG_GA_LANE_PALETTE_16              FILE_NUM( 0x0B44, 0x0AF9 )
+#define FILE_IMG_GA_LANE_PALETTE_17              FILE_NUM( 0x0B43, 0x0B13 )
+#define FILE_IMG_GA_LANE_PALETTE_18              FILE_NUM( 0x0B3E, 0x0B1D )
+#define FILE_IMG_GA_LANE_PALETTE_19              FILE_NUM( 0x0B40, 0x0B1B )
+#define FILE_IMG_GA_LANE_PALETTE_20              FILE_NUM( 0x0B3F, 0x0B1C )
+#define FILE_IMG_GA_LANE_PALETTE_21              FILE_NUM( 0x0B3A, 0x0B20 )
+#define FILE_IMG_GA_LANE_PALETTE_22              FILE_NUM( 0x0B3C, 0x0B1E )
+#define FILE_IMG_GA_LANE_PALETTE_23              FILE_NUM( 0x0B3B, 0x0B1F )
+#define FILE_IMG_GA_LANE_PALETTE_24              FILE_NUM( 0x0B37, 0x0B23 )
+#define FILE_IMG_GA_LANE_PALETTE_25              FILE_NUM( 0x0B39, 0x0B21 )
+#define FILE_IMG_GA_LANE_PALETTE_26              FILE_NUM( 0x0B38, 0x0B22 )
+#define FILE_IMG_GA_LANE_PALETTE_27              FILE_NUM( 0x0B34, 0x0B26 )
+#define FILE_IMG_GA_LANE_PALETTE_28              FILE_NUM( 0x0B36, 0x0B24 )
+#define FILE_IMG_GA_LANE_PALETTE_29              FILE_NUM( 0x0B35, 0x0B25 )
+#define FILE_IMG_GA_LANE_PALETTE_30              FILE_NUM( 0x0B30, 0x0B29 )
+#define FILE_IMG_GA_LANE_PALETTE_31              FILE_NUM( 0x0B32, 0x0B27 )
+#define FILE_IMG_GA_LANE_PALETTE_32              FILE_NUM( 0x0B31, 0x0B28 )
 
 /* ga_calloutImages (gacode/data.c) */
 #define FILE_IMG_GA_CALLOUT_0                    FILE_NUM( 0x0862, 0x096C )
