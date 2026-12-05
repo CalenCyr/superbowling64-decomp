@@ -312,10 +312,8 @@ osPfsChecker = 0x80053D50; // type:func defined:True
 corrupted_init = 0x800541B0; // type:func defined:True
 corrupted = 0x80054308; // type:func defined:True
 __osContRamRead = 0x80053290; // type:func defined:True
+__osContRamWrite = 0x80053490; // type:func defined:True
 __osPfsLastChannel = 0x8005EF60; // size:0x4 defined:True
-
-// libultra members still asm in JP (their 2.0I patch versions match no ultralib build)
-__osContRamWrite = 0x80053490; // type:func
 
 // game, libkmc, microcode and libultra commons: symbol_addrs.txt's names, mapped
 asin = 0x800556D0; // type:func

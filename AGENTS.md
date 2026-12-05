@@ -179,14 +179,14 @@ objdiff measures US.
 - **JP libultra.** The header says 2.0I; the linked members are 2.0I's with the patch files: ultralib's 2.0J sources
   reproduce the patched members and its 2.0I sources the members `config/jp/libultra_2.0I.txt` lists (the Makefile
   merges the two archives into `build/jp/ultralib/libgultra_rom.a`). Seven pfs and controller-pak members are an
-  earlier patch than 2.0J. Six of them build from `lib/ultralib-jp/src/io/` (user ruling), copies of ultralib's 2.0J
+  earlier patch than 2.0J. They build from `lib/ultralib-jp/src/io/` (user ruling), copies of ultralib's 2.0J
   sources edited back to it, each file's header saying how: without 2.0J's later `__osPfsGetStatus` calls
   (osPfsFileState, osPfsNumFiles and osPfsReadWriteFile end in `return 0`, osPfsFindFile's loop has no status check),
-  without `corrupted_init`'s `& 0x7F` (pfschecker), and with a `__osPfsGetStatus` call in __osContRamRead when a
-  block read with a good CRC has the CRC byte 0xFF (contramread). The Makefile compiles them as 2.0J with ultralib's
-  flags and they replace 2.0J's members in the archive (`tools/jp/genyaml.py` `LIB_PATCH`). contramwrite matches no
-  ultralib build and is asm (`ver/jp/asm/libultra/`): __osContRamWrite differs from 2.0J throughout (the same calls,
-  four more instructions). The game's code is
+  without `corrupted_init`'s `& 0x7F` (pfschecker), with a `__osPfsGetStatus` call in __osContRamRead when a
+  block read with a good CRC has the CRC byte 0xFF (contramread), and with __osContRamWrite's `ptr` set once, at its
+  declaration, instead of at the top of each retry (contramwrite). The Makefile compiles them as 2.0J with ultralib's
+  flags and they replace 2.0J's members in the archive (`tools/jp/genyaml.py` `LIB_PATCH`), so no JP libultra member
+  is asm. The game's code is
   compiled against 2.0J's declarations in JP and 2.0K's in US (`include/libultra.h`, `BUILD_VERSION`):
   `osInitialize()` is 2.0K's macro over `__osInitialize_common` and `__osInitialize_autodetect`, and the function
   `osInitialize` before it.

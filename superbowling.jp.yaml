@@ -2,8 +2,7 @@
 # Segments and units follow superbowling.yaml's (US): a `c` unit builds from the shared src/<unit>.c with
 # -DVERSION_JP=1, an `asm` unit from JP's splat output in ver/jp/asm/. main's .rodata has 51F0's (Mem_Alloc's assert
 # strings, absent in US). libultra: members of build/jp/ultralib/libgultra_rom.a (2.0J's, with 2.0I's for
-# config/jp/libultra_2.0I.txt, and lib/ultralib-jp/'s) at their JP addresses; the members still asm are
-# `asm, libultra/<member>`.
+# config/jp/libultra_2.0I.txt, and lib/ultralib-jp/'s) at their JP addresses.
 name: Super Bowling (Japan)
 sha1: faa5ffdffec1fa56125130becb6e150032c6923e
 options:
@@ -244,7 +243,7 @@ segments:
       - [0x2D1D0, lib, libgultra_rom, xprintf]
       - [0x2DC00, lib, libgultra_rom, contpfs]
       - [0x2E690, lib, libgultra_rom, contramread]
-      - [0x2E890, asm, libultra/contramwrite]
+      - [0x2E890, lib, libgultra_rom, contramwrite]
       - [0x2EAB0, lib, libgultra_rom, crc]
       - [0x2EBA0, lib, libgultra_rom, devmgr]
       - [0x2EF60, lib, libgultra_rom, epirawdma]

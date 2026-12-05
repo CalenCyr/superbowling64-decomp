@@ -65,7 +65,7 @@ LIBULTRA_I_MEMBERS := $(shell cat config/jp/libultra_2.0I.txt)
 LIBULTRA  := $(BUILD)/ultralib/libgultra_rom.a
 $(BUILD)/ultralib/%/libgultra_rom/libgultra_rom.a: FORCE
 	$(MAKE) -s --no-print-directory -C $(ULTRALIB) $(call ultralib_flags,$*) -j$(shell nproc)
-# Six pfs and controller-pak members are an earlier patch than 2.0J's: lib/ultralib-jp/ holds ultralib's 2.0J sources
+# Seven pfs and controller-pak members are an earlier patch than 2.0J's: lib/ultralib-jp/ holds ultralib's 2.0J sources
 # of them edited back to it (each file's header says how). They are built as 2.0J with ultralib's flags and
 # replace 2.0J's members.
 ULTRALIB_JP_C := $(wildcard lib/ultralib-jp/src/io/*.c)
