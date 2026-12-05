@@ -185,6 +185,7 @@ result.
 // (4), cont_pressed s16 (17), cont_stick u8 (26), unsized arrays (3); the lane's bodies or spots in a nested
 // struct or union, a struct tag (3); GA_RunPlayer K&R, unprototyped, static (3); an inline GA_Lane( pl )
 // accessor (3), lane access through ga_players[player] (10-107).
+// Macros (trace-scored): loops or inits in do/while(0), while(1)+break, if(1), {}; own/shared ptrs, i (3-94).
 s32 GA_RunPlayer( s32 player ) {
     gaPlayer_t *pl = &ga_players[player];
     s32 port;
