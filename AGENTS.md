@@ -202,10 +202,13 @@ objdiff measures US.
   `"EX"`, and `NDEBUG` turns it into `((void)0)`. US is built with `-DNDEBUG` (Makefile; the port too), so the shared
   source holds the real `assert()` lines and US's bytes don't change. JP has seven: `main.c` 402 (`Main_Thread`, the
   scheduler switch's default), `mem.c` 48 (`Mem_Alloc`), `ddd.c` 305 (`Obj_ConvertModel`'s default), `res.c` 114
-  (`Cache_ReleaseData`, after its loop), `prim.c` 201 (`Scene_InsertEntry` inlined in `Scene_AddToDrawList`) and
+  (`Cache_ReleaseData`, after its loop), `prim.c` 201 (the macro `Scene_InsertEntry`'s use in `Scene_AddToDrawList`) and
   809 (`Scene_StartPuff`), `gs_entry.c` 495 (`GS_PlayerSetup`). `__FILE__` is the bare original name, so a unit
   listed in `config/source_names.txt` is compiled under that name (Makefile), and `__LINE__` is the line in our
-  file: the file's layout keeps each assert on its original line (R23; never `#line` or a literal). Done: `mem.c`, `main.c`, `res.c`, `ddd.c`, `gs_entry.c`. Open: `prim.c` (C650): its two asserts sit on lines 152 and 849, and compact banners alone cannot reach 201 and 809 without unnatural compaction, so `Scene_AddToDrawList` and `Scene_StartPuff` stay JP asm.
+  file: the file's layout keeps each assert on its original line (R23; never `#line` or a literal). All seven are done.
+  In `prim.c` the first is in a macro, so `__LINE__` is the line that uses it: `Scene_InsertEntry` has no standalone
+  copy in the ROM, unlike the file's three `inline` helpers, and as a macro both anchors land with the file's own
+  content (its includes are the ones `ground.h` doesn't make; `Scene_WrapMode` is a macro too).
 - **Regenerating JP's config.** `tools/jp/` derived `config/jp/symbol_addrs.txt` and `superbowling.jp.yaml` from the
   two ROMs and the US build; `make jp-gen-check` reruns it and must print `JPGEN OK` (docs/building.md, "The JP
   version's tools"). A unit switched to C in the yaml stays C on regeneration.

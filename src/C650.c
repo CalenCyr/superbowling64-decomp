@@ -1,15 +1,10 @@
 /* C650.c -- the draw list, sorted in buckets by key, and the frame's render state. Originally prim.c (JP's assert()
-   names it); JP's two asserts sit on its lines 201 and 809, which this layout doesn't keep yet (R23). */
+   names it), whose lines 201 and 809 this layout keeps for JP's two asserts (R23). */
 
-#include "common.h"
-#include "libultra.h"
 #include "libc.h"
 #include "boot.h"
 #include "sched.h"
 #include "ground.h"
-#include "filecache.h"
-#include "object.h"
-#include "sprite.h"
 #include "files.h"
 #include <assert.h>
 
@@ -70,8 +65,6 @@ u32 scene_geometryMode;             /* the geometry mode set when scene_geometry
 u16 scene_tmemNext;                 /* tmem words of the first texture: where the second is loaded */
 u16 scene_material;                 /* the material (file index) last set up; 0xFFFF: none */
 void *scene_modelMtx;               /* the model matrix last loaded */
-puff_t scene_puffs[NUM_PUFFS];
-Mtx scene_puffMtx[2][NUM_PUFFS];    /* each puff turned to face camera 0, then camera 1 */
 u8 scene_view;                      /* index in cam_cameras of the camera Scene_BeginView last set up; 2: none */
 u8 scene_ucode;                     /* microcode loaded: 0 gspF3DEX2_Rej_fifo, 1 gspF3DEX2_fifo, 2 gspL3DEX2_fifo */
 
@@ -94,6 +87,20 @@ u8 scene_ucode;                     /* microcode loaded: 0 gspF3DEX2_Rej_fifo, 1
                         ( ( height ) - 1 ) << G_TEXTURE_IMAGE_FRAC );                                               \
     }
 
+/* the clamp, wrap or mirror mode of a texture axis from two bits of a material's wrap field; 3 leaves mode as is */
+#define Scene_WrapMode( mode, bits ) \
+    switch ( bits ) {                \
+    case 0:                          \
+        mode = G_TX_WRAP;            \
+        break;                       \
+    case 1:                          \
+        mode = G_TX_CLAMP;           \
+        break;                       \
+    case 2:                          \
+        mode = G_TX_MIRROR;          \
+        break;                       \
+    }
+
 /*
 ================
 Scene_ClearDrawList
@@ -107,49 +114,43 @@ void Scene_ClearDrawList( void ) {
     memset( scene_bucketHeads, 0xFF, sizeof( scene_bucketHeads ) );
 }
 
-// JP: Scene_AddToDrawList is asm, and so are the assert strings Scene_InsertEntry would emit.
-#if VERSION_JP
-INCLUDE_RODATA("asm/nonmatchings/C650", D_800602C8);
-INCLUDE_RODATA("asm/nonmatchings/C650", D_800602CC);
-INCLUDE_ASM("asm/nonmatchings/C650", Scene_AddToDrawList);
-#else
 /*
 ================
 Scene_InsertEntry
 
-Adds entry scene_numDraws of the draw list to bucket, after the entries of a lower key. The key is stored and
-compared in 16 bits: the bit 0x10000 of the caller's keys is dropped.
+Adds entry scene_numDraws of the draw list to bucket entryBucket, after the entries of a lower key; entryKey is
+stored and compared in 16 bits (the caller's bit 0x10000 drops). A macro: JP's assert gives the line that uses it.
 ================
 */
-static inline void Scene_InsertEntry( u32 key, u16 bucket ) {
-    s16 *link;
-    u32 entry;
-
-    scene_drawList[scene_numDraws].key = key;
-    if ( scene_bucketHeads[bucket] == DRAW_NONE ) {
-        scene_bucketHeads[bucket] = scene_numDraws;
-        scene_bucketTails[bucket] = scene_numDraws;
-        scene_drawList[scene_numDraws].next = DRAW_NONE;
-    } else {
-        link = &scene_bucketHeads[bucket];
-        for ( ;; ) {
-            entry = (u16)*link;     /* the links are s16 for DRAW_NONE; an entry is an unsigned index */
-            if ( scene_drawList[entry].key >= (u16)key ) {
-                *link = scene_numDraws;
-                scene_drawList[scene_numDraws].next = entry;
-                break;
-            }
-            if ( scene_drawList[entry].next == DRAW_NONE ) {
-                scene_drawList[entry].next = scene_numDraws;
-                scene_drawList[scene_numDraws].next = DRAW_NONE;
-                scene_bucketTails[bucket] = scene_numDraws;
-                break;
-            }
-            link = &scene_drawList[entry].next;
-        }
-    }
-    scene_numDraws++;
-    assert( scene_numDraws < MAX_DRAWS );
+#define Scene_InsertEntry( entryKey, entryBucket ) {                                                     \
+    s16 *link;                                                                                           \
+    u32 entry;                                                                                           \
+                                                                                                         \
+    scene_drawList[scene_numDraws].key = entryKey;                                                       \
+    if ( scene_bucketHeads[entryBucket] == DRAW_NONE ) {                                                 \
+        scene_bucketHeads[entryBucket] = scene_numDraws;                                                 \
+        scene_bucketTails[entryBucket] = scene_numDraws;                                                 \
+        scene_drawList[scene_numDraws].next = DRAW_NONE;                                                 \
+    } else {                                                                                             \
+        link = &scene_bucketHeads[entryBucket];                                                          \
+        for ( ;; ) {                                                                                     \
+            entry = (u16)*link;     /* the links are s16 for DRAW_NONE; an entry is an unsigned index */ \
+            if ( scene_drawList[entry].key >= (u16)entryKey ) {                                          \
+                *link = scene_numDraws;                                                                  \
+                scene_drawList[scene_numDraws].next = entry;                                             \
+                break;                                                                                   \
+            }                                                                                            \
+            if ( scene_drawList[entry].next == DRAW_NONE ) {                                             \
+                scene_drawList[entry].next = scene_numDraws;                                             \
+                scene_drawList[scene_numDraws].next = DRAW_NONE;                                         \
+                scene_bucketTails[entryBucket] = scene_numDraws;                                         \
+                break;                                                                                   \
+            }                                                                                            \
+            link = &scene_drawList[entry].next;                                                          \
+        }                                                                                                \
+    }                                                                                                    \
+    scene_numDraws++;                                                                                    \
+    assert( scene_numDraws < MAX_DRAWS );                                                                \
 }
 
 /*
@@ -202,7 +203,6 @@ void Scene_AddToDrawList( void ) {
         mask >>= 1;
     }
 }
-#endif
 
 /*
 ================
@@ -546,28 +546,8 @@ s32 Scene_Draw( void ) {
             }
 
             if ( mat->flags & MAT_TEXTURE ) {
-                switch ( mat->wrap & 3 ) {
-                case 0:
-                    cms = G_TX_WRAP;
-                    break;
-                case 1:
-                    cms = G_TX_CLAMP;
-                    break;
-                case 2:
-                    cms = G_TX_MIRROR;
-                    break;
-                }
-                switch ( ( mat->wrap >> 2 ) & 3 ) {
-                case 0:
-                    cmt = G_TX_WRAP;
-                    break;
-                case 1:
-                    cmt = G_TX_CLAMP;
-                    break;
-                case 2:
-                    cmt = G_TX_MIRROR;
-                    break;
-                }
+                Scene_WrapMode( cms, mat->wrap & 3 );
+                Scene_WrapMode( cmt, ( mat->wrap >> 2 ) & 3 );
                 if ( scene_texGen ) {
                     cms = cmt = G_TX_WRAP;
                 }
@@ -624,28 +604,8 @@ s32 Scene_Draw( void ) {
                     scene_tmemNext = size >> 2;
                     break;
                 }
-                switch ( mat->wrap2 & 3 ) {
-                case 0:
-                    cms = G_TX_WRAP;
-                    break;
-                case 1:
-                    cms = G_TX_CLAMP;
-                    break;
-                case 2:
-                    cms = G_TX_MIRROR;
-                    break;
-                }
-                switch ( ( mat->wrap2 >> 2 ) & 3 ) {
-                case 0:
-                    cmt = G_TX_WRAP;
-                    break;
-                case 1:
-                    cmt = G_TX_CLAMP;
-                    break;
-                case 2:
-                    cmt = G_TX_MIRROR;
-                    break;
-                }
+                Scene_WrapMode( cms, mat->wrap2 & 3 );
+                Scene_WrapMode( cmt, ( mat->wrap2 >> 2 ) & 3 );
                 if ( scene_texGen ) {
                     cms = cmt = G_TX_WRAP;
                 }
@@ -756,6 +716,9 @@ s32 Scene_Draw( void ) {
     }
 }
 
+puff_t scene_puffs[NUM_PUFFS];
+Mtx scene_puffMtx[2][NUM_PUFFS];    /* each puff turned to face camera 0, then camera 1 */
+
 /*
 ================
 Scene_InitPuffs
@@ -834,9 +797,6 @@ Scene_StartPuff
 Starts a puff of flags at (x, y, z), in the first free slot, facing each camera.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/C650", Scene_StartPuff);
-#else
 void Scene_StartPuff( u32 flags, f32 x, f32 y, f32 z ) {
     f32 m[4][4];
     u32 i;
@@ -869,7 +829,6 @@ void Scene_StartPuff( u32 flags, f32 x, f32 y, f32 z ) {
     Scene_FaceMatrix( m, x, y, z, cam_cameras[1]->eye[0], cam_cameras[1]->eye[1], cam_cameras[1]->eye[2] );
     guMtxF2L( m, &scene_puffMtx[1][i] );
 }
-#endif
 
 /*
 ================

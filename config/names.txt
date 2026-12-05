@@ -993,7 +993,7 @@ fileType1Part_t.flags, fileType1Part_t.trans, fileType1Part_t.scale, fileType1Pa
 OBJ_MAX_JOINTS	object.h	invented: Obj_CreateSceneObject allocates 0x7D68 less (100 - numParts) joints, so sceneObject_t holds 100
 DEG_TO_RAD	object.h	invented: Obj_CreateSceneObject multiplies the record's rotation by pi / 180 (double 0x3F91DF46A2529D39)
 GridEd_Frame	0x80035DA0	invented: the frame of the floor grid editor
-Scene_InsertEntry	C650.c	invented: the inline helper of Scene_AddToDrawList that adds an entry to a draw-list bucket in key order
+Scene_InsertEntry	C650.c	invented: the macro of Scene_AddToDrawList that adds an entry to a draw-list bucket in key order (a macro: JP's assert line is its use)
 
 # main units: synthesizer, audio thread and sample cache, heap, SRAM handle
 Synth_Init	0x8003EB50	invented: sets up the n_audio globals and the synthesizer once
@@ -1451,6 +1451,7 @@ txt_glyphs	0x800619E0	invented: CI4 glyph sheet, 64 pixels wide, 8x16 glyphs (GL
 draw_rdpMode	0x8005C190	invented: the RDP mode the last 2D drawing set up (DRAW2D_FILL, DRAW2D_COPY; 0xFF: none, set by unit 3D50)
 cont_siEvent	0x800619B8	invented: its address is the message of the serial interface event (Cont_Init)
 Scene_LoadMultiBlock	src/C650.c	invented: the second-texture load of Scene_Draw, gDPLoadMultiBlock with the render tile at tmem 0
+Scene_WrapMode	src/C650.c	invented: Scene_Draw's clamp, wrap or mirror mode of a texture axis from two bits of a material's wrap field (four uses)
 waveBank_t.tuneDigits	structs.h	invented: '0'-based digits added to the tunes, one per wave
 sndConfig_t.sampleHandle	structs.h	invented: PI handle of the ROM samples (Audio_FindDmaBuffer)
 gaStage_t.scene	gacode.h	invented: the scene handed to Obj_CreateAll
