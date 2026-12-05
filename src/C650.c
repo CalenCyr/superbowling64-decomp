@@ -16,9 +16,11 @@
 /* ===== Data ===== */
 
 static u16 scene_powersOfTwo[9] = { 2, 4, 8, 16, 32, 64, 128, 256, 512 };
-static u16 scene_puffImages[2] = { FILE_IMG_SCENE_PUFF, FILE_IMG_SCENE_PUFF };  /* image files of the two kinds of puff */
+/* image files of the two kinds of puff */
+static u16 scene_puffImages[2] = { FILE_IMG_SCENE_PUFF, FILE_IMG_SCENE_PUFF };
 static s32 D_8005C1E8[2] = { 0 };           /* unreferenced */
-static Vtx scene_puffSquares[NUM_PUFF_SIZES * 4] = {  /* squares of four vertices, by size; Scene_InitPuffs fills all but the first */
+/* squares of four vertices, by size; Scene_InitPuffs fills all but the first */
+static Vtx scene_puffSquares[NUM_PUFF_SIZES * 4] = {
     { { { -1, 1, 0 }, 0, { 0, 0 }, { 0xFF, 0xFF, 0xFF, 0xFF } } },
     { { { 1, 1, 0 }, 0, { 0x1000, 0 }, { 0xFF, 0xFF, 0xFF, 0xFF } } },
     { { { -1, -1, 0 }, 0, { 0, 0x1000 }, { 0xFF, 0xFF, 0xFF, 0xFF } } },
@@ -124,7 +126,8 @@ void Scene_AddToDrawList( void ) {
     for ( i = 0; i < cam_count; i++ ) {
         if ( ( mask & 1 ) && cam_cameras[i]->height != 0 ) {
             scene_drawList[scene_numDraws].materialBits = scene_addMaterial | ( scene_addSurface << 11 ) | ( i << 14 );
-            scene_drawList[scene_numDraws].meshBits = scene_addMesh | ( scene_addCullBack << 11 ) | ( scene_addTwoCycle << 13 ) | ( scene_addUcode << 14 );
+            scene_drawList[scene_numDraws].meshBits = scene_addMesh | ( scene_addCullBack << 11 ) |
+                                                       ( scene_addTwoCycle << 13 ) | ( scene_addUcode << 14 );
             if ( scene_addNoZBuffer == 0 ) {
                 scene_drawList[scene_numDraws].meshBits |= 0x1000;
             }
