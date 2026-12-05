@@ -434,7 +434,7 @@ segments:
       - [0x473A0, c, gacode/474E0]
       - [0x4C420, c, gacode/4C560]
       - [0x4D6E0, .data, gacode/3C570]
-      - [0x4D770, data, gacode/data]
+      - [0x4D770, .data, gacode/data]
       - [0x569E0, .data, gacode/474E0]
       - [0x56A00, .data, gacode/4C560]
       - [0x56AE0, .rodata, gacode/3C570]

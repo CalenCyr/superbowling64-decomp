@@ -521,6 +521,15 @@ function that names it first, then its order there.
 #define FILE_IMG_GA_PANEL_8                      FILE_NUM( 0x0AFA, 0x0B31 )
 #define FILE_IMG_GA_PANEL_9                      FILE_NUM( 0x0AF9, 0x0B32 )
 #define FILE_IMG_GA_PANEL_10                     FILE_NUM( 0x0AF8, 0x0B33 )
+#define FILE_IMG_GA_PANEL_11                     FILE_NUM( 0x0A2A, 0x09A2 )
+#define FILE_IMG_GA_PANEL_12                     FILE_NUM( 0x0A29, 0x0970 )
+#define FILE_IMG_GA_PANEL_13                     FILE_NUM( 0x0A28, 0x0971 )
+#define FILE_IMG_GA_PANEL_14                     FILE_NUM( 0x0A27, 0x0972 )
+#define FILE_IMG_GA_PANEL_15                     FILE_NUM( 0x0A26, 0x0973 )
+#define FILE_IMG_GA_PANEL_16                     FILE_NUM( 0x0A25, 0x0974 )
+#define FILE_IMG_GA_PANEL_17                     FILE_NUM( 0x0A24, 0x0975 )
+#define FILE_IMG_GA_PANEL_18                     FILE_NUM( 0x0A23, 0x0976 )
+#define FILE_IMG_GA_PANEL_19                     FILE_NUM( 0x0A22, 0x0977 )
 
 /* ga_parStageImages (gacode/data.c) */
 #define FILE_IMG_GA_PAR_STAGE_0                  FILE_NUM( 0x0A35, 0x0997 )
@@ -668,6 +677,9 @@ function that names it first, then its order there.
 #define FILE_MDL_GA_STAGE_SCENE6_9               FILE_NUM( 0x03D1, 0x018A )
 #define FILE_MDL_GA_STAGE_SCENE6_10              FILE_NUM( 0x03F7, 0x0495 )
 #define FILE_MDL_GA_STAGE_SCENE6_11              FILE_NUM( 0x034D, 0x079E )
+
+/* ga_stageScene7 (gacode/data.c) */
+#define FILE_MDL_GA_STAGE_SCENE7                 FILE_NUM( 0x00AF, 0x0101 )
 
 /* ga_stages (gacode/data.c) */
 #define FILE_GRID_GA_STAGES_0                    FILE_NUM( 0x0B5C, 0x0B69 )
