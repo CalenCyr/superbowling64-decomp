@@ -1774,6 +1774,7 @@ gaCharacterData_t.posZ	gacode.h	invented: becomes objParams_t.args[4] of the pla
 FILE_NUM	files.h	invented: the file index of the version being built, from its US and JP indices
 FILE_<KIND>_<USER>[_<n>]	files.h	invented: 778 constants, one per file (and per JP index where JP names another file); <KIND> from the file's contents (IMG, MDL, ANIM, CAM, MTL, BGM, GRID), <USER> the table or function that names it first, <n> its order there
 FILE_IMG_GLYPH_SHEET	files.h	invented: Txt_LoadGlyphSheet's glyph sheet
+FILE_MDL_OBJ_ADD_TO_DRAW_LIST_SHADOW	files.h	invented: the first of the four shadow meshes Obj_AddToDrawList picks by flags & 0x3000
 FILE_IMG_BOX_CORNER	files.h	invented: the 16 by 16 corner Draw_RoundedBox mirrors into four quadrants
 FILE_IMG_GA_PIN_DIAGRAM	files.h	invented: GA_DrawPinDiagram's frame; FILE_IMG_GA_PIN_DIAGRAM_PIN its pin
 FILE_IMG_RS_PIN_DIAGRAM	files.h	invented: RS_DrawPinDiagram's frame; _FIRST and _SECOND the pins of the first and second ball

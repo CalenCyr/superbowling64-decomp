@@ -348,9 +348,6 @@ cameras are manual, or for an object of another microcode); with flags & 0xC000 
 mirror images too, and with flags & 0x3000 its shadow, on the joint flags & 0xE00 picks.
 ================
 */
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/5C10", Obj_AddToDrawList);
-#else
 void Obj_AddToDrawList( sceneObject_t *obj ) {
     fileType1_t *model;
     fileType1Part_t *part;
@@ -421,7 +418,12 @@ void Obj_AddToDrawList( sceneObject_t *obj ) {
         scene_addTwoCycle = TRUE;
         scene_addMaterial = FILE_MTL_OBJ_ADD_TO_DRAW_LIST;
         scene_addByMaterial = TRUE;
-        scene_addMesh = ( obj->flags >> 12 ) | 0x6DC;
+        /* the shadow mesh by the shadow bits: four consecutive files */
+#if VERSION_JP
+        scene_addMesh = ( ( obj->flags & 0x3000 ) >> 12 ) + FILE_MDL_OBJ_ADD_TO_DRAW_LIST_SHADOW;
+#else
+        scene_addMesh = ( obj->flags >> 12 ) | FILE_MDL_OBJ_ADD_TO_DRAW_LIST_SHADOW;  /* the base's low two bits are clear */
+#endif
         switch ( obj->flags & 0xE00 ) {
         case 0x400:
             shadowMtx = &obj->joints[20].mtxL[sched_bufferIndex];
@@ -443,7 +445,6 @@ void Obj_AddToDrawList( sceneObject_t *obj ) {
         Scene_AddToDrawList();
     }
 }
-#endif
 
 /*
 ================

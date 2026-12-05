@@ -183,6 +183,7 @@ function that names it first, then its order there.
 /* Obj_AddToDrawList (5C10.c) */
 #define FILE_MDL_OBJ_ADD_TO_DRAW_LIST            FILE_NUM( 0x06E1, 0x071B )
 #define FILE_MTL_OBJ_ADD_TO_DRAW_LIST            FILE_NUM( 0x06E0, 0x071A )
+#define FILE_MDL_OBJ_ADD_TO_DRAW_LIST_SHADOW     FILE_NUM( 0x06DC, 0x0716 )  /* JP: by the next three, US 0x06DD-0x06DF = JP 0x0717-0x0719 */
 
 /* Draw_RoundedBox (7250.c) */
 #define FILE_IMG_BOX_CORNER                      FILE_NUM( 0x0B33, 0x0871 )

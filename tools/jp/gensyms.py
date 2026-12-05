@@ -98,6 +98,9 @@ for l in open(W + 'symbol_addrs.txt'):
     if l.startswith('// libultra commons'): _inc = True
     elif _inc and not l.strip(): _inc = False
     elif _inc and not l.startswith('//'): LIBCOMMONS.add(l.split()[0])
+# by hand: commons whose JP address no matched code pairs, so lookup() guesses from a neighbour, and the guess is wrong;
+# the JP address is the one the JP code (by now C, compiled for JP) names
+FIX = {'scene_addUcode': 0x800FFF90}  # JP Obj_AddToDrawList stores it, JP Scene_AddToDrawList reads it
 out2 = ['', '// game, libkmc, microcode and libultra commons: symbol_addrs.txt\'s names, mapped']
 miss = []
 for l in open(W + 'symbol_addrs.txt'):
@@ -110,6 +113,7 @@ for l in open(W + 'symbol_addrs.txt'):
     if seg is None: miss.append(('noseg', name)); continue
     if in_uslib(a) and seg == 'main': miss.append(('uslib', name)); continue
     j, q = lookup(seg, a)
+    if name in FIX: j, q = FIX[name], 'ref'
     if j is None: miss.append(('unmapped', name, hex(a))); continue
     if name in LIBCOMMONS and q != 'ref': miss.append(('libcommon-unref', name, q)); continue
     if q not in ('exact', 'ref') and not rombss(seg, a):
