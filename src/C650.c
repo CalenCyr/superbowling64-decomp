@@ -31,6 +31,50 @@ static u8 scene_puffColors[2][3] = {        /* rgb of the two kinds of puff */
     { 0xFF, 0xFF, 0xFF },
 };
 
+/* The draw list and the frame's render state: commons, which the linker allocates among the main segment's
+   uninitialised globals. */
+s16 scene_drawHead;                 /* first entry of the draw list, once Scene_ChainDrawList has chained the buckets */
+s16 scene_numDraws;                 /* entries in scene_drawList */
+s16 scene_bucketHeads[DRAW_BUCKETS]; /* first entry of each bucket, or DRAW_NONE */
+s16 scene_bucketTails[DRAW_BUCKETS]; /* last entry of each bucket */
+drawEntry_t scene_drawList[MAX_DRAWS];      /* the entries, chained in buckets */
+u8 scene_surface;                   /* surface type, 0 to 6 */
+u8 scene_twoCycle;                  /* 1: G_CYC_2CYCLE set, 0: G_CYC_1CYCLE */
+u8 scene_zBuffer;                   /* z-buffer on */
+u8 scene_fog;                       /* fog on */
+u32 scene_renderMode1;              /* render mode of the first cycle */
+u32 scene_renderMode2;              /* render mode of the second cycle */
+u8 scene_viewMask;                  /* cameras that draw, a bit per index in cam_cameras */
+u8 scene_addSurface;                /* surface type of the entries Scene_AddToDrawList adds */
+u16 scene_addMaterial;              /* their material (file index) */
+u8 scene_addTwoCycle;               /* their cycle type (scene_twoCycle) */
+u8 scene_addCullBack;               /* their face culling (scene_cullBack) */
+u16 scene_addMesh;                  /* their mesh (file index) */
+u8 scene_addUcode;                  /* their microcode (scene_ucode) */
+u8 scene_addNoZBuffer;              /* 0: they use the z-buffer */
+void *scene_addMatrix;              /* their model matrix, drawEntry_t.matrix */
+u16 scene_addLayer;                 /* nonzero: the layer of buckets they go in */
+u8 scene_addByMaterial;             /* nonzero: they are keyed by material, else by microcode */
+u8 scene_geometryChanged;           /* set: the geometry mode is set again (as when scene_fog changes) */
+u8 scene_renderModeChanged;         /* set: the render mode is set again (as when scene_fog changes) */
+rgba8_t scene_primColor;            /* the primitive colour set */
+rgba8_t scene_envColor;             /* the environment colour set */
+combine_t scene_combine;            /* the combiner of the last material */
+u8 scene_combineChanged;            /* set: the combiner is set again */
+u8 scene_texturing;                 /* texturing on */
+u8 scene_texGen;                    /* texture generation on (MAT_TEXGEN) */
+u8 scene_smooth;                    /* MAT_SMOOTH of the last material */
+u8 scene_lighting;                  /* MAT_LIGHTING of the last material */
+u8 scene_cullBack;                  /* 1: cull back faces, 0: front faces */
+u32 scene_geometryMode;             /* the geometry mode set when scene_geometryChanged is */
+u16 scene_tmemNext;                 /* tmem words of the first texture: where the second is loaded */
+u16 scene_material;                 /* the material (file index) last set up; 0xFFFF: none */
+void *scene_modelMtx;               /* the model matrix last loaded */
+puff_t scene_puffs[NUM_PUFFS];
+Mtx scene_puffMtx[2][NUM_PUFFS];    /* each puff turned to face camera 0, then camera 1 */
+u8 scene_view;                      /* index in cam_cameras of the camera Scene_BeginView last set up; 2: none */
+u8 scene_ucode;                     /* microcode loaded: 0 gspF3DEX2_Rej_fifo, 1 gspF3DEX2_fifo, 2 gspL3DEX2_fifo */
+
 /*
  * gDPLoadMultiBlock with the render tile at tmem 0: only the load tile takes tmem, so the render tile samples
  * whatever lies at the start of tmem.
