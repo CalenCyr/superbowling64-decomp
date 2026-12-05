@@ -1,7 +1,7 @@
 #ifndef OBJECT_H
 #define OBJECT_H
 
-/* object.h -- the object list, created from parameter records, matrix helpers and scene objects (unit 53B0), and
+/* object.h -- the object list, created from parameter records, matrix helpers and scene objects (units 53B0 and 5C10), and
    the scene's cameras (unit 7250) */
 
 #include "common.h"

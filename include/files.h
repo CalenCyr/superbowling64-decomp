@@ -180,7 +180,7 @@ function that names it first, then its order there.
 /* Txt_LoadGlyphSheet (3D50.c) */
 #define FILE_IMG_GLYPH_SHEET                     FILE_NUM( 0x09CE, 0x08B1 )
 
-/* Obj_AddToDrawList (53B0.c) */
+/* Obj_AddToDrawList (5C10.c) */
 #define FILE_MDL_OBJ_ADD_TO_DRAW_LIST            FILE_NUM( 0x06E1, 0x071B )
 #define FILE_MTL_OBJ_ADD_TO_DRAW_LIST            FILE_NUM( 0x06E0, 0x071A )
 

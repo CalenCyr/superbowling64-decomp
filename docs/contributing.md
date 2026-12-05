@@ -121,7 +121,7 @@ Decisions made for this project, which the checker and reviewers apply:
   parameter list).
 - **Exceptions are listed.** A [match] finding the evidence justifies is admitted only through
   `config/rules.txt` (`rule-exception RULE NAME`), with a `RULE-EXCEPTION` comment at the code; for example, unit
-  `53B0`'s own non-volatile declaration of `sched_bufferIndex`, and `GA_KeepOnFloor`'s empty branch.
+  `5C10`'s own non-volatile declaration of `sched_bufferIndex`, and `GA_KeepOnFloor`'s empty branch.
   Functions that were assembly in the original are `original-asm` there (libkmc's `llmath.c`).
 - **The bytes win over style.** If a style rule and the bytes disagree, keep the bytes and write
   `// RULE-EXCEPTION: <rule>, <reason>` at the code.

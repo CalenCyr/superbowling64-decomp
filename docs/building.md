@@ -215,7 +215,7 @@ All C is compiled with `-c -G0 -mips3 -mgp32 -mfp32 -O2` (plus `-Wa,-N`, KMC `as
 symbols). Plain `char` is signed. Exceptions, each set in the `Makefile` from evidence in the retail code:
 
 - `src/libkmc/*.c`, KMC's C runtime, build with `-O`: its code is unscheduled.
-- Units `2DF0`, `3AD0`, `4890`, `4DC0`, `53B0`, `gscode/58F40`, `gscode/5EC00` and `opcode/6CC50` build with
+- Units `2DF0`, `3AD0`, `4890`, `4DC0`, `53B0`, `5C10`, `gscode/58F40`, `gscode/5EC00` and `opcode/6CC50` build with
   `-O3`: retail inlines earlier functions of the unit at their call sites without `inline` (gcc 2.7.2's `-O3`
   turns on `-finline-functions`).
 

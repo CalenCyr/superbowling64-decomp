@@ -2,7 +2,8 @@
 # JP's assert() calls pass (__FILE__, AGENTS.md "Versions"). <unit> <file name>
 51F0	mem.c
 1060	main.c
-53B0	ddd.c
+53B0	obj.c
+5C10	ddd.c
 BEF0	res.c
 C650	prim.c
 gscode/5AD50	gs_entry.c

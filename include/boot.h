@@ -58,7 +58,7 @@ extern s32 sched_rspTime;           /* RSP time of the last frame (mgcode's mete
 extern s32 sched_rdpTime;           /* RDP time of the last frame (shown as RDP) */
 extern s32 sched_cpuTime;           /* CPU time of the last frame (shown as CPU) */
 extern s32 sched_frameRate;         /* frame rate (shown as FRATE) */
-/* sched_bufferIndex: declared in sched.h (unit 53B0 has its own, non-volatile view) */
+/* sched_bufferIndex: declared in sched.h (unit 5C10 has its own, non-volatile view) */
 extern Gfx *game_gfx;               /* next command of the display list being built */
 extern saveData_t save_data;
 extern saveData_t *save_dataPtr;    /* &save_data */
