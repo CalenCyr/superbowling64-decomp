@@ -1,4 +1,5 @@
-/* 5AD50.c -- game-select overlay: the title of the game select */
+/* 5AD50.c -- game-select overlay: the player setup and its name entry. Originally gs_entry.c (JP's assert() names
+   it), whose line numbers this layout keeps up to GS_PlayerSetup's assert: its line, 495, is in the JP bytes (R23). */
 
 #include "common.h"
 #include "libultra.h"
@@ -6,6 +7,7 @@
 #include "filecache.h"
 #include "dbgtext.h"
 #include "libc.h"
+#include <assert.h>
 #include "files.h"
 
 /* ===== Data ===== */
@@ -104,7 +106,9 @@ static u16 gs_nameEntryChars[3 * 2 * 5 * 12] = {
 };
 
 static u8 gs_gridExitColumn = 4; /* column the cursor left the grid from */
+#if !VERSION_JP
 static s32 gs_clearRecordAnswer = 0; /* answer of the prompt to clear a team's record */
+#endif
 static s32 gs_setupFrames = 0; /* frame counter of the player setup */
 static u8 gs_setupSlide = 30; /* slide step of the player setup */
 static u8 gs_setupState = 0; /* CHOICE_IN etc. */
@@ -233,7 +237,16 @@ s32 GS_NameEntry( void ) {
         gs_nameCursorY--;
         if ( gs_nameCursorY == -1 ) {
             gs_gridExitColumn = gs_nameCursorX;
+#if VERSION_JP
+            /* JP's row below the grid: the column above, kept within its four places (4 to 7) */
+            if ( gs_nameCursorX < 5 ) {
+                gs_nameCursorX = 4;
+            } else if ( gs_nameCursorX >= 7 ) {
+                gs_nameCursorX = 7;
+            }
+#else
             gs_nameCursorX = 7;
+#endif
         }
         if ( gs_nameCursorY == -2 ) {
             gs_nameCursorY = 4;
@@ -250,11 +263,20 @@ s32 GS_NameEntry( void ) {
             gs_nameCursorY = 0;
         }
     }
-    if ( ( cont_allDpadRepeat & L_JPAD ) && gs_nameCursorY != -1 ) {
-        Sound_PlaySe( 0, 0 );
-        gs_nameCursorX--;
-        if ( gs_nameCursorX == -1 ) {
-            gs_nameCursorX = 11;
+    if ( cont_allDpadRepeat & L_JPAD ) {
+        if ( gs_nameCursorY == -1 ) {
+#if VERSION_JP
+            if ( gs_nameCursorX >= 5 ) {
+                gs_nameCursorX--;
+                Sound_PlaySe( 0, 0 );
+            }
+#endif
+        } else {
+            Sound_PlaySe( 0, 0 );
+            gs_nameCursorX--;
+            if ( gs_nameCursorX == -1 ) {
+                gs_nameCursorX = 11;
+            }
         }
     }
     if ( cont_allDpadRepeat & R_JPAD ) {
@@ -469,6 +491,8 @@ s32 GS_PlayerSetup( void ) {
         game_lastTeam = 1;
         Menu_SetItem( gs_setupMenu, 1, FILE_IMG_GS_PLAYER_SETUP_0, 0x80, MENU_NONE, 0xFF );
         Menu_SetItem( gs_setupMenu, 2, FILE_IMG_GS_PLAYER_SETUP_0, 0xA8, MENU_NONE, 0xFF );
+    } else {
+        assert( FALSE );
     }
 
     gs_setupFrames++;
@@ -664,9 +688,16 @@ s32 GS_PlayerSetup( void ) {
                         gs_nameEntryStep = 5;
                     }
                 } else if ( save_data.records[i - 1].name[0] == 0xFFFF ) {
+#if VERSION_JP
+                    /* JP's entry opens on the row below the grid, on the first set */
+                    gs_nameCursorX = 4;
+                    gs_nameCursorY = -1;
+                    gs_nameCharSet = 0;
+#else
                     gs_nameCharSet = 2;
                     gs_nameCursorX = 0;
                     gs_nameCursorY = 0;
+#endif
                     gs_nameCharCase = 0;
                     gs_nameLength = 0;
                     gs_nameEntryStep = 4;
@@ -732,7 +763,19 @@ s32 GS_PlayerSetup( void ) {
                         gs_nameEntryStep = 5;
                     }
                 } else {
+#if VERSION_JP
+                    /* JP clears the team's record at once; US asks first (step 9) */
+                    i = ( ( game_players[gs_namePlayer] >> 4 ) & 7 ) - 1;
+                    memset( &save_data.records[i], 0, sizeof( save_data.records[i] ) );
+                    save_data.records[i].low = 300;
+                    memset( save_data.records[i].name, 0xFF, sizeof( save_data.records[i].name ) );
+                    memset( &game_sessionRecords[i], 0, sizeof( game_sessionRecords[i] ) );
+                    game_sessionRecords[i].low = 300;
+                    memset( game_sessionRecords[i].name, 0xFF, sizeof( game_sessionRecords[i].name ) );
+                    gs_nameEntryStep = 2;
+#else
                     gs_nameEntryStep = 9;
+#endif
                 }
             }
             if ( cont_allPressed & B_BUTTON ) {
@@ -741,6 +784,7 @@ s32 GS_PlayerSetup( void ) {
             }
             break;
 
+#if !VERSION_JP
         case 9:
             save_choiceWidth[0] = save_choiceWidth[1] = 0x24;
             save_choiceHeight[0] = save_choiceHeight[1] = 0x10;
@@ -764,6 +808,7 @@ s32 GS_PlayerSetup( void ) {
                 }
             }
             break;
+#endif
 
         case 4:
             GS_NameEntry();
@@ -865,12 +910,6 @@ s32 GS_PlayerSetup( void ) {
                 gs_namePlayer = 0;
             }
             break;
-
-        case 6:
-        case 7:
-        case 8:
-            break;
-
         }
     }
 
@@ -992,12 +1031,18 @@ s32 GS_PlayerSetup( void ) {
         }
     }
 
+#if VERSION_JP
+    if ( gs_nameEntryStep == 4 || gs_nameEntryStep == 6 || gs_nameEntryStep == 7 ) {
+        Draw_FillRect( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0, 0, 0, 0x80 );
+    }
+#else
     if ( gs_nameEntryStep == 4 || gs_nameEntryStep == 6 || gs_nameEntryStep == 7 || gs_nameEntryStep == 9 ) {
         Draw_FillRect( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0, 0, 0, 0x80 );
         if ( gs_nameEntryStep == 9 ) {
             gs_clearRecordAnswer = Save_ShowPrompt( 0x94B, PROMPT_CHOICE2_H );
         }
     }
+#endif
     Menu_SetItem( gs_setupMenu, 0x15, MENU_NONE, MENU_NONE, MENU_NONE, 0 );
     Menu_SetItem( gs_setupMenu, 0x16, MENU_NONE, MENU_NONE, MENU_NONE, 0 );
     for ( i = 0; i < 2; i++ ) {
