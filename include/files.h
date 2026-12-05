@@ -208,6 +208,8 @@ function that names it first, then its order there.
 
 /* GA_PauseMenu (gacode/3C570.c) */
 #define FILE_IMG_GA_PAUSE_MENU                   FILE_NUM( 0x089F, 0x09C9 )
+#define FILE_IMG_GA_PAUSE_MENU_1                 FILE_NUM( 0x0882, 0x0A17 )
+#define FILE_IMG_GA_PAUSE_MENU_2                 FILE_NUM( 0x08A0, 0x09C8 )
 
 /* GA_PauseScoreboard (gacode/3C570.c) */
 #define FILE_IMG_GA_PAUSE_SCOREBOARD             FILE_NUM( 0x089E, 0x09CA )

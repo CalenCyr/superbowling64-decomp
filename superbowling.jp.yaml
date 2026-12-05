@@ -429,15 +429,15 @@ segments:
     symbol_name_format: $VRAM_$SEG
     bss_size: 0x2580
     subsegments:
-      - [0x3C450, asm, gacode/3C570]
+      - [0x3C450, c, gacode/3C570]
       - [0x3E220, c, gacode/3E350]
       - [0x473A0, c, gacode/474E0]
       - [0x4C420, c, gacode/4C560]
-      - [0x4D6E0, data, gacode/3C570]
+      - [0x4D6E0, .data, gacode/3C570]
       - [0x4D770, data, gacode/data]
       - [0x569E0, .data, gacode/474E0]
       - [0x56A00, .data, gacode/4C560]
-      - [0x56AE0, rodata, gacode/3C570]
+      - [0x56AE0, .rodata, gacode/3C570]
       - [0x56AF0, .rodata, gacode/3E350]
       - [0x56D40, .rodata, gacode/474E0]
       - [0x56E90, .rodata, gacode/4C560]

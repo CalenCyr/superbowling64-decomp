@@ -14,23 +14,35 @@ s16 ga_blinkLevel = 0;
 static s8 ga_blinkFalling = 0;  /* 1: ga_blinkLevel falls, else it rises */
 static u8 ga_gameDone = 0;      /* what the main loop state returned: nonzero, the game is done */
 static u8 ga_leaveGame = 0;     /* what the pause menu's state returned: nonzero, leave the game */
-/* the pause menu's pages (GA_PageBrowser) */
+/* the pause menu's pages (GA_PageBrowser); JP's text moves three back items */
 static gaMenuPage_t ga_menuPages[15] = {
     { 0x6E, 0, 5, FILE_MDL_GA_MENU_PAGES_0, 1, -1 },
     { 0x66, -1, 0, FILE_MDL_GA_MENU_PAGES_1, 0, -1 },
     { 0x4E, -1, 0, FILE_MDL_GA_MENU_PAGES_2, 0, -1 },
     { 0x4E, 0, 3, FILE_MDL_GA_MENU_PAGES_3, 6, 0 },
     { 0x8E, -1, 0, FILE_IMG_GA_MENU_PAGES_0, 13, -1 },
+#if VERSION_JP
+    { 0x66, -1, 0, FILE_MDL_GA_MENU_PAGES_4, 14, -1 },
+#else
     { 0x5E, -1, 0, FILE_MDL_GA_MENU_PAGES_4, 14, -1 },
+#endif
     { 0x3E, -1, 0, FILE_MDL_GA_MENU_PAGES_5, 9, -1 },
     { 0x3E, -1, 0, FILE_MDL_GA_MENU_PAGES_6, 10, -1 },
     { 0x7E, -1, 0, FILE_MDL_GA_MENU_PAGES_7, 12, -1 },
+#if VERSION_JP
+    { 0x66, -1, 0, FILE_MDL_GA_MENU_PAGES_8, 3, -1 },
+#else
     { 0x76, -1, 0, FILE_MDL_GA_MENU_PAGES_8, 3, -1 },
+#endif
     { 0x76, -1, 0, FILE_MDL_GA_MENU_PAGES_9, 11, -1 },
     { 0x4E, -1, 0, FILE_MDL_GA_MENU_PAGES_10, 3, -1 },
     { 0x8E, -1, 0, FILE_IMG_GA_MENU_PAGES_1, 3, -1 },
     { 0x8E, -1, 0, FILE_IMG_GA_MENU_PAGES_2, 0, -1 },
+#if VERSION_JP
+    { 0x6E, -1, 0, FILE_MDL_GA_MENU_PAGES_11, 0, -1 },
+#else
     { 0x66, -1, 0, FILE_MDL_GA_MENU_PAGES_11, 0, -1 },
+#endif
 };
 static u8 ga_menuPage = 0;      /* current page of ga_menuPages */
 /* per pair of players: the index the turn passes to next (GA_PairGameLoop) */
@@ -220,8 +232,8 @@ s32 GA_PauseMenu( void ) {
     u8 isMode2;
 
     isMode2 = ( game_mode & 0xF ) == 2;
-    Draw_Image( isMode2 ? 0x882 : 0x89E, 0x50, 0x40 );
-    Draw_ImageScaled( 0x8A0, 0x66, cursorY[ga_pauseCursor], (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
+    Draw_Image( isMode2 ? FILE_IMG_GA_PAUSE_MENU_1 : FILE_IMG_GA_PAUSE_SCOREBOARD, 0x50, 0x40 );
+    Draw_ImageScaled( FILE_IMG_GA_PAUSE_MENU_2, 0x66, cursorY[ga_pauseCursor], (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
     Draw_ImageScaled( FILE_IMG_GA_PAUSE_MENU, markX[save_data.music], 0x6C, (u8)ga_blinkLevel + 0x40, 1.0f, 1.0f );
     if ( cont_allDpadRepeat & U_JPAD ) {
         Sound_PlaySe( 0, 0 );
@@ -767,6 +779,7 @@ GA_DuelLoop
 Main loop state of a two-lane game: updates both lanes; when both are done, counts a game won for the lane
 GA_EndDuelGame returns. On A or Z with both lanes at -1, starts the next game (skipping when a lane has
 won two).
+JP needs only one of the two, and plays no sound.
 ================
 */
 s32 GA_DuelLoop( void ) {
@@ -790,6 +803,15 @@ s32 GA_DuelLoop( void ) {
         }
         return 0;
     }
+#if VERSION_JP
+    if ( ( cont_allPressed & ( A_BUTTON | Z_TRIG ) ) || results[0] + results[1] == -2 ) {
+        if ( game_gamesWon[0] == 2 || game_gamesWon[1] == 2 ) {
+            GA_EndGameOverTurns( 1 );
+        } else {
+            GA_EndGameOverTurns( 0 );
+        }
+    }
+#else
     if ( ( cont_allPressed & ( A_BUTTON | Z_TRIG ) ) && results[0] + results[1] == -2 ) {
         Sound_PlaySe( SE_DECIDE, 0 );
         if ( game_gamesWon[0] == 2 || game_gamesWon[1] == 2 ) {
@@ -798,6 +820,7 @@ s32 GA_DuelLoop( void ) {
             GA_EndGameOverTurns( 0 );
         }
     }
+#endif
     return 0;
 }
 
