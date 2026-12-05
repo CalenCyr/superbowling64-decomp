@@ -178,13 +178,14 @@ objdiff measures US.
   boundaries and names; `config/jp/symbol_addrs.txt` gives US's names at their JP addresses.
 - **JP libultra.** The header says 2.0I; the linked members are 2.0I's with the patch files: ultralib's 2.0J sources
   reproduce the patched members and its 2.0I sources the members `config/jp/libultra_2.0I.txt` lists (the Makefile
-  merges the two archives into `build/jp/ultralib/libgultra_rom.a`). Seven pfs and controller-pak members
-  (pfsfilestate, pfsnumfiles, pfsreadwritefile, pfssearchfile, contramread, contramwrite, pfschecker) match no
-  ultralib build and are asm (`ver/jp/asm/libultra/`). They are an earlier patch than 2.0J: five are 2.0J's sources
-  without its later `__osPfsGetStatus` calls (osPfsFileState, osPfsNumFiles and osPfsReadWriteFile end in
-  `return 0`, osPfsFindFile's loop has no status check) and without `corrupted_init`'s `& 0x7F` (pfschecker);
-  __osContRamRead also calls `__osPfsGetStatus` when the read block's CRC byte is 0xFF, and __osContRamWrite differs
-  from 2.0J throughout (four more instructions). No ultralib version define selects that mix. The game's code is
+  merges the two archives into `build/jp/ultralib/libgultra_rom.a`). Seven pfs and controller-pak members are an
+  earlier patch than 2.0J. Five of them build from `lib/ultralib-jp/src/io/` (user ruling): copies of ultralib's 2.0J
+  sources without its later `__osPfsGetStatus` calls (osPfsFileState, osPfsNumFiles and osPfsReadWriteFile end in
+  `return 0`, osPfsFindFile's loop has no status check) and without `corrupted_init`'s `& 0x7F` (pfschecker), each
+  file's header saying what was taken out; the Makefile compiles them as 2.0J with ultralib's flags and they replace
+  2.0J's members in the archive (`tools/jp/genyaml.py` `LIB_PATCH`). contramread and contramwrite match no ultralib
+  build and are asm (`ver/jp/asm/libultra/`): __osContRamRead also calls `__osPfsGetStatus` when the read block's CRC
+  byte is 0xFF, and __osContRamWrite differs from 2.0J throughout (four more instructions). The game's code is
   compiled against 2.0J's declarations in JP and 2.0K's in US (`include/libultra.h`, `BUILD_VERSION`):
   `osInitialize()` is 2.0K's macro over `__osInitialize_common` and `__osInitialize_autodetect`, and the function
   `osInitialize` before it.

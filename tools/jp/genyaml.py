@@ -32,14 +32,17 @@ JPSEG = {'main': (0x1050, 0x80025C50), 'fat': (0x3C180, 0x80109F60), 'knstatic':
 JPBSS = {'main': 0xA91E0, 'gacode': 0x2580, 'rscode': 0x20, 'gscode': 0x2F0, 'cacode': 0x29260, 'mgcode': 0x1000, 'opcode': 0x2B0, 'rdpfifo': 0x8000}
 ASSETS = [('idx', 0x6DC20), ('str', 0x76570), ('bgmptr', 0x3D1CA0), ('bgmwbk', 0x3D69A0), ('septr', 0x4D3D40),
           ('sewbk', 0x4D7270), ('bfx', 0x651680), ('pad', 0x652880)]
-LIB_ASM = {0x28EF0: 'pfsfilestate', 0x29460: 'pfsnumfiles', 0x29560: 'pfsreadwritefile', 0x29A00: 'pfssearchfile',
-           0x2E690: 'contramread', 0x2E890: 'contramwrite', 0x2F150: 'pfschecker'}
+# libultra members that match no ultralib build: asm, or built from lib/ultralib-jp/ (the Makefile adds those to the archive)
+LIB_ASM = {0x2E690: 'contramread', 0x2E890: 'contramwrite'}
+LIB_PATCH = {0x28EF0: 'pfsfilestate', 0x29460: 'pfsnumfiles', 0x29560: 'pfsreadwritefile', 0x29A00: 'pfssearchfile',
+             0x2F150: 'pfschecker'}
 VR = 0x80025C50 - 0x1050
 HEADER = '''# Super Bowling (Japan, NBWJ revision 0): the JP version's splat config (AGENTS.md, "Versions").
 # Segments and units follow superbowling.yaml's (US): a `c` unit builds from the shared src/<unit>.c with
 # -DVERSION_JP=1, an `asm` unit from JP's splat output in ver/jp/asm/. main's .rodata has 51F0's (Mem_Alloc's assert
 # strings, absent in US). libultra: members of build/jp/ultralib/libgultra_rom.a (2.0J's, with 2.0I's for
-# config/jp/libultra_2.0I.txt) at their JP addresses; the members still asm are `asm, libultra/<member>`.
+# config/jp/libultra_2.0I.txt, and lib/ultralib-jp/'s) at their JP addresses; the members still asm are
+# `asm, libultra/<member>`.
 name: Super Bowling (Japan)
 sha1: faa5ffdffec1fa56125130becb6e150032c6923e
 options:
@@ -91,6 +94,8 @@ def lib_lines(section):
             items.append((d['text'] - VR, '[%s, lib, libgultra_rom, %s]' % (h(d['text'] - VR), m[:-2])))
         for a, n in LIB_ASM.items():
             items.append((a, '[%s, asm, libultra/%s]' % (h(a), n)))
+        for a, n in LIB_PATCH.items():
+            items.append((a, '[%s, lib, libgultra_rom, %s]' % (h(a), n)))
     else:
         extra = {'.data': {'thread.o': 0x8005D810, 'reverb.o': 0x8005DB20, 'vitbl.o': 0x8005DBA0, 'vimodentsclan1.o': 0x8005EE00,
                            'vimodepallan1.o': 0x8005EE50, 'vimodempallan1.o': 0x8005EEA0},

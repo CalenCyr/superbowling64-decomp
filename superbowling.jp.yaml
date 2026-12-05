@@ -2,7 +2,8 @@
 # Segments and units follow superbowling.yaml's (US): a `c` unit builds from the shared src/<unit>.c with
 # -DVERSION_JP=1, an `asm` unit from JP's splat output in ver/jp/asm/. main's .rodata has 51F0's (Mem_Alloc's assert
 # strings, absent in US). libultra: members of build/jp/ultralib/libgultra_rom.a (2.0J's, with 2.0I's for
-# config/jp/libultra_2.0I.txt) at their JP addresses; the members still asm are `asm, libultra/<member>`.
+# config/jp/libultra_2.0I.txt, and lib/ultralib-jp/'s) at their JP addresses; the members still asm are
+# `asm, libultra/<member>`.
 name: Super Bowling (Japan)
 sha1: faa5ffdffec1fa56125130becb6e150032c6923e
 options:
@@ -186,13 +187,13 @@ segments:
       - [0x28510, lib, libgultra_rom, motor]
       - [0x288A0, lib, libgultra_rom, pfsallocatefile]
       - [0x28CD0, lib, libgultra_rom, pfsdeletefile]
-      - [0x28EF0, asm, libultra/pfsfilestate]
+      - [0x28EF0, lib, libgultra_rom, pfsfilestate]
       - [0x29080, lib, libgultra_rom, pfsfreeblocks]
       - [0x29190, lib, libgultra_rom, pfsinitpak]
-      - [0x29460, asm, libultra/pfsnumfiles]
-      - [0x29560, asm, libultra/pfsreadwritefile]
+      - [0x29460, lib, libgultra_rom, pfsnumfiles]
+      - [0x29560, lib, libgultra_rom, pfsreadwritefile]
       - [0x299A0, lib, libgultra_rom, pfsrepairid]
-      - [0x29A00, asm, libultra/pfssearchfile]
+      - [0x29A00, lib, libgultra_rom, pfssearchfile]
       - [0x29BA0, lib, libgultra_rom, pfsselectbank]
       - [0x29C10, lib, libgultra_rom, pimgr]
       - [0x29DA0, lib, libgultra_rom, pirawdma]
@@ -247,7 +248,7 @@ segments:
       - [0x2EAB0, lib, libgultra_rom, crc]
       - [0x2EBA0, lib, libgultra_rom, devmgr]
       - [0x2EF60, lib, libgultra_rom, epirawdma]
-      - [0x2F150, asm, libultra/pfschecker]
+      - [0x2F150, lib, libgultra_rom, pfschecker]
       - [0x2F870, lib, libgultra_rom, pfsgetstatus]
       - [0x2FA80, lib, libgultra_rom, sirawread]
       - [0x2FAD0, lib, libgultra_rom, sirawwrite]

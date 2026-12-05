@@ -65,11 +65,23 @@ LIBULTRA_I_MEMBERS := $(shell cat config/jp/libultra_2.0I.txt)
 LIBULTRA  := $(BUILD)/ultralib/libgultra_rom.a
 $(BUILD)/ultralib/%/libgultra_rom/libgultra_rom.a: FORCE
 	$(MAKE) -s --no-print-directory -C $(ULTRALIB) $(call ultralib_flags,$*) -j$(shell nproc)
-$(LIBULTRA): $(call ultralib_a,I) $(call ultralib_a,J) config/jp/libultra_2.0I.txt
+# Five pfs members are an earlier patch than 2.0J's: lib/ultralib-jp/ holds ultralib's 2.0J sources of them with the
+# later changes taken out (each file's header says which). They are built as 2.0J with ultralib's flags and
+# replace 2.0J's members.
+ULTRALIB_JP_C := $(wildcard lib/ultralib-jp/src/io/*.c)
+ULTRALIB_JP_O := $(ULTRALIB_JP_C:lib/ultralib-jp/%.c=$(BUILD)/ultralib/2.0I_patch/%.o)
+$(BUILD)/ultralib/2.0I_patch/%.o: lib/ultralib-jp/%.c
+	@mkdir -p $(@D)
+	cd $(<D) && COMPILER_PATH=$(CURDIR)/$(GCC_DIR) $(CURDIR)/$(GCC_DIR)/gcc -B$(CURDIR)/$(GCC_DIR)/ -w -nostdinc -c -G 0 \
+	  -mgp32 -mfp32 -D_LANGUAGE_C -funsigned-char -mips3 -D_MIPS_SZLONG=32 -D__USE_ISOC99 -DF3DEX_GBI \
+	  -DBUILD_VERSION=VERSION_J -DBUILD_VERSION_STRING=\"2.0J\" -DNDEBUG -D_FINALROM -O3 $(<F) -I . \
+	  -I $(CURDIR)/$(ULTRALIB)/src/io -I $(CURDIR)/$(ULTRALIB)/include -I $(CURDIR)/$(ULTRALIB)/include/compiler/gcc \
+	  -I $(CURDIR)/$(ULTRALIB)/include/PR -o $(CURDIR)/$@
+$(LIBULTRA): $(call ultralib_a,I) $(call ultralib_a,J) config/jp/libultra_2.0I.txt $(ULTRALIB_JP_O)
 	rm -rf $(BUILD)/ultralib/2.0I && mkdir -p $(BUILD)/ultralib/2.0I
 	cd $(BUILD)/ultralib/2.0I && $(AR) x $(CURDIR)/$(call ultralib_a,I) $(LIBULTRA_I_MEMBERS)
 	cp $(call ultralib_a,J) $@.tmp
-	$(AR) r $@.tmp $(addprefix $(BUILD)/ultralib/2.0I/,$(LIBULTRA_I_MEMBERS))
+	$(AR) r $@.tmp $(addprefix $(BUILD)/ultralib/2.0I/,$(LIBULTRA_I_MEMBERS)) $(ULTRALIB_JP_O)
 	mv $@.tmp $@
 endif
 
