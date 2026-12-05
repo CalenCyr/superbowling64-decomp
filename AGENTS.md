@@ -196,7 +196,7 @@ objdiff measures US.
   (`Cache_ReleaseData`, after its loop), `prim.c` 201 (`Scene_InsertEntry` inlined in `Scene_AddToDrawList`) and
   809 (`Scene_StartPuff`), `gs_entry.c` 495 (`GS_PlayerSetup`). `__FILE__` is the bare original name, so a unit
   listed in `config/source_names.txt` is compiled under that name (Makefile), and `__LINE__` is the line in our
-  file: the file's layout keeps each assert on its original line (R23; never `#line` or a literal). Done: `mem.c`, `main.c`.
+  file: the file's layout keeps each assert on its original line (R23; never `#line` or a literal). Done: `mem.c`, `main.c`, `res.c`.
 - **Regenerating JP's config.** `tools/jp/` derived `config/jp/symbol_addrs.txt` and `superbowling.jp.yaml` from the
   two ROMs and the US build; `make jp-gen-check` reruns it and must print `JPGEN OK` (docs/building.md, "The JP
   version's tools"). A unit switched to C in the yaml stays C on regeneration.
