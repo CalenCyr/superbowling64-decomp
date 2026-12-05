@@ -1,4 +1,5 @@
-/* C650.c -- the draw list, sorted in buckets by key, and the frame's render state */
+/* C650.c -- the draw list, sorted in buckets by key, and the frame's render state. Originally prim.c (JP's assert()
+   names it); JP's two asserts sit on its lines 201 and 809, which this layout doesn't keep yet (R23). */
 
 #include "common.h"
 #include "libultra.h"
@@ -10,6 +11,7 @@
 #include "object.h"
 #include "sprite.h"
 #include "files.h"
+#include <assert.h>
 
 /* ===== Data ===== */
 
@@ -59,6 +61,12 @@ void Scene_ClearDrawList( void ) {
     memset( scene_bucketHeads, 0xFF, sizeof( scene_bucketHeads ) );
 }
 
+// JP: Scene_AddToDrawList is asm, and so are the assert strings Scene_InsertEntry would emit.
+#if VERSION_JP
+INCLUDE_RODATA("asm/nonmatchings/C650", D_800602C8);
+INCLUDE_RODATA("asm/nonmatchings/C650", D_800602CC);
+INCLUDE_ASM("asm/nonmatchings/C650", Scene_AddToDrawList);
+#else
 /*
 ================
 Scene_InsertEntry
@@ -95,6 +103,7 @@ static inline void Scene_InsertEntry( u32 key, u16 bucket ) {
         }
     }
     scene_numDraws++;
+    assert( scene_numDraws < MAX_DRAWS );
 }
 
 /*
@@ -104,7 +113,6 @@ Scene_AddToDrawList
 Adds an entry to the draw list for each camera that draws, keeping its bucket in key order.
 ================
 */
-// Idiom pass (unit: chained a = b = x, small inline helpers): a drawEntry_t pointer for the first three stores (further).
 void Scene_AddToDrawList( void ) {
     u8 mask;
     u32 i;
@@ -147,6 +155,7 @@ void Scene_AddToDrawList( void ) {
         mask >>= 1;
     }
 }
+#endif
 
 /*
 ================
@@ -778,7 +787,10 @@ Scene_StartPuff
 Starts a puff of flags at (x, y, z), in the first free slot, facing each camera.
 ================
 */
-void Scene_StartPuff( u16 flags, f32 x, f32 y, f32 z ) {
+#if VERSION_JP
+INCLUDE_ASM("asm/nonmatchings/C650", Scene_StartPuff);
+#else
+void Scene_StartPuff( u32 flags, f32 x, f32 y, f32 z ) {
     f32 m[4][4];
     u32 i;
 
@@ -787,6 +799,7 @@ void Scene_StartPuff( u16 flags, f32 x, f32 y, f32 z ) {
             break;
         }
     }
+    assert( i < NUM_PUFFS );
     scene_puffs[i].flags = flags;
     switch ( flags & PUFF_KIND ) {
     case 0:
@@ -809,6 +822,7 @@ void Scene_StartPuff( u16 flags, f32 x, f32 y, f32 z ) {
     Scene_FaceMatrix( m, x, y, z, cam_cameras[1]->eye[0], cam_cameras[1]->eye[1], cam_cameras[1]->eye[2] );
     guMtxF2L( m, &scene_puffMtx[1][i] );
 }
+#endif
 
 /*
 ================

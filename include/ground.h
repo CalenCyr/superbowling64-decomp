@@ -9,6 +9,7 @@
 
 #define DRAW_BUCKETS        0x400       /* keys of the draw list */
 #define DRAW_NONE           -1          /* end of a chain of draw entries; an empty bucket */
+#define MAX_DRAWS           2000        /* entries of scene_drawList */
 
 /* One entry of the draw list (scene_drawList), chained by index. */
 typedef struct {
@@ -93,7 +94,7 @@ extern u8 scene_ucode;              /* microcode loaded: 0 gspF3DEX2_Rej_fifo, 1
 
 void Scene_InitPuffs( void );
 void Scene_FaceMatrix( f32 m[4][4], f32 x, f32 y, f32 z, f32 tx, f32 ty, f32 tz );
-void Scene_StartPuff( u16 flags, f32 x, f32 y, f32 z );
+void Scene_StartPuff( u32 flags, f32 x, f32 y, f32 z );
 void Scene_DrawPuffs( void );
 
 #endif

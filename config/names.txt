@@ -464,6 +464,7 @@ snd_frameSettled	0x8005CE60	invented: set while the AI queue is in range (Snd_Ne
 AUDIO_FRAME_SAMPLES	structs.h	invented: the 184 samples per audio frame that Snd_InitFrameSizes and Snd_NextFrameSize use
 objNode_t, objClass_t, objParams_t, OBJ_PARAMS_SKIP, OBJ_PARAMS_END	object.h	invented: the object list of 53B0 (Obj_Create inserts by priority; Obj_CreateAll reads the float records up to -1.0)
 drawEntry_t, DRAW_BUCKETS, DRAW_NONE	ground.h	invented: the 12-byte entries of scene_drawList that Scene_AddToDrawList sorts into 0x400 buckets chained by Scene_ChainDrawList
+MAX_DRAWS	ground.h	invented: the entries of scene_drawList (0x5DC0 bytes); JP asserts scene_numDraws stays below 2000
 SCREEN_WIDTH, SCREEN_HEIGHT	boot.h	invented: the 320x240 framebuffers (Scene_BeginFrame's scissor and color image)
 fileImage_t, IMAGE_CI4, IMAGE_CI8, CI4_PALETTE_SIZE, CI8_PALETTE_SIZE	sprite.h	invented: the image files Draw_Image draws (palette offsets 0x20 and 0x200 by type)
 DRAW2D_COPY, DRAW2D_1CYCLE, DRAW2D_FILL	sprite.h	invented: the draw_rdpMode values the 2D functions set with the cycle type they emit
