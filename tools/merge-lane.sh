@@ -8,7 +8,8 @@
 # fast-forward main (this repository), regenerate asm, gate again, refresh expected/ and print the report headline. It does not push and does not
 # touch README.md; the worktree is left detached at main and the branch deleted.
 # The JP version (AGENTS.md, "Versions") is gated too, in the worktree and on main, when baserom.jp.z64 is in this
-# repository (a worktree without one gets a symlink to it); without it, a one-line note says the JP gate is skipped.
+# repository (a worktree without one gets a symlink to it), and the worktree passes make filemap-check and make
+# jp-gen-check; without it, a one-line note says the JP gate is skipped.
 set -uo pipefail
 [ $# -eq 2 ] || { echo "usage: $0 <worktree> <branch>" >&2; exit 2; }
 wt=$1; br=$2
@@ -24,6 +25,11 @@ gate_jp() {   # $1: where
     step make split VERSION=jp
     make gate VERSION=jp 2>&1 | grep -q '^GATE OK' || fail "JP gate red $1"
 }
+check_jp() {  # the JP checks that need both ROMs and the US build (docs/building.md, "The JP version's tools")
+    [ "$jp" = 1 ] || return 0
+    make filemap-check 2>&1 | grep -q '^FILEMAP OK' || fail "filemap-check"
+    make jp-gen-check 2>&1 | grep -q '^JPGEN OK' || fail "jp-gen-check"
+}
 
 cd "$wt" || fail "no worktree $wt"
 [ -z "$(git status --porcelain)" ] || fail "dirty tree in $wt"
@@ -32,6 +38,7 @@ rm -rf asm
 step make split
 make gate 2>&1 | grep -q '^GATE OK' || fail "gate red in $wt"
 gate_jp "in $wt"
+check_jp
 # the signature databases against this build and the ROM (rom.z64, which make split needs too), before main moves
 sig=$(make sigscan-check 2>&1) || fail "sigscan-check: $(echo "$sig" | grep -m1 -E '^(FAIL|stale|sigscan-check: .* is missing)' \
     || echo "$sig" | tail -1)"
