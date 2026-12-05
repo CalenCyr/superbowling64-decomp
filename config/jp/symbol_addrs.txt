@@ -303,7 +303,7 @@ __osPfsPifRam = 0x800E9FC0; // size:0x40
 __osEepromTimerQ = 0x800F7AE0; // size:0x18
 __osSiAccessQueue = 0x80101F38; // size:0x18
 
-// libultra members built from lib/ultralib-jp/ (2.0J sources without its later changes)
+// libultra members built from lib/ultralib-jp/ (2.0J sources edited back to the earlier JP patch)
 osPfsFileState = 0x8004DAF0; // type:func defined:True
 osPfsNumFiles = 0x8004E060; // type:func defined:True
 osPfsReadWriteFile = 0x8004E160; // type:func defined:True
@@ -311,9 +311,10 @@ osPfsFindFile = 0x8004E600; // type:func defined:True
 osPfsChecker = 0x80053D50; // type:func defined:True
 corrupted_init = 0x800541B0; // type:func defined:True
 corrupted = 0x80054308; // type:func defined:True
+__osContRamRead = 0x80053290; // type:func defined:True
+__osPfsLastChannel = 0x8005EF60; // size:0x4 defined:True
 
 // libultra members still asm in JP (their 2.0I patch versions match no ultralib build)
-__osContRamRead = 0x80053290; // type:func
 __osContRamWrite = 0x80053490; // type:func
 
 // game, libkmc, microcode and libultra commons: symbol_addrs.txt's names, mapped

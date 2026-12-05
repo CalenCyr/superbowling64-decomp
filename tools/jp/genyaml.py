@@ -33,9 +33,9 @@ JPBSS = {'main': 0xA91E0, 'gacode': 0x2580, 'rscode': 0x20, 'gscode': 0x2F0, 'ca
 ASSETS = [('idx', 0x6DC20), ('str', 0x76570), ('bgmptr', 0x3D1CA0), ('bgmwbk', 0x3D69A0), ('septr', 0x4D3D40),
           ('sewbk', 0x4D7270), ('bfx', 0x651680), ('pad', 0x652880)]
 # libultra members that match no ultralib build: asm, or built from lib/ultralib-jp/ (the Makefile adds those to the archive)
-LIB_ASM = {0x2E690: 'contramread', 0x2E890: 'contramwrite'}
+LIB_ASM = {0x2E890: 'contramwrite'}
 LIB_PATCH = {0x28EF0: 'pfsfilestate', 0x29460: 'pfsnumfiles', 0x29560: 'pfsreadwritefile', 0x29A00: 'pfssearchfile',
-             0x2F150: 'pfschecker'}
+             0x2E690: 'contramread', 0x2F150: 'pfschecker'}
 VR = 0x80025C50 - 0x1050
 HEADER = '''# Super Bowling (Japan, NBWJ revision 0): the JP version's splat config (AGENTS.md, "Versions").
 # Segments and units follow superbowling.yaml's (US): a `c` unit builds from the shared src/<unit>.c with
@@ -109,7 +109,7 @@ def lib_lines(section):
             else:
                 items.append((va - VR, '[%s, lib, libgultra_rom, %s, %s]' % (h(va - VR), m[:-2], section)))
         if section == '.data':
-            items.append((0x8005EF60 - VR, '[%s, data, libultra/contramread]' % h(0x8005EF60 - VR)))
+            items.append((0x8005EF60 - VR, '[%s, lib, libgultra_rom, contramread, .data]' % h(0x8005EF60 - VR)))
     return [l for _, l in sorted(items)]
 for seg in Y['segments']:
     if not isinstance(seg, dict): continue

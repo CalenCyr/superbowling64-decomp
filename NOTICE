@@ -52,9 +52,10 @@ Each of these is under its own terms, not under CC0.
   Graphics, Inc. copyright notices from 1994 and 1995 that describe them as unpublished proprietary information
   of Silicon Graphics; the files keep their own notices, in the port's generated copies too. No licence for them
   is known to the project.
-- lib/ultralib-jp/src/io/: five ultralib sources (pfsfilestate.c, pfsnumfiles.c, pfsreadwritefile.c,
-  pfssearchfile.c, pfschecker.c) copied from lib/ultralib at that commit, each with a few lines taken out to
-  rebuild the Japanese version's earlier patch of them; a header comment in each file says what. They are
+- lib/ultralib-jp/src/io/: six ultralib sources (pfsfilestate.c, pfsnumfiles.c, pfsreadwritefile.c,
+  pfssearchfile.c, pfschecker.c, contramread.c) copied from lib/ultralib at that commit, each with a few lines
+  taken out or added to rebuild the Japanese version's earlier patch of them; a header comment in each file says
+  what. They are
   decompals' work, under the same terms as lib/ultralib; only the JP matching build compiles them.
 - tools/decomp-permuter (git submodule, https://github.com/simonlindholm/decomp-permuter): MIT licence, in its
   LICENSE file. A development tool; nothing of it is built into the game or the port.

@@ -54,13 +54,14 @@ for n in sorted(symrefs, key=lambda n: int(list(symrefs[n])[0], 16)):
     if n in libnames or n not in commons: continue
     a = int(list(symrefs[n])[0], 16)
     lines.append('%s = 0x%08X; // size:0x%X' % (n, a, commons[n])); libnames.add(n)
-lines += ['', '// libultra members built from lib/ultralib-jp/ (2.0J sources without its later changes)']
+lines += ['', '// libultra members built from lib/ultralib-jp/ (2.0J sources edited back to the earlier JP patch)']
 for n, a in [('osPfsFileState', 0x8004DAF0), ('osPfsNumFiles', 0x8004E060), ('osPfsReadWriteFile', 0x8004E160),
              ('osPfsFindFile', 0x8004E600), ('osPfsChecker', 0x80053D50), ('corrupted_init', 0x800541B0),
-             ('corrupted', 0x80054308)]:
+             ('corrupted', 0x80054308), ('__osContRamRead', 0x80053290)]:
     lines.append('%s = 0x%08X; // type:func defined:True' % (n, a)); libnames.add(n)
+lines.append('__osPfsLastChannel = 0x8005EF60; // size:0x4 defined:True'); libnames.add('__osPfsLastChannel')
 lines += ['', '// libultra members still asm in JP (their 2.0I patch versions match no ultralib build)']
-for n, a in [('__osContRamRead', 0x80053290), ('__osContRamWrite', 0x80053490)]:
+for n, a in [('__osContRamWrite', 0x80053490)]:
     lines.append('%s = 0x%08X; // type:func' % (n, a)); libnames.add(n)
 # US libultra regions (vram) where the near-map is meaningless
 US_LIB = [(0x80042E10, 0x80055820), (0x8005D120, 0x8005F0F0), (0x80060790, 0x80060DE0), (0x800645C0, 0x80066B20)]
