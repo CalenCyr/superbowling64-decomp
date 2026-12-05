@@ -830,11 +830,6 @@ Draws the table of count records of the given kind at (x, y): its column heads, 
 name plate and, once it holds a game, its games, average, high and low scores and its three percentages.
 ================
 */
-// NON_MATCHING (JP): with JP's file indices the played ternary branches; retail's first `if ( played )` then
-// takes its fallthrough's first insn as delay slot where ours threads into the ternary (a beql): reorg residue.
-#if VERSION_JP
-INCLUDE_ASM("asm/nonmatchings/13490", Score_DrawRecordTable);
-#else
 void Score_DrawRecordTable( u16 count, playerRecord_t *records, u8 kind, s16 x, s32 y ) {
     s16 digits[4];
     s32 i;
@@ -842,6 +837,7 @@ void Score_DrawRecordTable( u16 count, playerRecord_t *records, u8 kind, s16 x, 
     s16 rowY;
     s16 rowX;      /* the plate's x, then the first column's */
     s16 topY;      /* of the upper number */
+    s16 colX;      /* the average's column */
 
     rowX = x + 0x2C;
     Draw_Image( FILE_IMG_SCORE_DRAW_RECORD_TABLE_0, rowX, y );
@@ -866,13 +862,14 @@ void Score_DrawRecordTable( u16 count, playerRecord_t *records, u8 kind, s16 x, 
             Menu_DrawImage( digits[2], rowX + 18, rowY + 7 );
             Menu_DrawImage( digits[3], rowX + 26, rowY + 7 );
         }
-        Draw_Image( played ? FILE_IMG_SCORE_DRAW_RECORD_TABLE_7 : FILE_IMG_SCORE_DRAW_RECORD_TABLE_6, rowX + 0x26, rowY );
+        colX = rowX + 0x26;
+        Draw_Image( played ? FILE_IMG_SCORE_DRAW_RECORD_TABLE_7 : FILE_IMG_SCORE_DRAW_RECORD_TABLE_6, colX, rowY );
         if ( played ) {
             Score_GetDigits( digits, score_averages[kind][i] * 10.0f, TRUE, TRUE );
-            Menu_DrawImage( digits[0], rowX + 0x2A, rowY + 7 );
-            Menu_DrawImage( digits[1], rowX + 0x31, rowY + 7 );
-            Menu_DrawImage( digits[2], rowX + 0x39, rowY + 7 );
-            Menu_DrawImage( digits[3], rowX + 0x43, rowY + 7 );
+            Menu_DrawImage( digits[0], colX + 4, rowY + 7 );
+            Menu_DrawImage( digits[1], colX + 11, rowY + 7 );
+            Menu_DrawImage( digits[2], colX + 19, rowY + 7 );
+            Menu_DrawImage( digits[3], colX + 29, rowY + 7 );
         }
         Draw_Image( FILE_IMG_SCORE_DRAW_RECORD_TABLE_6, rowX + 0x4C, rowY );
         if ( played ) {
@@ -893,7 +890,6 @@ void Score_DrawRecordTable( u16 count, playerRecord_t *records, u8 kind, s16 x, 
         rowY += 0x1C;
     }
 }
-#endif
 
 /*
 ================
