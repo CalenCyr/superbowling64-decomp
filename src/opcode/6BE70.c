@@ -8,6 +8,13 @@
 /* The unit's uninitialised state (it has no .data). */
 static u16 op_modeFrames; /* frames in the current mode */
 
+/* frames of the logo of mode 0: JP shows it longer (it has no logo of mode 0xA before it) */
+#if VERSION_JP
+#define OP_LOGO_FRAMES  80
+#else
+#define OP_LOGO_FRAMES  70
+#endif
+
 /*
 ================
 OP_Init
@@ -72,11 +79,7 @@ s32 OP_Frame( void ) {
     case 0:
         Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
         Draw_Image( FILE_IMG_OP_FRAME_0, 0x3C, 0x58 );
-#if VERSION_JP
-        if ( ++op_modeFrames >= 80 ) {
-#else
-        if ( ++op_modeFrames >= 70 ) {
-#endif
+        if ( ++op_modeFrames >= OP_LOGO_FRAMES ) {
             game_leaveState = 1;
             if ( game_fade == 0xFF ) {
                 game_fade = 0x107;

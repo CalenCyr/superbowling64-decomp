@@ -7,6 +7,13 @@
 #include "opcode/opcode.h"
 #include "files.h"
 
+/* how long the prompt that the pak is full (step 23) stays up: longer in US */
+#if VERSION_JP
+#define OP_PAK_FULL_PROMPT      PROMPT_TIMED
+#else
+#define OP_PAK_FULL_PROMPT      PROMPT_TIMED_LONG
+#endif
+
 static u8 op_checkStep = 0; /* step of OP_CheckSettings */
 static contMsg_t op_contMsg; /* message to and from the controller thread */
 
@@ -78,14 +85,13 @@ s32 OP_CheckSettings( void ) {
 #if VERSION_JP
             } else {
                 op_checkStep = 30;
-            }
 #else
             } else if ( cont_result == 1 ) {
                 op_checkStep = 30;
             } else {
                 op_checkStep = 28;
-            }
 #endif
+            }
         }
         break;
     case 7:
@@ -198,11 +204,7 @@ s32 OP_CheckSettings( void ) {
         }
         break;
     case 23:
-#if VERSION_JP
-        if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_2, PROMPT_TIMED ) ) {
-#else
-        if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_2, PROMPT_TIMED_LONG ) ) {
-#endif
+        if ( Save_ShowPrompt( FILE_MDL_OP_CHECK_SETTINGS_2, OP_PAK_FULL_PROMPT ) ) {
             op_checkStep = 10;
         }
         break;
