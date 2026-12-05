@@ -553,6 +553,25 @@ package_macos() {
     echo "package.sh: $out/$name.zip (macOS $minos or later)"
 }
 
+# a package's SDL3 entry in its THIRD-PARTY-NOTICES.txt: from the line that starts it to the next blank line
+sdl3_entry() {
+    awk '/^SDL3 / { p = 1 } p && /^$/ { exit } p' "$1/THIRD-PARTY-NOTICES.txt"
+}
+
+# the universal package's SDL3 entry from the arm64 and x64 packages' licenses/ folders
+sdl3_universal_license() {
+    local out=$1 arm=$2 intel=$3 a b
+    a=$(sdl3_entry "$arm")
+    b=$(sdl3_entry "$intel")
+    [ -n "$a" ] && [ -n "$b" ] || die "a macOS package's THIRD-PARTY-NOTICES.txt has no SDL3 entry"
+    if [ "$a" = "$b" ] && cmp -s "$arm/SDL3/LICENSE.txt" "$intel/SDL3/LICENSE.txt"; then
+        license_entry "$out" SDL3 "$a" "$arm/SDL3/LICENSE.txt"
+    else
+        license_entry "$out" SDL3/arm64 "$(echo "$a" | sed -e '1s/$/ (the arm64 part)/' -e 's|in SDL3/LICENSE.txt|in SDL3/arm64/LICENSE.txt|')" "$arm/SDL3/LICENSE.txt"
+        license_entry "$out" SDL3/x64 "$(echo "$b" | sed -e '1s/$/ (the x64 part)/' -e 's|in SDL3/LICENSE.txt|in SDL3/x64/LICENSE.txt|')" "$intel/SDL3/LICENSE.txt"
+    fi
+}
+
 # one app holding both architectures, from the two per-architecture packages
 package_macos_universal() {
     local arm=$1 intel=$2 out=$3 name=sb64-macos-universal tmp dir app a b f minos sdlname
@@ -577,10 +596,10 @@ package_macos_universal() {
     check_macho_refs "$app"
     sign_app "$app"
     readme macos "$dir" "Option+Return" "ARCH=Apple silicon and Intel" "MINOS=$minos"
-    # the two packages' licences, which must agree (the same libraries, joined)
-    diff -r "$tmp/arm64/sb64-macos-arm64/licenses" "$tmp/x86_64/sb64-macos-x64/licenses" > /dev/null ||
-        die "the arm64 and x64 packages' licenses/ differ (different SDL3 versions?)"
-    ditto "$tmp/arm64/sb64-macos-arm64/licenses" "$dir/licenses"
+    # the licences: the two packages' SDL3 entries, one when they agree, else one per architecture (the two runners'
+    # Homebrew may have different SDL3 versions, which lipo joins)
+    licenses_begin "$dir"
+    sdl3_universal_license "$dir" "$tmp/arm64/sb64-macos-arm64/licenses" "$tmp/x86_64/sb64-macos-x64/licenses"
     no_rom "$dir"
     rm -rf "$tmp"
     rm -f "$out/$name.zip"

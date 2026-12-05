@@ -897,7 +897,7 @@ licence files are copied beside it from where the library's package installed th
 | Windows (MSYS2) | `SDL3/` (zlib), `libiconv/` (LGPL 2.1 or later: `COPYING.LIB`, and the rest of MSYS2's licence folder; the notice gives the GNU tarball and MSYS2's source package), `mingw-w64/` (the runtime linked into `sb64.exe`: ZPL 2.1 and its other notices, from MSYS2's `crt` package) |
 | Windows (Fedora cross build) | `SDL3/` (Fedora's `mingw64-SDL3`), `mingw-w64/` (Fedora's `mingw64-crt`) |
 | AppImage | `SDL3/`, from the install of the SDL3 built in CI (`share/licenses/SDL3/LICENSE.txt`, SDL's own `LICENSE.txt`) |
-| macOS | `SDL3/`, from Homebrew's `sdl3` keg; the universal package takes the two packages' folder, which must agree |
+| macOS | `SDL3/`, from Homebrew's `sdl3` keg; the universal package joins the two packages' SDL3 entries (one per architecture, `SDL3/arm64/` and `SDL3/x64/`, when the two runners' Homebrew SDL3 versions differ) |
 | Linux tar.gz | no library (SDL3 is the system's) |
 
 A licence file that isn't there fails the packaging, and so does a bundled DLL with no entry in `package.sh`
