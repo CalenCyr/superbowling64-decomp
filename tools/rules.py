@@ -20,6 +20,16 @@ in a `#if VERSION_JP` branch is JP's asm for a function whose C (the `#else` bra
 (`JP-only INCLUDE_ASM`), never as a parked US function, and the function's header comment may stand above the
 `#if VERSION_JP`. Every other line of either branch is checked as usual.
 
+Preprocessor branches (`#if`/`#ifdef`/`#ifndef`/`#elif`/`#else`) are never read as one stream: an opening line
+written in both branches (`static T x[N] = {`, `if ( a ) {`) would unbalance the braces and swallow the rest of the
+unit. Every file is read once per view (VIEWS: the US build, the JP build, the native port), each view keeping only
+the branches its configuration compiles, as the compiler does; `#ifdef NON_MATCHING` is never compiled (the parked
+draft). A function counts once, with the findings of every view; a finding about something missing (an unused
+local, an empty block, a bare `;`) stands only when every view that compiles its line reports it, since the use
+may sit in another view's branch. A header comment may stand above the conditional that holds a definition.
+Safety net: a function definition in a checked unit (a one-line head at column 0 ending in `{`, counted without the
+parser) that no view parsed is a PARSE ERROR, exit status 2, so a parser slip cannot leave a unit unchecked.
+
 What it checks, per function body (findings in a type, global or macro are charged to every function
 that names it):
 
@@ -160,14 +170,110 @@ def blank_version_jp_asm(text):
     return "\n".join(lines), stubs
 
 
-class Source:
-    """A file split into code tokens (preprocessor lines removed), comments by line, and directives."""
+# The configurations the source is read in, one at a time (`select_branches`): the US build (the default), the JP
+# build, and the native port (port/CMakeLists.txt's GAME_DEFS; NON_MATCHING is left out, its branch is the parked
+# draft, exempt). A function counts once; a finding in any view is reported once.
+VIEWS = (
+    ("US", {"VERSION_US": 1, "NDEBUG": 1}),
+    ("JP", {"VERSION_JP": 1}),
+    ("native", {"TARGET_NATIVE": 1, "NDEBUG": 1, "__BYTE_ORDER__": 1234, "__ORDER_LITTLE_ENDIAN__": 1234}),
+)
 
-    def __init__(self, path, text=None):
+COND_RE = re.compile(r"#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)", re.S)
+DEFINE_RE = re.compile(r"#\s*(define|undef)\s+(\w+)(\(?)(.*)", re.S)
+
+
+def eval_condition(expr, defines, where):
+    """The value of an `#if`/`#elif` expression under `defines` (an undefined name is 0, as in C)."""
+    expr = re.sub(r"/\*.*?\*/|//.*", " ", expr, flags=re.S).replace("\\\n", " ")
+    expr = re.sub(r"\bdefined\s*\(\s*(\w+)\s*\)|\bdefined\s+(\w+)",
+                  lambda m: " 1 " if (m.group(1) or m.group(2)) in defines else " 0 ", expr)
+    out = []
+    for tok in re.findall(r"0[xX][0-9a-fA-F]+|\d+|\w+|&&|\|\||[=!<>]=|<<|>>|\S", expr):
+        if tok == "&&":
+            out.append(" and ")
+        elif tok == "||":
+            out.append(" or ")
+        elif tok == "!":
+            out.append(" not ")
+        elif re.match(r"[A-Za-z_]", tok):
+            out.append(str(defines.get(tok, 0)))
+        elif re.match(r"\d", tok):
+            out.append(str(int(re.sub(r"[uUlL]+$", "", tok), 0)))
+        elif tok in ("(", ")", "==", "!=", "<", ">", "<=", ">=", "+", "-", "*", "<<", ">>", "&", "|"):
+            out.append(tok)
+        else:
+            raise ValueError(f"{where}: unsupported `{tok}` in `#if {expr.strip()}`")
+    return bool(eval("".join(out) or "0", {"__builtins__": {}}))
+
+
+def select_branches(text, view, where="?"):
+    """Blank the lines of every preprocessor branch the configuration `view` does not compile, keeping line numbers
+    and the directive lines, so each `#if`/`#elif`/`#else` group contributes one branch and the parser never reads
+    two branches as one stream. `#define`/`#undef` in compiled lines update the configuration (header guards,
+    `#ifndef X` / `#define X`). Returns the text and the set of blanked line numbers (1-based)."""
+    defines = dict(view[1])
+    lines = text.split("\n")
+    blanked = set()
+    stack = []          # per open group: [this branch compiled, a branch already taken, the group's parent compiled]
+    active = True
+    i = 0
+    while i < len(lines):
+        start, d = i, lines[i].strip()
+        if d.startswith("#"):
+            while lines[i].rstrip().endswith("\\") and i + 1 < len(lines):
+                i += 1
+                d += "\n" + lines[i].strip()
+            m = COND_RE.match(d)
+            if m:
+                kw, rest = m.group(1), m.group(2)
+                ln = f"{where}:{start + 1}"
+                if kw in ("if", "ifdef", "ifndef"):
+                    if not active:
+                        take = False
+                    elif kw == "if":
+                        take = eval_condition(rest, defines, ln)
+                    else:
+                        take = (rest.split()[0] in defines) == (kw == "ifdef")
+                    stack.append([take, take, active])
+                    active = take
+                elif not stack:
+                    raise ValueError(f"{ln}: #{kw} without #if")
+                elif kw == "endif":
+                    active = stack.pop()[2]
+                else:
+                    top = stack[-1]
+                    take = top[2] and not top[1] and (kw == "else" or eval_condition(rest, defines, ln))
+                    top[0], top[1] = take, top[1] or take
+                    active = take
+            elif active:
+                m = DEFINE_RE.match(d)
+                if m and m.group(1) == "undef":
+                    defines.pop(m.group(2), None)
+                elif m:
+                    val = m.group(4).strip() if not m.group(3) else ""
+                    defines[m.group(2)] = int(val, 0) if re.fullmatch(r"\d+|0[xX][0-9a-fA-F]+", val) else 1
+            i += 1
+            continue
+        if not active:
+            lines[i] = ""
+            blanked.add(i + 1)
+        i += 1
+    return "\n".join(lines), blanked
+
+
+class Source:
+    """A file split into code tokens (preprocessor lines removed), comments by line, and directives. With a `view`
+    (a VIEWS entry), the branches that configuration does not compile are blanked first (`select_branches`)."""
+
+    def __init__(self, path, text=None, view=None):
         self.path = path
         self.rel = rel(path)
         self.text, self.jp_stubs = blank_version_jp_asm(
             blank_non_matching(path.read_text(errors="replace") if text is None else text))
+        self.blanked = set()
+        if view is not None:
+            self.text, self.blanked = select_branches(self.text, view, self.rel)
         self.lines = self.text.split("\n")
         self.comments = {}          # line -> [comment text]
         self.directives = []        # (line, text) with continuations joined
@@ -518,7 +624,7 @@ def tag_members(body, known_types):
 # ---------------------------------------------------------------- the checker
 
 class Checker:
-    def __init__(self, targets, advisory=True):
+    def __init__(self, targets, advisory=True, view=VIEWS[0]):
         self.advisory = advisory
         self.allow = self._read_config()
         headers = sorted((ROOT / "include").rglob("*.h"))
@@ -530,7 +636,7 @@ class Checker:
                 units.append(Path(t).resolve())
         # known type names: a first pass over typedefs in every file
         self.known_types = {"u8", "s8", "u16", "s16", "u32", "s32", "u64", "s64", "f32", "f64"}
-        sources = [Source(p) for p in headers + units]
+        sources = [Source(p, view=view) for p in headers + units]
         for s in sources:
             toks = s.tokens
             for k, t in enumerate(toks):
@@ -1128,14 +1234,12 @@ class Checker:
             return
         # R33 header comment
         head_line = fn.head[0].line if fn.head else fn.line
-        # the US definition of a function JP takes from asm: its header stands above the `#if VERSION_JP` block
+        # a definition inside a conditional (the US definition of a function JP takes from asm, a function only one
+        # build has): its header stands above the `#if`, past the directives and the branches this view blanks
         k = head_line - 1
-        if k >= 1 and re.match(r"#\s*else\b", src.lines[k - 1].strip()):
-            j = k - 1
-            while j >= 1 and not src.lines[j - 1].strip():
-                j -= 1
-            if j >= 1 and VERSION_JP_IF.match(src.lines[j - 1].strip()):
-                head_line = j
+        while k >= 1 and (k in src.blanked or COND_RE.match(src.lines[k - 1].strip())):
+            k -= 1
+        head_line = k + 1
         above = src.lines[head_line - 2].strip() if head_line >= 2 else ""
         if not (src.comments.get(head_line - 1) or above.endswith("*/")):
             self.add(src, fn.line, "R33", "advisory", "no header comment", func=fn)
@@ -1255,6 +1359,81 @@ class Checker:
         return rows
 
 
+# Findings about something missing (a local nobody reads, an empty block, a bare `;`): one view can see them only
+# because another view's branch, which holds the use or the statement, is blanked. They stand only when every view
+# that compiles their line reports them.
+ABSENCE_RE = re.compile(r"unused local|is assigned but never read|empty \w+ block|bare `;`")
+
+
+def merge_views(checkers, tfiles):
+    """Run each view's checker; return the function rows (one per function, its findings from every view) and the
+    findings to show (in a checked file, or charged to a checked function), each (file, line, rule, tier, function)
+    once. A finding on a line only some views compile comes from those views; an absence finding (ABSENCE_RE)
+    must be reported by every view that compiles its line."""
+    key = lambda f: (f["file"], f["line"], f["rule"], f["tier"], f["function"])
+    reported, blanked = [], []          # per view: finding keys; file -> blanked lines
+    for chk in checkers:
+        chk.run()
+        reported.append({key(f.as_dict()) for f in chk.findings})
+        blanked.append({u.src.rel: u.src.blanked for u in chk.units})
+
+    def stands(f):
+        if f["rule"] != "R17" or not ABSENCE_RE.search(f["message"]):
+            return True
+        return all(key(f) in rep or f["line"] in bl.get(f["file"], ()) for rep, bl in zip(reported, blanked))
+
+    rows, by_name, shown, seen = [], {}, [], set()
+    for chk in checkers:
+        # findings in headers charged to checked functions are shown too
+        charged = {id(f) for u in chk.units for fn in u.functions
+                   if u.src.path.resolve() in chk.target_paths for f in fn.findings}
+        for f in chk.findings:
+            d = f.as_dict()
+            if (f.file in tfiles or id(f) in charged) and key(d) not in seen and stands(d):
+                seen.add(key(d))
+                shown.append(f)
+        for r in chk.results(targets_only=True):
+            for field in ("match_findings", "advisory_findings"):
+                r[field] = [d for d in r[field] if stands(d)]
+            old = by_name.get((r["unit"], r["function"]))
+            if old is None or (old["kind"] == "parked" and r["kind"] == "c"):
+                if old is not None:
+                    rows.remove(old)
+                by_name[(r["unit"], r["function"])] = r
+                rows.append(r)
+                continue
+            for field in ("match_findings", "advisory_findings"):
+                have = {key(d) for d in old[field]}
+                old[field] += [d for d in r[field] if key(d) not in have]
+    shown.sort(key=lambda f: (f.file, f.line, f.rule))
+    return rows, shown
+
+
+# A function definition's head on one line at column 0, ending in its `{`: the safety net's independent count.
+DEF_LINE_RE = re.compile(r"^(?!(?:typedef|struct|union|enum|extern|return|if|else|while|for|switch|do)\b)"
+                         r"[A-Za-z_][\w \t*]*?\b([A-Za-z_]\w*)\s*\([^=;]*\)\s*\{\s*(?://.*|/\*.*)?$")
+
+
+def missed_definitions(chk, rows):
+    """[(file, [names])]: functions a checked unit defines (by a line count independent of the parser, in every
+    branch but a parked `#ifdef NON_MATCHING` draft) that no view's parse found, as a function or a stub. A parser
+    slip then fails loudly instead of leaving a unit unchecked."""
+    found = {}
+    for r in rows:
+        found.setdefault(r["file"], set()).add(r["function"])
+    out = []
+    for u in chk.units:
+        if u.src.path.resolve() not in chk.target_paths or chk.is_header(u.src):
+            continue
+        names = set(found.get(u.src.rel, ())) | {n for n, _ in u.src.jp_stubs}
+        text = blank_non_matching(u.src.path.read_text(errors="replace"))
+        defs = [m.group(1) for m in map(DEF_LINE_RE.match, text.split("\n")) if m]
+        miss = sorted({d for d in defs if d not in names})
+        if miss:
+            out.append((u.src.rel, miss))
+    return out
+
+
 def load_exact(report_path):
     exact = set()
     r = json.load(open(report_path))
@@ -1286,15 +1465,11 @@ def main(argv=None):
     default = not targets
     if default:
         targets = sorted((ROOT / "src").rglob("*.c"))
-    chk = Checker(targets, advisory=not args.no_advisory)
-    chk.run()
-    rows = chk.results(targets_only=True)
     tfiles = {rel(t) for t in targets}
-    # findings in headers charged to checked functions are shown too
-    charged = {id(f) for u in chk.units for fn in u.functions
-               if u.src.path.resolve() in chk.target_paths for f in fn.findings}
-    shown = [f for f in chk.findings if f.file in tfiles or id(f) in charged]
-    shown.sort(key=lambda f: (f.file, f.line, f.rule))
+    checkers = [Checker(targets, advisory=not args.no_advisory, view=v) for v in VIEWS]
+    rows, shown = merge_views(checkers, tfiles)
+    chk = checkers[0]
+    missed = missed_definitions(chk, rows)
     exact = load_exact(args.report) if args.report else None
 
     out = sys.stdout if args.json != "-" else sys.stderr
@@ -1335,6 +1510,9 @@ def main(argv=None):
           f"{counts['parked_include_asm']} parked INCLUDE_ASM, {counts['jp_include_asm']} JP-only INCLUDE_ASM, "
           f"{counts['match_findings']} [match] findings, "
           f"{counts['advisory_findings']} advisory findings", file=out)
+    for f, names in missed:
+        print(f"rules: PARSE ERROR: {f}: {len(names)} function definition(s) the parser did not see, so they were "
+              f"not checked: {', '.join(names)} (fix tools/rules.py)", file=sys.stderr)
     if args.json:
         data = {"version": 1, "counts": counts, "functions": rows,
                 "findings": [f.as_dict() for f in shown],
@@ -1345,6 +1523,8 @@ def main(argv=None):
             sys.stdout.write(text)
         else:
             Path(args.json).write_text(text)
+    if missed:
+        return 2
     return 1 if counts["match_findings"] else 0
 
 
