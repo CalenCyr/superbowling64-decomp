@@ -9,7 +9,8 @@ Y = yaml.safe_load(open(W + 'superbowling.yaml'))
 if len(sys.argv) > 1:
     modes = json.load(open(sys.argv[1]))
 else:
-    modes = {m.group(1): 'c' for m in re.finditer(r'^      - \[0x[0-9A-F]+, c, ([\w/]+)\]', open(W + 'superbowling.jp.yaml').read(), re.M)}
+    # a code unit by its `c` subsegment, a data-only unit (no code) by its `.data` one
+    modes = {m.group(1): 'c' for m in re.finditer(r'^      - \[0x[0-9A-F]+, (?:c|\.data), ([\w/]+)\]', open(W + 'superbowling.jp.yaml').read(), re.M)}
 place = json.load(open(S + 'place.json'))
 def mapro(off):
     i = bisect.bisect_right(IVS, off) - 1
