@@ -19,16 +19,17 @@ static s16 gs_teamModelFiles[8] = {
 
 /* per character: file of its animation */
 static s16 gs_teamAnimFiles[8] = {
-    0x7D8, 0x7DB, 0x7F9, 0x7F0, 0x7B3, 0x7C8, 0x7EA, 0x7C2,
+    FILE_ANIM_GS_ANIM_FILES_0, FILE_ANIM_GS_ANIM_FILES_1, FILE_ANIM_GS_ANIM_FILES_2, FILE_ANIM_GS_ANIM_FILES_3,
+    FILE_ANIM_GS_ANIM_FILES_4, FILE_ANIM_GS_ANIM_FILES_5, FILE_ANIM_GS_ANIM_FILES_6, FILE_ANIM_GS_ANIM_FILES_8,
 };
 
 /* the scene of the team select */
 static objParams_t gs_teamScene[] = {
-    { 1.0f, 0.0f, { 2056.0f, 320.0f, 240.0f } },
-    { 0.0f, 10.0f, { 568.0f, 2032.0f, -320.0f, -50.0f, 300.0f, 1.0f } },
-    { 0.0f, 11.0f, { 568.0f, 2032.0f, -220.0f, -50.0f, 100.0f, 1.0f } },
-    { 0.0f, 12.0f, { 568.0f, 2032.0f, 220.0f, -50.0f, 100.0f, 1.0f } },
-    { 0.0f, 13.0f, { 568.0f, 2032.0f, 320.0f, -50.0f, 300.0f, 1.0f } },
+    { 1.0f, 0.0f, { FILE_CAM_GA_STAGE_SCENE0, 320.0f, 240.0f } },
+    { 0.0f, 10.0f, { FILE_MDL_GA_CHARACTER_6, FILE_ANIM_GS_ANIM_FILES_3, -320.0f, -50.0f, 300.0f, 1.0f } },
+    { 0.0f, 11.0f, { FILE_MDL_GA_CHARACTER_6, FILE_ANIM_GS_ANIM_FILES_3, -220.0f, -50.0f, 100.0f, 1.0f } },
+    { 0.0f, 12.0f, { FILE_MDL_GA_CHARACTER_6, FILE_ANIM_GS_ANIM_FILES_3, 220.0f, -50.0f, 100.0f, 1.0f } },
+    { 0.0f, 13.0f, { FILE_MDL_GA_CHARACTER_6, FILE_ANIM_GS_ANIM_FILES_3, 320.0f, -50.0f, 300.0f, 1.0f } },
     { -2.0f, 0.0f },
 };
 
@@ -40,7 +41,11 @@ static menuItem_t gs_teamItems[28] = {
     { -1, FILE_IMG_GS_MODE_MENU_0, 128, 8, 0xFF, SLIDE_NONE },
     { -1, FILE_IMG_GS_MODE_MENU_0, 192, 8, 0xFF, SLIDE_NONE },
     { -1, FILE_IMG_GS_MODE_MENU_0, 256, 8, 0xFF, SLIDE_NONE },
+#if VERSION_JP
+    { -1, FILE_IMG_GS_TEAM_ITEMS_0, 56, 12, 0xFF, SLIDE_LEFT }, /* JP: placed for its own title image */
+#else
     { -1, FILE_IMG_GS_TEAM_ITEMS_0, 32, 12, 0xFF, SLIDE_LEFT },
+#endif
     { -1, FILE_IMG_GS_TEAM_ITEMS_1, 20, 48, 153, SLIDE_LEFT },
     { 12, FILE_IMG_GS_TEAM_ITEMS_2, 196, 48, 153, SLIDE_RIGHT },
     { 13, FILE_IMG_GS_TEAM_ITEMS_3, 40, 44, 153, SLIDE_LEFT },
@@ -65,32 +70,40 @@ static menuItem_t gs_teamItems[28] = {
     { -1, MENU_END, 0, 0, 0xFF, SLIDE_NONE },
 };
 
-/* the players' character names: ids 24-27 and 28-31 */
-static menuItem_t gs_teamNameItems[9] = {
+/* the players' character names: ids 24-27 and 28-31; in JP, ids 20-23 an image over each player still waiting */
+static menuItem_t gs_teamNameItems[] = {
+#if VERSION_JP
+    { 20, FILE_IMG_GS_TEAM_NAME_ITEMS_2, 28, 92, 0xFF, SLIDE_NONE },
+    { 21, FILE_IMG_GS_TEAM_NAME_ITEMS_2, 76, 88, 0xFF, SLIDE_NONE },
+    { 22, FILE_IMG_GS_TEAM_NAME_ITEMS_2, 196, 88, 0xFF, SLIDE_NONE },
+    { 23, FILE_IMG_GS_TEAM_NAME_ITEMS_2, 244, 92, 0xFF, SLIDE_NONE },
+#endif
     { 24, FILE_IMG_GS_TEAM_NAME_ITEMS_0, 28, 132, 0xFF, SLIDE_NONE },
     { 28, FILE_IMG_GS_TEAM_NAME_ITEMS_1, 28, 140, 0xFF, SLIDE_NONE },
     { 25, FILE_IMG_GS_TEAM_NAME_ITEMS_0, 28, 132, 0xFF, SLIDE_NONE },
     { 29, FILE_IMG_GS_TEAM_NAME_ITEMS_1, 28, 140, 0xFF, SLIDE_NONE },
-    { 26, FILE_IMG_GS_TEAM_NAME_ITEMS_2, 28, 132, 0xFF, SLIDE_NONE },
-    { 30, FILE_IMG_GS_TEAM_NAME_ITEMS_3, 28, 140, 0xFF, SLIDE_NONE },
-    { 27, FILE_IMG_GS_TEAM_NAME_ITEMS_2, 28, 132, 0xFF, SLIDE_NONE },
-    { 31, FILE_IMG_GS_TEAM_NAME_ITEMS_3, 28, 140, 0xFF, SLIDE_NONE },
+    { 26, FILE_IMG_GS_TEAM_NAME_ITEMS_0, 28, 132, 0xFF, SLIDE_NONE },
+    { 30, FILE_IMG_GS_TEAM_NAME_ITEMS_1, 28, 140, 0xFF, SLIDE_NONE },
+    { 27, FILE_IMG_GS_TEAM_NAME_ITEMS_0, 28, 132, 0xFF, SLIDE_NONE },
+    { 31, FILE_IMG_GS_TEAM_NAME_ITEMS_1, 28, 140, 0xFF, SLIDE_NONE },
     { -1, MENU_END, 0, 0, 0xFF, SLIDE_NONE },
 };
 
 /* per character: image of the second line of its name */
 static s16 gs_nameLine2Images[8] = {
-    FILE_IMG_GS_NAME_LINE2_0, FILE_IMG_GS_NAME_LINE2_1, FILE_IMG_GS_NAME_LINE2_1, FILE_IMG_GS_TEAM_NAME_ITEMS_3, FILE_IMG_GS_NAME_LINE2_2, FILE_IMG_GS_NAME_LINE2_3, FILE_IMG_GS_NAME_LINE2_4, FILE_IMG_GS_NAME_LINE2_0,
+    FILE_IMG_GS_NAME_LINE2_0, FILE_IMG_GS_NAME_LINE2_1, FILE_IMG_GS_NAME_LINE2_1, FILE_IMG_GS_TEAM_NAME_ITEMS_1, FILE_IMG_GS_NAME_LINE2_2, FILE_IMG_GS_NAME_LINE2_3, FILE_IMG_GS_NAME_LINE2_4, FILE_IMG_GS_NAME_LINE2_0,
 };
 
 /* per character: image of the first line of its name */
 static s16 gs_nameLine1Images[8] = {
-    0xA5C, 0xA5D, 0xA5D, 0xA5C, 0xA5C, 0xA5C, 0xA5D, 0xA5C,
+    FILE_IMG_GS_NAME_LINE1_0, FILE_IMG_GS_TEAM_NAME_ITEMS_0, FILE_IMG_GS_TEAM_NAME_ITEMS_0, FILE_IMG_GS_NAME_LINE1_0,
+    FILE_IMG_GS_NAME_LINE1_0, FILE_IMG_GS_NAME_LINE1_0, FILE_IMG_GS_TEAM_NAME_ITEMS_0, FILE_IMG_GS_NAME_LINE1_0,
 };
 
 /* per character: its image once unlocked */
 static s16 gs_teamPortraits[8] = {
-    0x8C2, 0x8C5, 0x8BE, 0x8C3, 0x8BF, 0x8C4, 0x8C1, 0x8C0,
+    FILE_IMG_GS_TEAM_ITEMS_10, FILE_IMG_GS_TEAM_ITEMS_11, FILE_IMG_GS_TEAM_ITEMS_12, FILE_IMG_GS_TEAM_ITEMS_13,
+    FILE_IMG_GS_TEAM_ITEMS_14, FILE_IMG_GS_TEAM_ITEMS_15, FILE_IMG_GS_TEAM_ITEMS_16, FILE_IMG_GS_TEAM_ITEMS_17,
 };
 
 /* per character: x of a player's cursor on it */
@@ -122,20 +135,23 @@ static u8 gs_barHeights[8][3] = {
     { 28, 36, 28 },
 };
 
-/* per player: image of its name */
+#if !VERSION_JP
+/* per player: image of its name (JP numbers these three sets in player order: GS_TeamSelect adds) */
 static s16 gs_playerNameImages[4] = {
-    0x8C9, 0x8C8, 0x8C7, 0x8C6,
+    FILE_IMG_GS_TEAM_ITEMS_18, FILE_IMG_GS_TEAM_ITEMS_19, FILE_IMG_GS_TEAM_ITEMS_20, FILE_IMG_GS_TEAM_ITEMS_21,
 };
 
 /* per player: image of its name, the computer playing */
 static s16 gs_cpuNameImages[4] = {
-    0x8CD, 0x8CC, 0x8CB, 0x8CA,
+    FILE_IMG_GS_CPU_NAME_IMAGES_0, FILE_IMG_GS_CPU_NAME_IMAGES_1, FILE_IMG_GS_CPU_NAME_IMAGES_2,
+    FILE_IMG_GS_CPU_NAME_IMAGES_3,
 };
 
 /* per player: image of its name while it waits its turn */
 static s16 gs_waitNameImages[4] = {
-    0x8AD, 0x8AC, 0x8AB, 0x8AA,
+    FILE_IMG_GS_TEAM_ITEMS_6, FILE_IMG_GS_TEAM_ITEMS_7, FILE_IMG_GS_TEAM_ITEMS_8, FILE_IMG_GS_TEAM_ITEMS_9,
 };
+#endif
 
 static u8 gs_teamSlideStep = 30; /* slide step of the team select */
 static u8 gs_teamChoice = 0; /* CHOICE_IN etc.; 4: the name entry */
@@ -306,6 +322,9 @@ s32 GS_TeamSelect( void ) {
         gs_modelPos[0][0] = -290;
         gs_modelPos[0][1] = -50;
         gs_modelPos[0][2] = 200;
+#if VERSION_JP
+        Menu_SetItem( gs_teamNameItems, 20, MENU_NONE, 0x34, 0x5C, MENU_NONE );
+#endif
         break;
     case 2:
         gs_barX[0][0] = 0x38;
@@ -326,6 +345,10 @@ s32 GS_TeamSelect( void ) {
         gs_modelPos[1][0] = 290;
         gs_modelPos[1][1] = -50;
         gs_modelPos[1][2] = 200;
+#if VERSION_JP
+        Menu_SetItem( gs_teamNameItems, 20, MENU_NONE, 0x34, 0x5C, MENU_NONE );
+        Menu_SetItem( gs_teamNameItems, 21, MENU_NONE, 0xDC, 0x5C, MENU_NONE );
+#endif
         break;
     case 3:
         gs_barX[0][0] = 0x20;
@@ -355,6 +378,11 @@ s32 GS_TeamSelect( void ) {
         gs_modelPos[2][0] = 290;
         gs_modelPos[2][1] = -50;
         gs_modelPos[2][2] = 200;
+#if VERSION_JP
+        Menu_SetItem( gs_teamNameItems, 20, MENU_NONE, 0x1C, 0x58, MENU_NONE );
+        Menu_SetItem( gs_teamNameItems, 21, MENU_NONE, 0x4C, 0x5C, MENU_NONE );
+        Menu_SetItem( gs_teamNameItems, 22, MENU_NONE, 0xDC, 0x5C, MENU_NONE );
+#endif
         break;
     case 4:
         gs_barX[0][0] = 0x20;
@@ -393,6 +421,12 @@ s32 GS_TeamSelect( void ) {
         gs_modelPos[3][0] = 320;
         gs_modelPos[3][1] = -50;
         gs_modelPos[3][2] = 300;
+#if VERSION_JP
+        Menu_SetItem( gs_teamNameItems, 20, MENU_NONE, 0x1C, 0x58, MENU_NONE );
+        Menu_SetItem( gs_teamNameItems, 21, MENU_NONE, 0x4C, 0x5C, MENU_NONE );
+        Menu_SetItem( gs_teamNameItems, 22, MENU_NONE, 0xC4, 0x5C, MENU_NONE );
+        Menu_SetItem( gs_teamNameItems, 23, MENU_NONE, 0xF4, 0x58, MENU_NONE );
+#endif
         break;
     }
 
@@ -532,6 +566,15 @@ s32 GS_TeamSelect( void ) {
     }
     for ( i = 0; i < game_numPlayers; i++ ) {
         if ( shown[i] ) {
+#if VERSION_JP
+            if ( !( game_players[i] >> 7 ) ) {
+                Menu_SetItem( gs_teamItems, i + 8, FILE_IMG_GS_TEAM_ITEMS_18 + i,
+                               ( game_players[i] & 0xF ) * 32 + 32, MENU_NONE, 0xFF );
+            } else {
+                Menu_SetItem( gs_teamItems, i + 8, FILE_IMG_GS_CPU_NAME_IMAGES_0 + i,
+                               ( game_players[i] & 0xF ) * 32 + 32, MENU_NONE, 0xFF );
+            }
+#else
             if ( !( game_players[i] >> 7 ) ) {
                 Menu_SetItem( gs_teamItems, i + 8, gs_playerNameImages[i], ( game_players[i] & 0xF ) * 32 + 32,
                                MENU_NONE, 0xFF );
@@ -539,10 +582,15 @@ s32 GS_TeamSelect( void ) {
                 Menu_SetItem( gs_teamItems, i + 8, gs_cpuNameImages[i], ( game_players[i] & 0xF ) * 32 + 32,
                                MENU_NONE, 0xFF );
             }
+#endif
             Menu_SetItem( gs_teamItems, i + 16, gs_cursorImages[game_players[i] & 0xF],
                            gs_cursorX[game_players[i] & 0xF], MENU_NONE, MENU_NONE );
         } else {
+#if VERSION_JP
+            Menu_SetItem( gs_teamItems, i + 16, FILE_IMG_GS_TEAM_ITEMS_6 + i, 0x82, MENU_NONE, MENU_NONE );
+#else
             Menu_SetItem( gs_teamItems, i + 16, gs_waitNameImages[i], 0x82, MENU_NONE, MENU_NONE );
+#endif
         }
     }
     for ( i = 0; i < 8; i++ ) {
@@ -555,8 +603,11 @@ s32 GS_TeamSelect( void ) {
     Draw_ClearScreen( 0xE0, 0xE0, 0xE0 );
     Draw_Image( FILE_IMG_CA_CACHE_FRAME, 0, 0 );
     Menu_DrawItems( gs_teamItems, gs_teamSlideStep );
-    /* an empty loop: retail still counts it out */
+    /* JP hides ids 20-23 here, then shows them below for the players still waiting; US keeps the loop, empty */
     for ( i = 0; i < 4; i++ ) {
+#if VERSION_JP
+        Menu_SetItem( gs_teamNameItems, i + 20, MENU_NONE, MENU_NONE, MENU_NONE, 0 );
+#endif
     }
 
     if ( gs_teamChoice == CHOICE_RUN ) {
@@ -579,6 +630,9 @@ s32 GS_TeamSelect( void ) {
                     }
                 } else {
                     ( (sceneObject_t *)obj_scene[10 + i] )->viewMask = 0;
+#if VERSION_JP
+                    Menu_SetItem( gs_teamNameItems, i + 20, MENU_NONE, MENU_NONE, MENU_NONE, 0xFF );
+#endif
                 }
             } else {
                 ( (sceneObject_t *)obj_scene[10 + i] )->viewMask = 0;

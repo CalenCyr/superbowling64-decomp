@@ -856,6 +856,12 @@ function that names it first, then its order there.
 #define FILE_IMG_GS_TEAM_SELECT_1                FILE_NUM( 0x08D0, 0x09D1 )
 #define FILE_IMG_GS_TEAM_SELECT_2                FILE_NUM( 0x08BC, 0x09DB )
 
+/* gs_cpuNameImages (gscode/5EC00.c): JP numbers them in player order, US in reverse */
+#define FILE_IMG_GS_CPU_NAME_IMAGES_0            FILE_NUM( 0x08CD, 0x09D2 )
+#define FILE_IMG_GS_CPU_NAME_IMAGES_1            FILE_NUM( 0x08CC, 0x09D3 )
+#define FILE_IMG_GS_CPU_NAME_IMAGES_2            FILE_NUM( 0x08CB, 0x09D4 )
+#define FILE_IMG_GS_CPU_NAME_IMAGES_3            FILE_NUM( 0x08CA, 0x09D5 )
+
 /* gs_cursorImages (gscode/5EC00.c) */
 #define FILE_IMG_GS_CURSOR_0                     FILE_NUM( 0x08B3, 0x0A05 )
 #define FILE_IMG_GS_CURSOR_1                     FILE_NUM( 0x08B6, 0x0A04 )
@@ -865,6 +871,9 @@ function that names it first, then its order there.
 #define FILE_IMG_GS_CURSOR_5                     FILE_NUM( 0x08B5, 0x09EB )
 #define FILE_IMG_GS_CURSOR_6                     FILE_NUM( 0x08B2, 0x0A01 )
 #define FILE_IMG_GS_CURSOR_7                     FILE_NUM( 0x08B1, 0x0A00 )
+
+/* gs_nameLine1Images (gscode/5EC00.c) */
+#define FILE_IMG_GS_NAME_LINE1_0                 FILE_NUM( 0x0A5C, 0x0864 )
 
 /* gs_nameLine2Images (gscode/5EC00.c) */
 #define FILE_IMG_GS_NAME_LINE2_0                 FILE_NUM( 0x0A61, 0x085F )
@@ -897,11 +906,10 @@ function that names it first, then its order there.
 #define FILE_IMG_GS_TEAM_ITEMS_20                FILE_NUM( 0x08C7, 0x09D8 )
 #define FILE_IMG_GS_TEAM_ITEMS_21                FILE_NUM( 0x08C6, 0x09D9 )
 
-/* gs_teamNameItems (gscode/5EC00.c) */
-#define FILE_IMG_GS_TEAM_NAME_ITEMS_0            FILE_NUM( 0x0A5D, 0x09E3 )  /* JP: US 0x08AE's counterpart, on both lines */
-#define FILE_IMG_GS_TEAM_NAME_ITEMS_1            FILE_NUM( 0x0A68, 0x09E3 )  /* JP: US 0x08AE's counterpart, on both lines */
-#define FILE_IMG_GS_TEAM_NAME_ITEMS_2            FILE_NUM( 0x0A5D, 0x0863 )
-#define FILE_IMG_GS_TEAM_NAME_ITEMS_3            FILE_NUM( 0x0A68, 0x0855 )
+/* gs_teamNameItems (gscode/5EC00.c); _2 only in JP's, whose four extra items show it */
+#define FILE_IMG_GS_TEAM_NAME_ITEMS_0            FILE_NUM( 0x0A5D, 0x0863 )
+#define FILE_IMG_GS_TEAM_NAME_ITEMS_1            FILE_NUM( 0x0A68, 0x0855 )
+#define FILE_IMG_GS_TEAM_NAME_ITEMS_2            FILE_NUM( 0x08AE, 0x09E3 )
 
 /* GS_Options (gscode/605D0.c) */
 #define FILE_IMG_GS_OPTIONS                      FILE_NUM( 0x08EF, 0x0ACE )
