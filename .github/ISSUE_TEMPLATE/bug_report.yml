@@ -1,0 +1,90 @@
+name: Bug report
+description: Something in the native PC port (a release package) doesn't work or doesn't look or sound right.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. **Never attach ROM files, saves (`saves/`) or other game data**, and don't link to them.
+
+        Please attach `sb64.log` from the run that went wrong (it is written anew at each start, so copy it before
+        starting the game again). Its first line names the commit the build came from. It is in the game's data
+        folder: the folder holding `sb64.exe`, the AppImage or `SB64.app` when the game can write there; otherwise
+        `%APPDATA%\sb64\` (Windows), `~/.local/share/sb64/` (Linux, Steam Deck) or
+        `~/Library/Application Support/sb64/` (macOS).
+  - type: input
+    id: version
+    attributes:
+      label: Release version
+      description: The release you downloaded, or the commit from the log's first line if you built it yourself.
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - Linux desktop (AppImage)
+        - Steam Deck, Desktop Mode
+        - Steam Deck, Gaming Mode
+        - macOS (CI build)
+        - Other (say below)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and version
+      placeholder: Windows 11 24H2 / Fedora 43, KDE Wayland / SteamOS 3.7 / macOS 15.5
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver
+      placeholder: NVIDIA RTX 3060, driver 580.xx / AMD RX 6600, Mesa 25.x / Steam Deck
+  - type: input
+    id: controller
+    attributes:
+      label: Controller
+      description: Keyboard, or the gamepad's make and model and how it is connected.
+      placeholder: Keyboard / Xbox Series pad, Bluetooth / DualSense, USB / Steam Deck controls
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The game mode, the screen, and what you did. Mention any `settings.cfg` or `input.cfg` lines you changed.
+      placeholder: |
+        1. Game select, top-right choice (duel), ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: What happened instead. A screenshot (F12, in `screenshots/`) helps for drawing problems.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: sb64.log
+      description: Drag the file here to attach it.
+    validations:
+      required: true
+  - type: checkboxes
+    id: no-game-data
+    attributes:
+      label: No game data
+      options:
+        - label: I have not attached or linked any ROM file, save or other game data.
+          required: true

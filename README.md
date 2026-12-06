@@ -32,6 +32,8 @@ count as complete and their 1,536 bytes as matched; 333,720 bytes (99.4%) are co
   rulings, naming and provenance.
 - [Native port design](docs/porting.md): how the game uses the N64 hardware, measured, and a plan for a native
   PC port.
+- [Testing by hand](docs/testing-by-hand.md): the port's checklist for a 1.0 release, what CI cannot test;
+  bugs go in through the issue form's bug report, with `sb64.log`.
 - [AGENTS.md](AGENTS.md): the full contract for matching work, including the ROM map and the toolchain evidence.
 
 ## What's known about the ROM

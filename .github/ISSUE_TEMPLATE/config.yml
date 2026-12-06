@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Port documentation
+    url: https://github.com/CalenCyr/superbowling64-decomp/blob/main/docs/porting.md
+    about: Settings, the data folder, packages and what is known about each platform.

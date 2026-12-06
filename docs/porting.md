@@ -442,6 +442,15 @@ leave the matching build's bytes unchanged (`make gate`).
   `LICENSE.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt` (each library's version, licence, source and where the copy
   came from) and each library's licence files, copied at package time from where its package installed them; a
   missing one, or a bundled DLL `package.sh` has no entry for, fails the packaging.
+- **What 1.0 means** (user ruling): every item of [testing-by-hand.md](testing-by-hand.md) confirmed by hand, no
+  known bug open, and the Steam Deck verified on real hardware.
+- **The JP ROM will be supported too** (user ruling): the port will also run on the Japanese ROM (`NBWJ`, "Versions"
+  in `AGENTS.md`); the work is pending, and until it is done only the US ROM is accepted.
+- **Windows packages stay unsigned** (user ruling): `sb64.exe` is not code-signed; the release notes and the zip's
+  `README.txt` keep the SmartScreen note ("More info" > "Run anyway").
+- **Bug reports go through the issue template** (user ruling): `.github/ISSUE_TEMPLATE/bug_report.yml` asks for the
+  release, platform, GPU, controller, steps, expected and actual, with `sb64.log` attached (its first line names the
+  build's commit), and never ROM files, saves or game data.
 - **Replay saves are generated at test time; no save file is committed** (user ruling). The forest replay's
   Controller Pak note is written by `port/test/replay/forest-save.sh` into the run's own save folder just before
   the game starts, field by field from `saveData_t` (`include/boot.h`) with `Save_Checksum`'s sum computed by the
@@ -1047,6 +1056,10 @@ To cut a release:
    `contents: write`.
 4. Review the draft on GitHub (Releases): the assets, the notes, the checksums. Publish it by hand, or delete it
    (and the tag) to start over.
+
+Before tagging 1.0 the owner works through the hand-test checklist, [testing-by-hand.md](testing-by-hand.md): what
+CI cannot test (the Steam Deck, gamepads and rumble, real GPUs and monitors, every game mode, saves, the opt-in
+settings, a long session, macOS). Problems found go in as bug reports ("Decisions").
 
 If the workflow failed (for example, CI was red or its artifacts expired), fix the cause and run it again from the
 Actions tab (workflow_dispatch) with the tag and `dry_run` off; it then drafts for the existing tag.
