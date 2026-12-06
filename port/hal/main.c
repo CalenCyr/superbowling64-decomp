@@ -2,9 +2,10 @@
 main.c -- the port's entry point: loads the ROM, runs the game's main (which starts the boot thread), then the
 threads
 
-Usage: sb64 [rom.z64]. Environment: SB64_ROM (the ROM, when no argument is given; else rom.z64 in the source tree
-the port was built from, beside the executable (on macOS beside the .app), in the data folder, or in the current
-directory, the first that exists), SB64_TRACE (log the HAL's
+Usage: sb64 [rom.z64]. Environment: SB64_ROM (the ROM, when no argument is given; else the built version's ROM file
+(sb64_version.h: rom.z64 for US, rom.jp.z64 for JP) in the source tree the port was built from (there rom.z64 or
+baserom.jp.z64), beside the executable (on macOS beside the .app), in the data folder, or in the current directory,
+the first that exists), SB64_TRACE (log the HAL's
 events to stderr), SB64_SECONDS (stop after that many seconds of retraces), SB64_FAST (no waiting for the 60 Hz
 retrace: a retrace whenever no thread is ready), and the renderer's (hal_gfx.c): SB64_SCALE, SB64_HIDDEN, SB64_VSYNC,
 SB64_SHOT, SB64_SHOT_DIR, SB64_GFXDUMP (docs/porting.md, stage 3); and the input's (hal_input.c, in_sdl.c):
@@ -40,30 +41,31 @@ static int Port_Readable( const char *path ) {
     return 1;
 }
 
-/* the default ROM, the first rom.z64 that exists: in the source tree (not in a packaged build), in the game's folder (beside the executable,
+/* the default ROM, the first of the version's ROM files (SB64_ROM_TREE, SB64_ROM_FILE) that exists: in the source
+   tree (not in a packaged build), in the game's folder (beside the executable,
    or on macOS beside the .app), in the data folder, else in the current directory */
 static const char *Port_DefaultRom( void ) {
     static char path[2048];
     char dir[1024];
 
 #ifdef SB64_ROOT
-    if ( Port_Readable( SB64_ROOT "/rom.z64" ) ) {
-        return SB64_ROOT "/rom.z64";
+    if ( Port_Readable( SB64_ROOT "/" SB64_ROM_TREE ) ) {
+        return SB64_ROOT "/" SB64_ROM_TREE;
     }
 #endif
     if ( Cfg_GameDir( dir, sizeof( dir ) ) ) {
-        SDL_snprintf( path, sizeof( path ), "%srom.z64", dir );
+        SDL_snprintf( path, sizeof( path ), "%s" SB64_ROM_FILE, dir );
         if ( Port_Readable( path ) ) {
             return path;
         }
     }
     if ( Cfg_DataDir( NULL, dir, sizeof( dir ) ) ) {
-        SDL_snprintf( path, sizeof( path ), "%srom.z64", dir );
+        SDL_snprintf( path, sizeof( path ), "%s" SB64_ROM_FILE, dir );
         if ( Port_Readable( path ) ) {
             return path;
         }
     }
-    return "rom.z64";
+    return SB64_ROM_FILE;
 }
 
 #undef main

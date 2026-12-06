@@ -11,6 +11,7 @@ width; the offsets are the file's. A field named off* is an offset from the star
 #define PORT_DISK_H
 
 #include "common.h"
+#include "sb64_version.h"
 
 /* ===== Reading the disk layouts ===== */
 
@@ -152,7 +153,7 @@ typedef struct {
 
 /* ===== KNSTATICSYS (main's boot load into knstatic_VRAM) ===== */
 
-#define KNSTATIC_VRAM       0x8010A250  /* where the N64 loads it: the address its G_MOVEMEM command names */
+#define KNSTATIC_VRAM       SB64_SEG_KNSTATIC_VRAM  /* where the N64 loads it: the address its G_MOVEMEM command names */
 #define KNSTATIC_SIZE       0x100
 #define KNSTATIC_VIEWPORT   0x40        /* a Vp: 8 s16 */
 #define KNSTATIC_RSPINIT    0x50        /* display list of 8-byte commands, to KNSTATIC_RDPINIT */

@@ -13,8 +13,6 @@ as values (port/include/port/native.h).
 #include "port/prelude.h"
 #include "fat.h"
 
-#define HAL_ROM_SHA1    "56937a9e9536af55ebed06480413265848c4a04a"
-
 static u8 *hal_rom;
 static u32 hal_romSize;
 
@@ -82,8 +80,8 @@ void hal_rom_init( const char *path ) {
     long size;
 
     if ( f == NULL ) {
-        hal_fatal( "cannot open the ROM %s.\n\nPut your rom.z64 beside the game (see README.txt), give its path as "
-                   "the first argument, or set SB64_ROM.", path );
+        hal_fatal( "cannot open the ROM %s.\n\nPut your " SB64_ROM_FILE " beside the game (see README.txt), give its path "
+                   "as the first argument, or set SB64_ROM. This build of the game needs " SB64_ROM_TITLE ".", path );
     }
     fseek( f, 0, SEEK_END );
     size = ftell( f );
@@ -95,9 +93,9 @@ void hal_rom_init( const char *path ) {
     fclose( f );
     hal_romSize = (u32)size;
     Hal_Sha1( hal_rom, hal_romSize, hex );
-    if ( strcmp( hex, HAL_ROM_SHA1 ) != 0 ) {
-        hal_fatal( "%s has SHA-1 %s, not the retail ROM's %s (Super Bowling 64, USA, as a big-endian .z64)", path,
-                   hex, HAL_ROM_SHA1 );
+    if ( strcmp( hex, SB64_ROM_SHA1 ) != 0 ) {
+        hal_fatal( "%s has SHA-1 %s, not the retail ROM's %s.\n\nThis build of the game needs %s, as a big-endian "
+                   ".z64.", path, hex, SB64_ROM_SHA1, SB64_ROM_TITLE );
     }
     hal_log( "hal_rom: %s, %u bytes, SHA-1 OK\n", path, hal_romSize );
 }
@@ -157,7 +155,7 @@ s32 __osEPiRawWriteIo( OSPiHandle *pihandle, u32 devAddr, u32 data ) {
 
 /* ===== Converters at the load points ===== */
 
-#define HAL_FAT_VRAM    0x8010A080      /* where the N64 loads BW64FAT: its name pointers are addresses in it */
+#define HAL_FAT_VRAM    SB64_SEG_FAT_VRAM   /* where the N64 loads BW64FAT: its name pointers are addresses in it */
 
 extern FatEntry *hal_fat_entries( s32 *count );
 extern u8 *hal_fat_magic( void );

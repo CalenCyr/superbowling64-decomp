@@ -24,6 +24,41 @@ void __osInitialize_common( void ) {
 void __osInitialize_autodetect( void ) {
 }
 
+#if VERSION_JP
+/* JP is built against libultra 2.0J's declarations, where osInitialize is a function, not 2.0K's macro over the two
+   above */
+void osInitialize( void ) {
+}
+
+/* JP's assert() calls (ultralib's assert.h: the expression's text is always "EX"; file is the source file's path).
+   The retail JP ROM links the _FINALROM __assert, which prints nothing and returns, so the game goes on past a
+   failed assert; so does the port, after a message naming the assert (each one once, so that a failure in a loop
+   does not flood the log). */
+void __assert( const char *exp, const char *file, int line ) {
+    static struct { const char *file; int line; } reported[16];
+    const char *name = file;
+    const char *p;
+    int i;
+
+    for ( i = 0; i < (int)( sizeof( reported ) / sizeof( reported[0] ) ) && reported[i].file != NULL; i++ ) {
+        if ( reported[i].line == line && strcmp( reported[i].file, file ) == 0 ) {
+            return;
+        }
+    }
+    if ( i < (int)( sizeof( reported ) / sizeof( reported[0] ) ) ) {
+        reported[i].file = file;
+        reported[i].line = line;
+    }
+    for ( p = file; *p != '\0'; p++ ) {
+        if ( *p == '/' || *p == '\\' ) {
+            name = p + 1;
+        }
+    }
+    hal_print( "sb64: the game's assert failed at %s:%d (\"%s\"); the retail game goes on, and so does the port\n", name,
+               line, exp );
+}
+#endif
+
 s32 osAfterPreNMI( void ) {
     return 0;
 }
