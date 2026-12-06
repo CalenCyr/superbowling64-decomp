@@ -168,7 +168,7 @@ report: all objdiff.json
 else
 # another version: which source each linked function is built from (objdiff measures US)
 report: all
-	python3 tools/version_report.py --build $(BUILD)
+	python3 tools/version_report.py --build $(BUILD) --cross $(CROSS)
 endif
 
 # Shiftability: relink the built objects with SHIFT bytes inserted after AFTER (default: main's first C unit's

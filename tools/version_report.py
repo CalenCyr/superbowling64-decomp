@@ -16,6 +16,7 @@ import sys
 
 ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 ap.add_argument("--build", default="build/jp")
+ap.add_argument("--cross", default="mips64-linux-gnu-", help="binutils prefix (the Makefile's CROSS)")
 args = ap.parse_args()
 elf, mapfile = args.build + "/superbowling.elf", args.build + "/superbowling.map"
 
@@ -30,7 +31,7 @@ for line in open(mapfile):
         a = int(m.group(1), 16)
         ranges.setdefault(cur, []).append((a, a + int(m.group(2), 16), m.group(3)))
 secnames = {}
-for line in subprocess.run(["mips64-linux-gnu-readelf", "-SW", elf], capture_output=True, text=True,
+for line in subprocess.run([args.cross + "readelf", "-SW", elf], capture_output=True, text=True,
                            check=True).stdout.splitlines():
     m = re.match(r"\s*\[\s*(\d+)\]\s+(\S+)", line)
     if m:
@@ -42,7 +43,7 @@ for ln in open("config/rules.txt"):
     if len(p) == 2 and p[0] == "original-asm":
         orig.add(p[1])
 
-syms = subprocess.run(["mips64-linux-gnu-readelf", "-sW", elf], capture_output=True, text=True, check=True).stdout
+syms = subprocess.run([args.cross + "readelf", "-sW", elf], capture_output=True, text=True, check=True).stdout
 funcs, twins = set(), set()
 for line in syms.splitlines():
     p = line.split()
