@@ -5,5 +5,8 @@
 # the ones known, at SB64_SCALE=1: Mesa radeonsi (the reference, AMD Radeon 780M), Mesa llvmpipe with LLVM 23 (Fedora
 # 45, Arch Linux, MSYS2's Mesa on Windows), llvmpipe with LLVM 21 (Fedora 43), Apple's software renderer on x86_64
 # (CI's macos-15-intel). On arm64 Apple's software renderer does not repeat its own pixels from run to run.
+# jp-full and jp-forest: a JP build (SB64_VERSION=jp) with the JP ROM; only the reference renderer's pixels are known.
 full frames 9899 timing 69a4b3dab616af338ee058a35e58b10406889766 wav 3495338c176ffe24528be9f06db58eb2539a1c44 hashes 094d11a04bfcad98cca1a70ba9ed32272e8e2cd7 e14aebe5ab9b74ae546460ff15aef4cfdbe8317c 3dde2a45df92c68708b287cfe8358930eaeb5c7a 5142a8c98a23946dcaa5549316fabb647e3c29fe
 forest frames 7199 timing 4c77ffe85469cbacd07cabb284cabe3456f32ac6 wav d38f4cd7d3eb8c7a9ab301b9a2c86dab97ff69b2 hashes 10059c4ac4985e8bdd39ea08c2d42af3e78e67e0 f3aa76a7824a7e2de93e8cb51502e48a57b10297 782d4c28c8e125db993ff44067a653ef69ba5024 3c60b5dceac4083bb06096e884ee1d6ccd7c8d5c
+jp-full frames 9899 timing 69a4b3dab616af338ee058a35e58b10406889766 wav 713d5dbd5c333fc46738112100c9c1d3fa6c4441 hashes e6bf98beeb9d4616bd24480e070821a22df9502d
+jp-forest frames 7199 timing 4c77ffe85469cbacd07cabb284cabe3456f32ac6 wav e6f5b634fa6816790882c1b12f9c4d11302c0dab hashes 982517f2fb2ebdeac826a0348cda8f90cbc21cfd

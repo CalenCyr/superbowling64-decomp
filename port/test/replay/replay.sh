@@ -3,9 +3,10 @@
 # one result line: "<replay> frames <n> timing <sha1> wav <sha1> hashes <sha1>", the frames shown, the SHA-1 of its
 # frame-hash file (SB64_FRAMEHASH) without the pixel hashes (each frame's number and retrace: when the game showed
 # it), the SHA-1 of its sound (SB64_WAV) and the SHA-1 of the whole frame-hash file (rendered pixels).
-# Replays (default: all): full (title, menus, a one-player game to the results, no Controller Pak) and forest (the
-# same with a Controller Pak whose save unlocks every lane, the forest lane picked; forest-save.sh writes that save
-# into the run's folder just before it starts: no save file is kept in the repository). Each runs with SB64_FAST (a
+# Replays (default: full and forest): full (title, menus, a one-player game to the results, no Controller Pak) and
+# forest (the same with a Controller Pak whose save unlocks every lane, the forest lane picked; forest-save.sh writes
+# that save into the run's folder just before it starts: no save file is kept in the repository). jp-full and
+# jp-forest are the same scripts run by a JP build (SB64_VERSION=jp) with the JP ROM, the save named by JP's game code. Each runs with SB64_FAST (a
 # retrace whenever the game's threads are idle, so the run does not depend on the host's speed), every setting at its
 # default but SB64_SCALE=1 (320x240 targets: software renderers draw them quickly) and the quit key unbound, and its
 # own save and settings folder in <out-dir>/<replay>/<run> (on Windows a relative <out-dir>, a path the game reads as
@@ -26,7 +27,7 @@ sha1() {
     if command -v sha1sum > /dev/null 2>&1; then sha1sum < "$1" | cut -c1-40; else shasum -a 1 < "$1" | cut -c1-40; fi
 }
 
-result_lines='^[a-z]+ frames [0-9]+ timing [0-9a-f]+ wav [0-9a-f]+ hashes [0-9a-f]+$'
+result_lines='^[a-z-]+ frames [0-9]+ timing [0-9a-f]+ wav [0-9a-f]+ hashes [0-9a-f]+$'
 
 if [ "${1:-}" = "--check" ]; then
     # expected.txt: "<replay> frames <n> timing <sha1> wav <sha1> hashes <sha1>..."
@@ -68,7 +69,7 @@ EOF
 fi
 
 if [ $# -lt 3 ]; then
-    echo "usage: $0 <sb64> <rom.z64> <out-dir> [full|forest...]" >&2
+    echo "usage: $0 <sb64> <rom.z64> <out-dir> [full|forest|jp-full|jp-forest...]" >&2
     echo "       $0 --check <expected.txt> <results.txt>" >&2
     exit 2
 fi
@@ -80,8 +81,10 @@ runs=${REPLAY_RUNS:-1}
 status=0
 for name in "$@"; do
     case $name in
-    full)   seconds=330 pak=none ;;
-    forest) seconds=240 pak=1 ;;
+    full)       script=full seconds=330 pak=none code=NBWE ;;
+    forest)     script=forest seconds=240 pak=1 code=NBWE ;;
+    jp-full)    script=full seconds=330 pak=none code=NBWJ ;;
+    jp-forest)  script=forest seconds=240 pak=1 code=NBWJ ;;
     *)      echo "replay.sh: no replay $name" >&2; exit 2 ;;
     esac
     run=1
@@ -89,13 +92,13 @@ for name in "$@"; do
         d=$out/$name/$run
         rm -rf "$d"
         mkdir -p "$d/saves"
-        if [ $name = forest ]; then
-            sh "$here/forest-save.sh" "$d/saves/NBWE-port1.bin"
+        if [ $script = forest ]; then
+            sh "$here/forest-save.sh" "$d/saves/$code-port1.bin"
         fi
         # no quit key: the hidden window takes a gamepad's input in the background, and a replay runs to its end
         printf 'controller_pak = %s\nkeyboard.quit = none\ngamepad.quit = none\n' "$pak" > "$d/input.cfg"
         if ! env SB64_INPUT="$d/input.cfg" SB64_SETTINGS="$d/settings.cfg" SB64_SAVES="$d/saves" SB64_HIDDEN=1 \
-                SB64_FAST=1 SB64_AUDIO=0 SB64_SCALE=1 SB64_SECONDS=$seconds SB64_PRESS="@$here/$name.txt" \
+                SB64_FAST=1 SB64_AUDIO=0 SB64_SCALE=1 SB64_SECONDS=$seconds SB64_PRESS="@$here/$script.txt" \
                 SB64_FRAMEHASH="$d/hashes.txt" SB64_WAV="$d/out.wav" "$exe" "$rom" > "$d/log.txt" 2>&1; then
             echo "replay $name: the game failed"; cat "$d/log.txt"; exit 1
         fi

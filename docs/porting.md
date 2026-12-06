@@ -19,8 +19,9 @@ Two kinds of statement appear below:
 ## Ground rules
 
 - **No ROM data ships with the port.** At startup the port reads the user's own `rom.z64` (SHA-1
-  `56937a9e9536af55ebed06480413265848c4a04a`), or the tree that `tools/assets.py extract` derives from it. It
-  never ships converted copies of that data.
+  `56937a9e9536af55ebed06480413265848c4a04a`; a JP build reads `rom.jp.z64`, SHA-1
+  `faa5ffdffec1fa56125130becb6e150032c6923e`: "Versions"), or the tree that `tools/assets.py extract` derives from
+  it. It never ships converted copies of that data.
 - **Clean room.** The port does not use Nintendo SDK or other proprietary source, headers, samples or microcode
   implementations, either as a source or as a model. The native renderer and the native audio command
   implementation take their semantics from two sources only: what the game's own code sends, and public
@@ -444,8 +445,9 @@ leave the matching build's bytes unchanged (`make gate`).
   missing one, or a bundled DLL `package.sh` has no entry for, fails the packaging.
 - **What 1.0 means** (user ruling): every item of [testing-by-hand.md](testing-by-hand.md) confirmed by hand, no
   known bug open, and the Steam Deck verified on real hardware.
-- **The JP ROM will be supported too** (user ruling): the port will also run on the Japanese ROM (`NBWJ`, "Versions"
-  in `AGENTS.md`); the work is pending, and until it is done only the US ROM is accepted.
+- **The JP ROM is supported too** (user ruling): the port also runs on the Japanese ROM (`NBWJ`, "Versions" in
+  `AGENTS.md`), as a build of its own (`-DSB64_VERSION=jp`, "Versions" below). Whether releases carry JP packages,
+  and under which names, is not decided yet; until then CI builds and tests JP but packages only US.
 - **Windows packages stay unsigned** (user ruling): `sb64.exe` is not code-signed; the release notes and the zip's
   `README.txt` keep the SmartScreen note ("More info" > "Run anyway").
 - **Bug reports go through the issue template** (user ruling): `.github/ISSUE_TEMPLATE/bug_report.yml` asks for the
@@ -876,8 +878,8 @@ build has ASan and UBSan only on Linux (`SB64_SANITIZE`).
 - **macOS:** `brew install cmake ninja sdl3`, then `cmake -S port -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Release &&
   cmake --build build-port -j4` (Apple clang). The executable uses Homebrew's `libSDL3.dylib`; its package carries its own copy.
 
-Running is the same everywhere: `sb64 [path/to/rom.z64]`, or `SB64_ROM`, or the first `rom.z64` of the source tree
-the port was built from (not in a packaged build), the game's folder (beside the executable; on macOS beside the
+Running is the same everywhere: `sb64 [path/to/rom.z64]`, or `SB64_ROM`, or the first `rom.z64` (a JP build: `rom.jp.z64`, in the source
+tree `baserom.jp.z64`; "Versions") of the source tree the port was built from (not in a packaged build), the game's folder (beside the executable; on macOS beside the
 `.app`), the data folder, and the current directory; a ROM that can't be opened or has the wrong SHA-1 is reported on
 stderr (and a packaged build's `sb64.log`) and, unless `SB64_HIDDEN` is set, in a message box; the environment variables above work on every platform (on Windows, `set SB64_HIDDEN=1` in
 `cmd`, or `$env:SB64_HIDDEN=1` in PowerShell). Settings, bindings, saves and screenshots go in the data folder
@@ -885,6 +887,65 @@ stderr (and a packaged build's `sb64.log`) and, unless `SB64_HIDDEN` is set, in 
 (Linux), `%APPDATA%\sb64\` (Windows) or `~/Library/Application Support/sb64/` (macOS). Text written by the port
 (frame hashes) is the same bytes on every host: with one OpenGL driver, the scripted replays give identical
 `SB64_FRAMEHASH` files on Linux and on Windows (under Wine).
+
+### Versions
+
+The port builds either version from the one source tree, as the matching build does (`AGENTS.md`, "Versions"):
+CMake's `SB64_VERSION` (`us`, the default, or `jp`) compiles the game with `VERSION_US=1` and `NDEBUG`, or with
+`VERSION_JP=1`, and makes one executable for that version's ROM. `cmake -S port -B build-port-jp -G Ninja
+-DSB64_VERSION=jp && cmake --build build-port-jp -j4`.
+
+**Measured choice.** Two designs were weighed:
+
+- **(a) a build-time option, one executable per version** (implemented). Cost: one more configure and build
+  (a clean Release build takes 1.6 s at `-j4` on the reference machine, 4.4 s of CPU), and per released platform one
+  more package if JP is shipped.
+- **(b) one executable holding both versions' game code, choosing by the ROM's SHA-1 at start.** The game part
+  (`src/`, its overlays and ultralib's gu) defines 948 global symbols, and both copies define the same names, so one
+  copy needs every one renamed: `objcopy --redefine-syms` on ELF and PE, but macOS's build has no objcopy (its
+  overlays are sectioned by `#pragma clang section`), and a forced `#define` header renames struct members and
+  locals of the same name too. The HAL refers to 25 of those symbols by name (`cache_files`, `str_files`,
+  `fat`'s and the note's globals, the scene inits, `Mem_Alloc`, ...), which would go through a per-version table,
+  and the version's layout (`sb64_version.h` below) becomes runtime state. The overlays' 14 sections double (per
+  version names for `hal_ovl.c`'s bounds), and so does the game's part of the image: 301 KB of code, 69 KB of data
+  and 1.3 MB of bss (the HAL's 5.8 MB heap stays one). The compile time is small (about 1.5 s more); the renaming,
+  the dispatch and a third object-format path are the cost, and no package name changes.
+
+(a) is clean and costs only a build; (b) is a follow-up if one download for both ROMs is wanted. Neither runs MIPS
+code: both compile the game's C for the host.
+
+**What a version changes.**
+
+- **The ROM's layout** comes from that version's splat configuration (`superbowling.yaml` or
+  `superbowling.jp.yaml`), read by `port/CMakeLists.txt` into the generated `sb64_version.h`: the SHA-1 and title the
+  ROM check names, and the start (and VRAM) of the segments the game names by linker symbols (`fat`, `knstatic`,
+  `str`, `bgmwbk`, `sewbk`; a segment ends where the next starts), which `native.h` gives the game as the
+  `*_ROM_START` constants and `hal_rom.c`/`hal_mem.c` use to read the BW64FAT and KNSTATICSYS files. Nothing of
+  the ROM is written into the port: the file numbers are `include/files.h`'s `FILE_NUM` pairs, and the overlays are
+  linked in for either version.
+- **The ROM file**: `rom.z64` for US, `rom.jp.z64` for JP (beside the game, in the data folder, or the current
+  directory; in the source tree `rom.z64` and `baserom.jp.z64`), so the two can share a data folder. A ROM of the
+  wrong version fails the SHA-1 check with a message naming the ROM the build needs (`Super Bowling (Japan)`).
+- **Asserts.** JP's code calls `__assert` (seven `assert()`s, `AGENTS.md`); the retail JP ROM links the `_FINALROM`
+  `__assert`, which prints nothing and returns, so the game goes on past a failed assert. The port does the same
+  after one line naming the source file and line (each assert once): `sb64: the game's assert failed at
+  51F0.c:48 ...`. Aborting would stop a game the retail console keeps running. US builds with `NDEBUG`, as the
+  matching build does.
+- **Saves** are named by the version's game code (`NBWE-port1.bin`, `NBWJ-port1.bin`), the note the game itself
+  writes, so the versions keep separate saves in one data folder; settings and bindings are shared.
+
+**Verified** with the JP ROM (reference machine, radeonsi): the Athena logo, the title, the Controller Pak prompts in
+Japanese (`コントローラ1に コントローラパックがありません。`, drawn from the ROM's own font), the menus, a one-player
+game to the results, and the attract mode's demo games of each mode (Open, Golf, Challenge, Versus) in the forest and
+other lanes. No assert fired. The replays `jp-full` and `jp-forest` ("Replay check") run the US scripts on the JP
+build and repeat run to run.
+
+**Packaging (open, user ruling).** CI builds JP on every push (`port-linux`, not packaged) and runs its replays when
+the baserom repository holds `baserom.jp.z64`; `package.sh`, `release.yml` and the release names are unchanged.
+The options: ship no JP package (JP players build it); or one JP package per platform, named so that the Decomp
+Buddy guide still reads each as its platform, for example `sb64-jp-windows-x64.zip` and `sb64-jp-linux-x86_64.AppImage`
+(the guide's patterns must be checked by `check-release-names.py` first), doubling the release's packages and the
+CI smoke and replay steps; or design (b), one package for both ROMs.
 
 ### Packages
 
@@ -983,7 +1044,11 @@ Controller Pak); `forest` starts with a Controller Pak whose save (a 256-byte ga
 character unlocked, which `forest-save.sh` writes into the run's save folder: "Decisions") lets it pick the forest
 lane (240 s). With `REPLAY_RUNS=n` each replay runs n
 times and every run must repeat the first (the first differing frame-hash line is printed otherwise);
-`replay.sh --check expected.txt results.txt` compares the printed lines with `expected.txt`.
+`replay.sh --check expected.txt results.txt` compares the printed lines with `expected.txt`. `jp-full` and
+`jp-forest` run the same two scripts on a JP build (`SB64_VERSION=jp`) with the JP ROM, the forest save named
+`NBWJ-port1.bin`; `expected.txt` lists their frames, timing and WAV, and the reference renderer's pixels. They are
+run only when named (`replay.sh build-port-jp/sb64 baserom.jp.z64 out jp-full jp-forest`): CI's `port-linux` runs
+them twice, as the US ones, when the baserom repository holds the JP ROM.
 
 What is compared, and why:
 

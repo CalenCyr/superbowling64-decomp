@@ -102,6 +102,13 @@ jobs:
           cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DSB64_PACKAGE=ON
           cmake --build build-port -j4
 
+      # the JP version (docs/porting.md, "Versions"): built every time, not packaged; run below when the baserom
+      # repository holds the JP ROM
+      - name: Build (JP)
+        run: |
+          cmake -S port -B build-port-jp -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DSB64_VERSION=jp
+          cmake --build build-port-jp -j4
+
       - name: Package
         run: port/package/package.sh linux build-port dist
 
@@ -116,6 +123,7 @@ jobs:
       - name: Smoke test
         run: |
           mkdir -p smoke && tar -xzf dist/sb64-linux-x86_64.tar.gz -C smoke
+          if [ -f baserom/baserom.jp.z64 ]; then mv baserom/baserom.jp.z64 smoke/baserom.jp.z64; fi
           mv baserom/rom.z64 smoke/sb64-linux-x86_64/rom.z64 && rm -rf baserom
           cd smoke/sb64-linux-x86_64
           SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 SB64_FRAMEHASH=../hashes.txt xvfb-run -a ./sb64
@@ -128,6 +136,16 @@ jobs:
           REPLAY_RUNS=2 xvfb-run -a port/test/replay/replay.sh smoke/sb64-linux-x86_64/sb64 smoke/sb64-linux-x86_64/rom.z64 replay > replay/results.txt || s=1
           cat replay/results.txt
           port/test/replay/replay.sh --check port/test/replay/expected.txt replay/results.txt || s=1
+          exit $s
+
+      - name: Replay (JP)
+        run: |
+          if [ ! -f smoke/baserom.jp.z64 ]; then echo "no baserom.jp.z64 in the baserom repository: JP replays skipped"; exit 0; fi
+          echo "faa5ffdffec1fa56125130becb6e150032c6923e  smoke/baserom.jp.z64" | sha1sum -c
+          s=0; mkdir -p replay
+          REPLAY_RUNS=2 xvfb-run -a port/test/replay/replay.sh build-port-jp/sb64 smoke/baserom.jp.z64 replay jp-full jp-forest > replay/results-jp.txt || s=1
+          cat replay/results-jp.txt
+          port/test/replay/replay.sh --check port/test/replay/expected.txt replay/results-jp.txt || s=1
           exit $s
 
       - name: Delete the ROM
