@@ -1220,3 +1220,53 @@ frame_interpolation = 0     # 1: 60 frames a second, a frame interpolated betwee
 | overlay state | each scene start restores `.data` and clears `.bss` | per-overlay section snapshots |
 | stealth emulation | the GBI renderer and the audio command executor | the closed measured command sets above; no DMEM/TMEM/register model; migrate to B over time |
 | legal | ROM data, SDK material | the user's ROM only, checked by hash; no SDK sources, headers, samples or microcode used or imitated |
+
+### Known limitations and checks (1.0)
+
+What the port does differently from the hardware, or leaves undone, on purpose, and what the checks below found.
+
+- **Four functions return no value** (`Scene_Draw`, `GS_Frame`, `GS_NameEntry`, `OP_Frame`): declared `s32`, they
+  fall off their end, as the original does (each says so at its header; the return register's liveness shapes the
+  retail code). Every caller ignores the value, so in C nothing is undefined, and the native build keeps them:
+  clang and gcc warn (`-Wreturn-type`, the only warnings left in clang's build), and MemorySanitizer's eager check
+  (clang's default `-fsanitize-memory-param-retval`) reports `GS_Frame` and `OP_Frame` at their return. An MSan run
+  passes `-fno-sanitize-memory-param-retval`.
+- **Narrowing on a 64-bit host.** clang's `-Wshorten-64-to-32` lists 40 conversions (game, HAL, gu, libkmc); none
+  truncates a pointer (`-Wpointer-to-int-cast` is on and silent). They are sizes and differences within one buffer
+  (display and command lists, the heaps, the ADPCM ring), GBI words carried in `uintptr_t`, `osGetTime` intervals, and
+  the BGM id the game keeps in a `u64` but issues as 32 bits. The ROM offsets the port holds as pointer constants and
+  the wave tables' ROM addresses go through `uintptr_t`.
+- **gcc's `-Wmaybe-uninitialized`** (in `-Wall`, Release) gives 18 warnings in game code (`7250.c`'s `pad` and
+  `texels`, `Scene_Draw`'s `cms`/`cmt` when a material's wrap bits are 3, gacode and gscode locals set in some
+  branches of a switch or in a loop). They are the original's control flow; ASan and UBSan runs of both replays, with
+  `MALLOC_PERTURB_`, repeat Release's frames, timing and WAV exactly, and MemorySanitizer (below) reports none of
+  them in the `forest` replay.
+- **`Txt_DrawString` is called undeclared** in gacode's `GA_DebugText`, as in the original (the prototype changes
+  the retail call); the native build includes `dbgtext.h` there, so its `s16` arguments are passed as such.
+- **Fog is per pixel** (Decisions), where the RSP computes it per vertex and the RDP interpolates it: the same
+  factor wherever no triangle is clipped by the near plane, a different (and correct) one where it is.
+- **Texture generation** (`G_TEXTURE_GEN`) is implemented from the LookAt directions but never exercised: no
+  material the game draws sets `MAT_TEXGEN` ("What the game sends"). `G_TEXTURE_GEN_LINEAR`, which the game only
+  ever clears, is not implemented.
+- **Lines** (`G_LINE3D`) are drawn as quads `1.5 + wd / 2` pixels wide; the RDP's own line edges are not modelled.
+- **Frame interpolation does not blend viewports.** A view whose viewport changes between two frames (a split
+  screen that starts, game select's lane preview, which grows each frame) draws the in-between frame with the newer
+  frame's camera, so it steps at 30 frames a second. Only with the opt-in `frame_interpolation`; the default
+  draws the game's frames only.
+
+The checks, and how to repeat them (Linux, clang):
+
+- **Warnings:** `-DCMAKE_C_FLAGS="-Wextra -Wshorten-64-to-32 -Wno-sign-compare -Wno-unused-parameter
+  -Wno-missing-field-initializers"` (above); gcc with the same, less `-Wshorten-64-to-32`.
+- **ASan and UBSan:** the Debug build (`SB64_SANITIZE`) runs both replays (`replay.sh`) with frames, timing, WAV and
+  pixel hashes equal to `expected.txt`, without a report, also with `MALLOC_PERTURB_=85`.
+- **Uninitialised heap:** `MALLOC_PERTURB_=85` and `170` give Release's results. The converters write every field they
+  produce (`Port_LoadWaveBank` sets a wave table's loop and book pointers to NULL where the file has none, as the
+  original's relocation leaves a 0 offset), so no `calloc` stands in for the file's zeros.
+- **MemorySanitizer:** SDL3, Mesa, libudev and D-Bus are not instrumented, so their own code reports by the thousand.
+  Built with `-fsanitize=memory -fsanitize-recover=memory -fno-sanitize-memory-param-retval`, with `r_gl.c`,
+  `in_sdl.c`, `main.c` and `settings.c` in an ignore list (`-fsanitize-ignorelist`; they hand SDL's and GL's data on),
+  and run with `MSAN_OPTIONS=halt_on_error=0:intercept_memcmp=0:intercept_strstr=0:intercept_send=0` (Mesa's and
+  libudev's calls through the interceptors), the whole `forest` replay gives no report whose first frame is in the
+  executable, and its frames, timing and WAV equal `expected.txt`'s. It runs about 50 times slower than Release (10
+  minutes).
