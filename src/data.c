@@ -38,8 +38,13 @@ s16 game_fade = 0;
 
 /* ===== The controller pak's game note ===== */
 
+#if VERSION_JP
+u16 cont_noteCompany = 0x4537;
+u32 cont_noteGameCode = 0x4E42574A;     /* "NBWJ" */
+#else
 u16 cont_noteCompany = 0x364B;
 u32 cont_noteGameCode = 0x4E425745;     /* "NBWE" */
+#endif
 u8 cont_noteGameName[16] = {
     0x2C, 0x2E, 0x29, 0x1E, 0x2B, 0x0F, 0x1B, 0x28, 0x30, 0x25, 0x22, 0x27, 0x20, 0x00, 0x00, 0x00,
 };
@@ -50,7 +55,11 @@ s32 cont_noteSize = 0x100;
 
 u8 save_enabled = 0;
 u8 game_players[4] = { 0, 1, 2, 3 };
+#if VERSION_JP
+u8 op_nextMode = 0;                     /* JP opens on its one logo (OP_Init) */
+#else
 u8 op_nextMode = 0x0A;
+#endif
 s32 cont_demoMode = 0;
 u32 game_demo = 3;
 u8 game_demoCharacter = 0;
