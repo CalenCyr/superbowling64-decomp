@@ -54,3 +54,24 @@ instruction count against `target.o` and each user variable's pseudo with its al
 `G#<rank> pri=<p> refs/live`: global-alloc) and final register; `--pseudos` adds unnamed pseudos, `--show-diff`
 the differing lines, `--only N` one candidate, `--best N` hides candidates above a count. The knobs are cleared
 unless `--keep-knobs` (to check the scorer: `GCC_ALLOC_GLOBAL_ORDER=GA_DebugText:80,79,72,85` gives 0).
+
+## Trace-scored permuter
+
+`trace_score.py` makes decomp-permuter score candidates by one allocator decision as well as by the diff, without
+patching the permuter: `setup` rewrites a `tools/permute.sh` import's `compile.sh` (compile with this compiler,
+the trace and the `-dl` dump, and write a verdict beside the object) and its `objdump_command` (append one
+unmatchable instruction per penalty line of that verdict: +100 each). The probe is the first load of a field
+(`--load-offset`) after a call (`--after-call`) in the function's RTL; its verdict is `want` (final home
+`--want-reg`, no penalty), `global` (a global-alloc allocno, 3 lines) or `local` (6 lines). The objdump wrapper also
+makes branch targets function-relative and names same-unit calls, so an exact match scores 0 in a whole-unit
+import. `eval <permdir> [file.c ...]` scores files as the permuter would.
+
+```sh
+python3 tools/gcc_instr/trace_score.py setup nonmatchings/GA_RunPlayer --func GA_RunPlayer \
+    --after-call GA_PhysicsStep --load-offset 140 --want-reg 4
+.permuter-venv/bin/python3 tools/gcc_instr/trace_score.py eval nonmatchings/GA_RunPlayer   # draft: 615 (15 + local)
+.permuter-venv/bin/python3 tools/decomp-permuter/permuter.py nonmatchings/GA_RunPlayer -j2 --best-only
+```
+
+With `TRACE_SCORE_KEEP_KNOBS=1` the compile keeps `GCC_ALLOC_FORCE_GLOBAL` (to check the scorer:
+`GCC_ALLOC_FORCE_GLOBAL=GA_RunPlayer:178` gives 0). A candidate is a clue, never source.
