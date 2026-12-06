@@ -2,6 +2,7 @@
 
 #include "common.h"
 #include "libultra.h"
+#include "libc.h"
 #include "gscode/gscode.h"
 #include "files.h"
 

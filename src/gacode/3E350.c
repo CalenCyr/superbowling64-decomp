@@ -3,6 +3,11 @@
 #include "common.h"
 #include "libultra.h"
 #include "libc.h"
+#ifdef TARGET_NATIVE
+/* the original calls Txt_DrawString undeclared (its prototype changes the call's bytes); the host gets the
+   prototype, so the s16 arguments are passed as s16 */
+#include "dbgtext.h"
+#endif
 #include "gacode/gacode.h"
 #include "files.h"
 

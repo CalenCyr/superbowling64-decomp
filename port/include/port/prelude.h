@@ -18,6 +18,7 @@ types. Port code that does not include this file sees the host's names unchanged
 /* libultra's C library (os_libc.h and libc.h): supplied by hal_libc.c */
 #define memcpy          ultra_memcpy
 #define strlen          ultra_strlen
+#undef strchr                   /* glibc's <string.h> may define it as a macro (port code includes it first) */
 #define strchr          ultra_strchr
 #define bzero           ultra_bzero
 #define bcopy           ultra_bcopy

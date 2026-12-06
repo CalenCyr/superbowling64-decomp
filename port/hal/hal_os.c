@@ -212,7 +212,7 @@ void osCreateThread( OSThread *t, OSId id, void ( *entry )( void * ), void *arg,
         hal_panic( "hal_os: too many threads" );
     }
     h = &hal_threads[hal_numThreads++];
-    memset( t, 0, sizeof( *t ) );
+    __builtin_memset( t, 0, sizeof( *t ) );
     t->id = id;
     t->priority = pri;
     t->state = OS_STATE_STOPPED;

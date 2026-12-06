@@ -60,8 +60,8 @@ static void Hal_Sha1( const u8 *data, u32 size, char hex[41] ) {
     for ( i = 0; i + 64 <= size; i += 64 ) {
         Hal_Sha1Block( h, data + i );
     }
-    memset( tail, 0, sizeof( tail ) );
-    memcpy( tail, data + size - rest, rest );
+    __builtin_memset( tail, 0, sizeof( tail ) );
+    __builtin_memcpy( tail, data + size - rest, rest );
     tail[rest] = 0x80;
     for ( i = 0; i < 8; i++ ) {
         tail[tailSize - 1 - i] = (u8)( bits >> ( i * 8 ) );
@@ -170,8 +170,8 @@ void Port_LoadFatTable( void ) {
     s32 count, i;
 
     file = malloc( size );
-    memcpy( file, src, size );
-    memcpy( hal_fat_magic(), file, 8 );
+    __builtin_memcpy( file, src, size );
+    __builtin_memcpy( hal_fat_magic(), file, 8 );
     entries = hal_fat_entries( &count );
     for ( i = 0; i < count && 8 + ( i + 1 ) * 16 <= (s32)size; i++ ) {
         const u8 *disk = file + 8 + i * 16;
