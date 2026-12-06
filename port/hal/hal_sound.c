@@ -31,7 +31,7 @@ static void Hal_SoundCheck( const char *file, u32 off, u32 need, u32 size, const
 
 /* the whole of FAT file name, read by the game's FAT_ReadFile into a host buffer */
 static u8 *Hal_ReadFatFile( const char *name, u32 *size ) {
-    s32 n = FAT_GetFileSize( (u8 *)name );
+    s32 n = port_game->getFileSize( (u8 *)name );
     u8 *data;
 
     if ( n <= 0 ) {
@@ -41,7 +41,7 @@ static u8 *Hal_ReadFatFile( const char *name, u32 *size ) {
     if ( data == NULL ) {
         Hal_SoundFail( name, "out of host memory", (u32)n );
     }
-    FAT_ReadFile( (u8 *)name, data, n, 0 );
+    port_game->readFile( (u8 *)name, data, n, 0 );
     *size = (u32)n;
     return data;
 }

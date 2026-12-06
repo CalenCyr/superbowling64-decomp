@@ -41,7 +41,10 @@ virtual-to-physical conversion is the identity, carried in a uintptr_t so that n
 /* The ROM segments' bounds, which the game passes to PI DMA as ROM offsets. The retail link gives them as absolute
    symbols (build/superbowling.map), which fat.h, archive.h and gamesnd.h declare as u8 arrays; here they are those
    values as u8 pointers, since a position-independent host image (PE, Mach-O) can't address an absolute symbol.
-   The values are the built version's, from its splat configuration (sb64_version.h, port/CMakeLists.txt). */
+   The values are the game library's version's, from its splat configuration (sb64_version.h, port/CMakeLists.txt;
+   SB64_GAME: the code of a game library, port/include/port/version.h). The HAL has the loaded version's in
+   port_version. */
+#ifdef SB64_GAME
 #include "sb64_version.h"
 #define fat_ROM_START           ( (u8 *)SB64_SEG_FAT_START )
 #define fat_ROM_END             ( (u8 *)SB64_SEG_FAT_END )
@@ -50,5 +53,6 @@ virtual-to-physical conversion is the identity, carried in a uintptr_t so that n
 #define str_ROM_START           ( (u8 *)SB64_SEG_STR_START )
 #define bgmwbk_ROM_START        ( (u8 *)SB64_SEG_BGMWBK_START )
 #define sewbk_ROM_START         ( (u8 *)SB64_SEG_SEWBK_START )
+#endif
 
 #endif

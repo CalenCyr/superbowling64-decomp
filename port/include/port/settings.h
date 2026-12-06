@@ -39,6 +39,8 @@ typedef struct {
     int frameInterpolation;             /* frame_interpolation: SET_INTERP_OFF (default), SET_INTERP_60 (the
                                            retraces between the game's frames show frames interpolated between
                                            them) or SET_INTERP_DISPLAY (frames at the display's refresh) */
+    char rom[4];                        /* the version whose ROM file is used when both versions' are found and none
+                                           is named (main.c): "us" (default, a user ruling) or "jp" */
 } portSettings_t;
 
 extern portSettings_t port_settings;

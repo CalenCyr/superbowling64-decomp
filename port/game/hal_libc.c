@@ -1,6 +1,6 @@
 /*
 hal_libc.c -- the C library routines the game gets from libultra, and libkmc's that the port does not compile
-(prelude.h renames them in the game's code)
+(prelude.h renames them in the game's code); each game library has its own copy (port/game/gamelib.c)
 
 The game declares their sizes as its 32-bit size_t; each forwards to the host's routine with the host's types.
 */

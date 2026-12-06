@@ -34,6 +34,7 @@ portSettings_t port_settings = {
     4.0f / 3.0f,        /* the original's 4:3 screen */
     0,                  /* the HUD in the centred 4:3 screen */
     0,                  /* no frame interpolation: the game's 30 frames a second */
+    "us",               /* both ROMs found: the US one */
 };
 
 /* ===== The reader ===== */
@@ -333,6 +334,14 @@ static void Settings_Line( const char *name, const char *value, const char *wher
         } else {
             hal_print( "sb64: %s: frame_interpolation: \"%s\" is not 0, 1 or display\n", where, value );
         }
+    } else if ( strcmp( name, "rom" ) == 0 ) {
+        if ( SDL_strcasecmp( value, "us" ) == 0 || SDL_strcasecmp( value, "jp" ) == 0 ) {
+            s->rom[0] = (char)SDL_tolower( (unsigned char)value[0] );
+            s->rom[1] = (char)SDL_tolower( (unsigned char)value[1] );
+            s->rom[2] = '\0';
+        } else {
+            hal_print( "sb64: %s: rom: \"%s\" is not us or jp\n", where, value );
+        }
     } else {
         hal_print( "sb64: %s: unknown setting \"%s\"\n", where, name );
     }
@@ -352,7 +361,8 @@ static void Settings_Write( FILE *f ) {
            "fast_forward_speed = 3         # 1 to 16: the speed while the fast forward key is held\n"
            "aspect = 4:3                   # 4:3, 16:9, 16:10, 21:9, or window: the window's shape\n"
            "hud_anchor = center            # center or view: a split-screen view's HUD on a wide screen\n"
-           "frame_interpolation = 0        # 0: 30 frames a second; 1: 60; display: the display's refresh\n",
+           "frame_interpolation = 0        # 0: 30 frames a second; 1: 60; display: the display's refresh\n"
+           "rom = us                       # us or jp: the ROM played when both rom.z64 and rom.jp.z64 are found\n",
            f );
 }
 

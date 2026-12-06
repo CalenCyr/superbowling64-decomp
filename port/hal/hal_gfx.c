@@ -1472,11 +1472,13 @@ static void Hal_SetColorImage( const u16 *image ) {
     hal_gs.fb = -1;
     hal_gs.toDepth = image >= scene_depthBuffer && image < scene_depthBuffer + R_SCREEN_WIDTH * R_SCREEN_HEIGHT;
     for ( i = 0; i < 3; i++ ) {
-        if ( image >= sched_framebuffers[i] && image < sched_framebuffers[i] + R_SCREEN_WIDTH * R_SCREEN_HEIGHT ) {
-            hal_gs.colorImage = sched_framebuffers[i];
+        const u16 *fb = port_game->framebuffers[i];
+
+        if ( image >= fb && image < fb + R_SCREEN_WIDTH * R_SCREEN_HEIGHT ) {
+            hal_gs.colorImage = fb;
             hal_gs.fb = i;
-            hal_gs.originX = ( image - sched_framebuffers[i] ) % R_SCREEN_WIDTH;
-            hal_gs.originY = ( image - sched_framebuffers[i] ) / R_SCREEN_WIDTH;
+            hal_gs.originX = ( image - fb ) % R_SCREEN_WIDTH;
+            hal_gs.originY = ( image - fb ) / R_SCREEN_WIDTH;
         }
     }
 }
@@ -1834,7 +1836,7 @@ void hal_gfx_run( OSTask *task ) {
     hal_margin = R_ScreenMargin();
     hal_gs.hudSide = 0;
     if ( interp_on ) {
-        Interp_BeginTask( (const Gfx *)task->t.data_ptr == sched_gfxFrames[1].list );
+        Interp_BeginTask( (const Gfx *)task->t.data_ptr == port_game->secondList );
     }
     Hal_RunList( (const Gfx *)task->t.data_ptr );
     if ( interp_on ) {

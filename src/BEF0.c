@@ -56,7 +56,7 @@ void *Cache_GetFile( s16 index, s16 type ) {
     }
     Cache_LoadFile( index );
 #ifdef TARGET_NATIVE
-    Port_ConvertFile( index, type );    /* to the runtime types, native order, host pointers (port/hal/hal_files.c) */
+    Port_ConvertFile( index, type );    /* to the runtime types, native order, host pointers (port/game/hal_files.c) */
 #else
     switch ( type ) {
     case FILE_TYPE1:

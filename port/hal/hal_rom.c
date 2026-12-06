@@ -1,9 +1,10 @@
 /*
-hal_rom.c -- the user's ROM: loaded once and checked by SHA-1; the PI calls read from it
+hal_rom.c -- the user's ROM: loaded once, its version chosen by its SHA-1; the PI calls read from it
 
-PI DMA is a memcpy from the image at the ROM offset the game computes (devAddr is relative to the cartridge
-handle's base, as libultra's is). The game's ROM addresses (fat_ROM_START, ...) are constants with the ROM offsets
-as values (port/include/port/native.h).
+The ROM's SHA-1 must be one of the retail ROMs' (SB64_VERSIONS, port/include/port/version.h): it chooses the version,
+whose game library hal_game.c loads next. PI DMA is a memcpy from the image at the ROM offset the game computes
+(devAddr is relative to the cartridge handle's base, as libultra's is). The game's ROM addresses (fat_ROM_START, ...)
+are constants with the ROM offsets as values (port/include/port/native.h).
 */
 
 #include <stdio.h>
@@ -12,9 +13,14 @@ as values (port/include/port/native.h).
 
 #include "port/prelude.h"
 #include "fat.h"
+#include "sb64_versions.h"
 
 static u8 *hal_rom;
 static u32 hal_romSize;
+
+const portVersion_t port_versions[] = { SB64_VERSIONS };
+const int port_versionCount = sizeof( port_versions ) / sizeof( port_versions[0] );
+const portVersion_t *port_version;
 
 /* ===== SHA-1 (FIPS 180-4) ===== */
 
@@ -68,20 +74,35 @@ static void Hal_Sha1( const u8 *data, u32 size, char hex[41] ) {
         Hal_Sha1Block( h, tail + i );
     }
     for ( i = 0; i < 5; i++ ) {
-        sprintf( hex + i * 8, "%08x", h[i] );
+        snprintf( hex + i * 8, 9, "%08x", h[i] );
     }
 }
 
 /* ===== The image ===== */
 
+/* the accepted ROMs, one a line, for the messages */
+static void Hal_RomList( char *out, size_t size ) {
+    size_t n = 0;
+    int i;
+
+    out[0] = '\0';
+    for ( i = 0; i < port_versionCount && n < size; i++ ) {
+        n += (size_t)snprintf( out + n, size - n, "\n%s (%s): SHA-1 %s", port_versions[i].title,
+                               port_versions[i].romFile, port_versions[i].sha1 );
+    }
+}
+
 void hal_rom_init( const char *path ) {
     FILE *f = fopen( path, "rb" );
-    char hex[41];
+    char hex[41], roms[512];
     long size;
+    int i;
 
+    Hal_RomList( roms, sizeof( roms ) );
     if ( f == NULL ) {
-        hal_fatal( "cannot open the ROM %s.\n\nPut your " SB64_ROM_FILE " beside the game (see README.txt), give its path "
-                   "as the first argument, or set SB64_ROM. This build of the game needs " SB64_ROM_TITLE ".", path );
+        hal_fatal( "cannot open the ROM %s.\n\nPut your ROM beside the game (see README.txt), give its path as the "
+                   "first argument, or set SB64_ROM. The game runs either retail ROM, as a big-endian .z64:%s", path,
+                   roms );
     }
     fseek( f, 0, SEEK_END );
     size = ftell( f );
@@ -93,11 +114,16 @@ void hal_rom_init( const char *path ) {
     fclose( f );
     hal_romSize = (u32)size;
     Hal_Sha1( hal_rom, hal_romSize, hex );
-    if ( strcmp( hex, SB64_ROM_SHA1 ) != 0 ) {
-        hal_fatal( "%s has SHA-1 %s, not the retail ROM's %s.\n\nThis build of the game needs %s, as a big-endian "
-                   ".z64.", path, hex, SB64_ROM_SHA1, SB64_ROM_TITLE );
+    for ( i = 0; i < port_versionCount; i++ ) {
+        if ( strcmp( hex, port_versions[i].sha1 ) == 0 ) {
+            port_version = &port_versions[i];
+        }
     }
-    hal_log( "hal_rom: %s, %u bytes, SHA-1 OK\n", path, hal_romSize );
+    if ( port_version == NULL ) {
+        hal_fatal( "%s has SHA-1 %s, not a retail ROM's.\n\nThe game runs either retail ROM, as a big-endian .z64:%s",
+                   path, hex, roms );
+    }
+    hal_print( "sb64: ROM %s: %s (%s), SHA-1 OK\n", path, port_version->title, port_version->name );
 }
 
 const u8 *hal_rom_data( u32 offset, u32 size ) {
@@ -155,13 +181,11 @@ s32 __osEPiRawWriteIo( OSPiHandle *pihandle, u32 devAddr, u32 data ) {
 
 /* ===== Converters at the load points ===== */
 
-#define HAL_FAT_VRAM    SB64_SEG_FAT_VRAM   /* where the N64 loads BW64FAT: its name pointers are addresses in it */
-
 extern FatEntry *hal_fat_entries( s32 *count );
 extern u8 *hal_fat_magic( void );
 
 void Port_LoadFatTable( void ) {
-    u32 start = (u32)(uintptr_t)fat_ROM_START, size = (u32)( fat_ROM_END - fat_ROM_START );
+    u32 start = port_version->fatStart, size = port_version->fatEnd - port_version->fatStart;
     static u8 *file;
     const u8 *src = hal_rom_data( start, size );
     FatEntry *entries;
@@ -178,10 +202,10 @@ void Port_LoadFatTable( void ) {
         if ( name == 0 ) {
             break;
         }
-        if ( name < HAL_FAT_VRAM || name - HAL_FAT_VRAM + FAT_NAME_LEN > size ) {
+        if ( name < port_version->fatVram || name - port_version->fatVram + FAT_NAME_LEN > size ) {
             hal_panic( "hal_rom: BW64FAT entry %d names 0x%08X, outside the file", i, name );
         }
-        entries[i].name = file + ( name - HAL_FAT_VRAM );
+        entries[i].name = file + ( name - port_version->fatVram );
         entries[i].romStart = Hal_Word( disk + 4 );
         entries[i].romEnd = Hal_Word( disk + 8 );
         entries[i].unk_0C = Hal_Word( disk + 12 );

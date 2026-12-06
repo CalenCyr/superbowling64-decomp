@@ -77,7 +77,9 @@ jobs:
 
   # ---- native port (docs/porting.md, "Platforms"): a Release build per host, packaged for others to run by
   # port/package/package.sh before any ROM is on the runner, then smoke-tested from an unpacked copy: the attract mode
-  # headless for 60 s of retraces with the baserom beside the game, then the scripted replays of port/test/replay
+  # headless for 60 s of retraces with the baserom beside the game (and the JP baserom too, when the baserom repository
+  # holds it: the program must still choose US, then JP for 10 s with settings.cfg's rom = jp), then the scripted
+  # replays of port/test/replay
   # (docs/porting.md, "Replay check": frame count, frame timing and WAV must equal expected.txt everywhere; each replay
   # runs twice and must repeat itself, pixel hashes included except on macOS arm64 (Apple's renderer); pixel hashes
   # against the known renderers' are reported, not required). The baserom is deleted afterwards. Only the package and
@@ -102,13 +104,6 @@ jobs:
           cmake -S port -B build-port -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DSB64_PACKAGE=ON
           cmake --build build-port -j4
 
-      # the JP version (docs/porting.md, "Versions"): built every time, not packaged; run below when the baserom
-      # repository holds the JP ROM
-      - name: Build (JP)
-        run: |
-          cmake -S port -B build-port-jp -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DSB64_VERSION=jp
-          cmake --build build-port-jp -j4
-
       - name: Package
         run: port/package/package.sh linux build-port dist
 
@@ -123,12 +118,19 @@ jobs:
       - name: Smoke test
         run: |
           mkdir -p smoke && tar -xzf dist/sb64-linux-x86_64.tar.gz -C smoke
-          if [ -f baserom/baserom.jp.z64 ]; then mv baserom/baserom.jp.z64 smoke/baserom.jp.z64; fi
+          if [ -f baserom/baserom.jp.z64 ]; then mv baserom/baserom.jp.z64 smoke/sb64-linux-x86_64/rom.jp.z64; fi
           mv baserom/rom.z64 smoke/sb64-linux-x86_64/rom.z64 && rm -rf baserom
           cd smoke/sb64-linux-x86_64
           SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 SB64_FRAMEHASH=../hashes.txt xvfb-run -a ./sb64
           echo "frames $(wc -l < ../hashes.txt), hashes $(sha1sum < ../hashes.txt | cut -c1-12)"
           grep -q "data folder .* (portable)" sb64.log
+          grep -q "game .*/sb64-us.so" sb64.log
+          if [ -f rom.jp.z64 ]; then
+            printf 'rom = jp\n' > ../jp.cfg
+            SB64_SETTINGS=../jp.cfg SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=10 SB64_AUDIO=0 xvfb-run -a ./sb64
+            grep "sb64: " sb64.log
+            grep -q "game .*/sb64-jp.so" sb64.log
+          fi
 
       - name: Replay
         run: |
@@ -140,10 +142,11 @@ jobs:
 
       - name: Replay (JP)
         run: |
-          if [ ! -f smoke/baserom.jp.z64 ]; then echo "no baserom.jp.z64 in the baserom repository: JP replays skipped"; exit 0; fi
-          echo "faa5ffdffec1fa56125130becb6e150032c6923e  smoke/baserom.jp.z64" | sha1sum -c
+          rom=smoke/sb64-linux-x86_64/rom.jp.z64
+          if [ ! -f $rom ]; then echo "no baserom.jp.z64 in the baserom repository: JP replays skipped"; exit 0; fi
+          echo "faa5ffdffec1fa56125130becb6e150032c6923e  $rom" | sha1sum -c
           s=0; mkdir -p replay
-          REPLAY_RUNS=2 xvfb-run -a port/test/replay/replay.sh build-port-jp/sb64 smoke/baserom.jp.z64 replay jp-full jp-forest > replay/results-jp.txt || s=1
+          REPLAY_RUNS=2 xvfb-run -a port/test/replay/replay.sh smoke/sb64-linux-x86_64/sb64 $rom replay jp-full jp-forest > replay/results-jp.txt || s=1
           cat replay/results-jp.txt
           port/test/replay/replay.sh --check port/test/replay/expected.txt replay/results-jp.txt || s=1
           exit $s
@@ -256,6 +259,7 @@ jobs:
 
       - name: Smoke test
         run: |
+          if [ -f baserom/baserom.jp.z64 ]; then mv baserom/baserom.jp.z64 smoke/rom.jp.z64; fi
           mv baserom/rom.z64 smoke/rom.z64 && rm -rf baserom
           cd smoke
           chmod +x sb64-linux-x86_64.AppImage
@@ -265,6 +269,13 @@ jobs:
           test "$(wc -l < hashes.txt)" -gt 1000
           cat sb64.log
           grep -q "data folder $PWD/ (portable)" sb64.log
+          grep -q "game .*/sb64-us.so" sb64.log
+          if [ -f rom.jp.z64 ]; then
+            printf 'rom = jp\n' > jp.cfg
+            APPIMAGE_EXTRACT_AND_RUN=1 SB64_SETTINGS=$PWD/jp.cfg SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=10 SB64_AUDIO=0 \
+              xvfb-run -a ./sb64-linux-x86_64.AppImage
+            grep -q "game .*/sb64-jp.so" sb64.log
+          fi
 
       - name: Replay
         run: |
@@ -332,6 +343,7 @@ jobs:
       - name: Smoke test
         run: |
           mkdir -p smoke && unzip -q dist/sb64-windows-x64.zip -d smoke
+          if [ -f baserom/baserom.jp.z64 ]; then mv baserom/baserom.jp.z64 smoke/sb64-windows-x64/rom.jp.z64; fi
           mv baserom/rom.z64 smoke/sb64-windows-x64/rom.z64 && rm -rf baserom
           cp /ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll smoke/sb64-windows-x64/ 2>/dev/null || cp /ucrt64/bin/opengl32.dll smoke/sb64-windows-x64/
           for d in $(ldd smoke/sb64-windows-x64/libgallium_wgl.dll 2>/dev/null | grep -i ucrt64 | awk '{print $3}'); do cp "$d" smoke/sb64-windows-x64/; done
@@ -341,6 +353,13 @@ jobs:
           echo "frames $(wc -l < ../hashes.txt), hashes $(sha1sum < ../hashes.txt | cut -c1-12)"
           cat sb64.log
           grep -q "(portable)" sb64.log
+          grep -q "game .*sb64-us.dll" sb64.log
+          if [ -f rom.jp.z64 ]; then
+            printf 'rom = jp\n' > ../jp.cfg
+            PATH=/c/Windows/system32:/c/Windows SB64_SETTINGS=../jp.cfg SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=10 SB64_AUDIO=0 \
+              GALLIUM_DRIVER=llvmpipe ./sb64.exe
+            grep -q "game .*sb64-jp.dll" sb64.log
+          fi
 
       # MSYS2's /usr/bin for the script's tools only (its DLLs are not the game's)
       - name: Replay
@@ -411,6 +430,7 @@ jobs:
         run: |
           brew uninstall --ignore-dependencies sdl3
           mkdir -p smoke && ditto -x -k dist/sb64-macos-${{ matrix.arch }}.zip smoke
+          if [ -f baserom/baserom.jp.z64 ]; then mv baserom/baserom.jp.z64 smoke/sb64-macos-${{ matrix.arch }}/rom.jp.z64; fi
           mv baserom/rom.z64 smoke/sb64-macos-${{ matrix.arch }}/rom.z64 && rm -rf baserom
           app=smoke/sb64-macos-${{ matrix.arch }}/SB64.app
           otool -L $app/Contents/MacOS/sb64
@@ -418,7 +438,15 @@ jobs:
           env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH SB64_HIDDEN=1 SB64_FAST=1 SB64_SECONDS=60 SB64_AUDIO=0 \
             SB64_FRAMEHASH=smoke/hashes.txt $app/Contents/MacOS/sb64
           echo "frames $(wc -l < smoke/hashes.txt), hashes $(shasum < smoke/hashes.txt | cut -c1-12)"
-          grep -q "(portable)" smoke/sb64-macos-${{ matrix.arch }}/sb64.log
+          log=smoke/sb64-macos-${{ matrix.arch }}/sb64.log
+          grep -q "(portable)" $log
+          grep -q "game .*/sb64-us.so" $log
+          if [ -f smoke/sb64-macos-${{ matrix.arch }}/rom.jp.z64 ]; then
+            printf 'rom = jp\n' > smoke/jp.cfg
+            env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH SB64_SETTINGS=$PWD/smoke/jp.cfg SB64_HIDDEN=1 SB64_FAST=1 \
+              SB64_SECONDS=10 SB64_AUDIO=0 $app/Contents/MacOS/sb64
+            grep -q "game .*/sb64-jp.so" $log
+          fi
 
       # Apple's software renderer (the runners have no GPU) on arm64 draws a few frames differently from one run to the
       # next: there the second run's pixel hashes are counted, not required (docs/porting.md, "Replay check")

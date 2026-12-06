@@ -2,12 +2,16 @@ Super Bowling 64 (native PC port) for Windows (x86_64)
 =====================================================
 
 This is a native build of the game's reconstructed source. It does not include the game's data: you need your
-own copy of the cartridge as a ROM file, Super Bowling 64 (USA) in big-endian .z64 format,
-SHA-1 56937a9e9536af55ebed06480413265848c4a04a.
+own copy of the cartridge as a ROM file in big-endian .z64 format, of either version:
+  Super Bowling 64 (USA)    rom.z64      SHA-1 56937a9e9536af55ebed06480413265848c4a04a
+  Super Bowling (Japan)     rom.jp.z64   SHA-1 faa5ffdffec1fa56125130becb6e150032c6923e
+The game tells the two apart by their contents and plays the one it finds. When both are there it plays the US
+one, unless settings.cfg says rom = jp. A ROM given on the command line (or in SB64_ROM) is played whatever its name.
 
 Running
   1. Unzip this folder anywhere you can write to (not C:\Program Files).
-  2. Put your ROM beside sb64.exe and name it rom.z64.
+  2. Put your ROM beside sb64.exe and name it rom.z64 (the Japanese one rom.jp.z64). Keep the other files
+     beside sb64.exe too: sb64-us.dll and sb64-jp.dll are the game of each version.
   3. Double-click sb64.exe.
   Or give the ROM's path on the command line: sb64.exe C:\path\to\rom.z64 (or set SB64_ROM).
   Windows SmartScreen may warn about an unsigned program: "More info" > "Run anyway".

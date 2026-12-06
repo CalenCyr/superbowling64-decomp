@@ -9,6 +9,7 @@ Included by prelude.h (so every game unit sees it) and by the HAL's own files.
 
 #include "libultra.h"
 #include "port/log.h"
+#include "port/version.h"
 
 /* ===== Game types that hold an OSMesg ===== */
 
@@ -130,7 +131,9 @@ void hal_audio_pause( s32 paused );         /* stops the device where it is, or 
 void hal_audio_fast_forward( s32 on );
 
 void hal_os_run( void );                    /* runs the threads that main started, for ever */
-void hal_rom_init( const char *path );      /* maps the ROM, verifying its SHA-1; exits on failure */
+void hal_rom_init( const char *path );      /* loads the ROM and chooses its version (port_version) by its SHA-1;
+                                               exits on failure */
+void hal_game_load( void );                 /* hal_game.c: loads port_version's game library (port_game) */
 const u8 *hal_rom_data( u32 offset, u32 size );  /* bounds-checked view of the ROM image; NULL if outside */
 u32 hal_retrace_count( void );             /* retraces so far */
 extern s32 hal_trace;

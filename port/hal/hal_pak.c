@@ -107,7 +107,7 @@ static const char *Hal_SaveDir( void ) {
 
 /* path of port's note file, with suffix ("", ".tmp", ".damaged") */
 static void Hal_NotePath( s32 port, const char *suffix, char *path, size_t size ) {
-    u32 code = cont_noteGameCode;
+    u32 code = *port_game->noteGameCode;
 
     SDL_snprintf( path, size, "%s%c%c%c%c-port%d.bin%s", Hal_SaveDir(), (char)( code >> 24 ), (char)( code >> 16 ),
                   (char)( code >> 8 ), (char)code, port + 1, suffix );
@@ -213,9 +213,9 @@ static s32 Hal_CheckPak( OSPfs *pfs ) {
 
 /* whether a directory entry names the game's note */
 static s32 Hal_IsGameNote( u16 company_code, u32 game_code, const u8 *game_name, const u8 *ext_name ) {
-    return company_code == cont_noteCompany && game_code == cont_noteGameCode &&
-           memcmp( game_name, cont_noteGameName, sizeof( cont_noteGameName ) ) == 0 &&
-           memcmp( ext_name, cont_noteExtName, sizeof( cont_noteExtName ) ) == 0;
+    return company_code == *port_game->noteCompany && game_code == *port_game->noteGameCode &&
+           memcmp( game_name, *port_game->noteGameName, sizeof( *port_game->noteGameName ) ) == 0 &&
+           memcmp( ext_name, *port_game->noteExtName, sizeof( *port_game->noteExtName ) ) == 0;
 }
 
 s32 osPfsInitPak( OSMesgQueue *queue, OSPfs *pfs, s32 channel ) {
@@ -387,10 +387,10 @@ s32 osPfsFileState( OSPfs *pfs, s32 file_no, OSPfsState *state ) {
         return PFS_ERR_INVALID;
     }
     state->file_size = HAL_NOTE_SIZE;
-    state->game_code = cont_noteGameCode;
-    state->company_code = cont_noteCompany;
-    memcpy( state->ext_name, cont_noteExtName, sizeof( state->ext_name ) );
-    memcpy( state->game_name, cont_noteGameName, sizeof( state->game_name ) );
+    state->game_code = *port_game->noteGameCode;
+    state->company_code = *port_game->noteCompany;
+    memcpy( state->ext_name, *port_game->noteExtName, sizeof( state->ext_name ) );
+    memcpy( state->game_name, *port_game->noteGameName, sizeof( state->game_name ) );
     return 0;
 }
 

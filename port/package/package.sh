@@ -8,8 +8,8 @@
 #   port/package/package.sh macos-universal <arm64.zip> <x64.zip> <out-dir> -> sb64-macos-universal.zip
 #
 # The build is a Release one configured with -DSB64_PACKAGE=ON (no ROM lookup in the source tree). Each package is
-# a folder holding the game, the libraries it needs that the system lacks, and README.txt (port/package/README-*.txt
-# with the controls), archived. windows: the DLLs the executable and its DLLs import, other than Windows' own, are
+# a folder holding the game (the program and its two game libraries, sb64-us and sb64-jp: it runs either ROM), the
+# libraries it needs that the system lacks, and README.txt (port/package/README-*.txt with the controls), archived. windows: the DLLs the executable and its DLLs import, other than Windows' own, are
 # copied from the build directory or else dll-dir (default: the folder of the clang in PATH, MSYS2's bin); an import
 # found in neither fails. appimage: an AppImage (appimagetool and its runtime pinned, downloaded and checked) holding
 # the game and the SDL3 it was built against, leaving glibc and the GL driver to the host, with README.txt beside it.
@@ -68,6 +68,15 @@ no_rom() {
 stage() {
     rm -rf "$1"
     mkdir -p "$1"
+}
+
+# the game libraries of build (one per ROM version, docs/porting.md "Versions"), with the module suffix
+game_libs() {
+    local build=$1 suffix=$2 v
+    for v in us jp; do
+        [ -f "$build/sb64-$v$suffix" ] || die "no $build/sb64-$v$suffix"
+        echo "$build/sb64-$v$suffix"
+    done
 }
 
 # ===== Licences =====
@@ -249,9 +258,10 @@ package_linux() {
     local build=$1 out=$2 name=sb64-linux-x86_64 glibc
     [ -x "$build/sb64" ] || die "no $build/sb64"
     stage "$out/$name"
-    cp "$build/sb64" "$out/$name/"
+    cp "$build/sb64" $(game_libs "$build" .so) "$out/$name/"
     strip "$out/$name/sb64" 2>/dev/null || true
-    glibc=$(objdump -T "$out/$name/sb64" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -t. -k1,1n -k2,2n | tail -1)
+    strip --strip-unneeded "$out/$name"/sb64-*.so 2>/dev/null || true
+    glibc=$(objdump -T "$out/$name/sb64" "$out/$name"/sb64-*.so | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -t. -k1,1n -k2,2n | tail -1)
     readme linux "$out/$name" "Alt+Return" "GLIBC=$glibc"
     licenses_begin "$out/$name"
     printf '\nNo library is bundled: SDL3, OpenGL and the C library are the system'"'"'s.\n' >> "$out/$name/licenses/THIRD-PARTY-NOTICES.txt"
@@ -319,6 +329,9 @@ package_appimage() {
         "$appdir/usr/share/icons/hicolor/scalable/apps" "$appdir/usr/share/doc/sb64"
     cp "$build/sb64" "$appdir/usr/bin/"
     strip "$appdir/usr/bin/sb64"
+    # the game libraries in usr/lib, where the game looks for them beside usr/bin (hal_game.c)
+    cp $(game_libs "$build" .so) "$appdir/usr/lib/"
+    strip --strip-unneeded "$appdir/usr/lib"/sb64-*.so
     # SDL3, the one pkg-config gave the build, under the name sb64 asks for; at run time it loads X11 or Wayland, the
     # audio server's library and the GL driver from the host
     sdldir=$(pkg-config --variable=libdir sdl3) || die "pkg-config finds no sdl3"
@@ -327,14 +340,14 @@ package_appimage() {
     cp -L "$sdldir/$lib" "$appdir/usr/lib/$lib"
     chmod u+w "$appdir/usr/lib/$lib"
     strip --strip-unneeded "$appdir/usr/lib/$lib"
-    for f in "$appdir/usr/bin/sb64" "$appdir/usr/lib/$lib"; do
+    for f in "$appdir/usr/bin/sb64" "$appdir/usr/lib/$lib" "$appdir/usr/lib"/sb64-*.so; do
         for needed in $(elf_needed "$f"); do
             [ -f "$appdir/usr/lib/$needed" ] || is_host_lib "$needed" ||
                 die "$(basename "$f") needs $needed, which is neither bundled nor the host's"
         done
         echo "package.sh: $(basename "$f") needs $(elf_needed "$f" | paste -sd' ' -)"
     done
-    glibc=$(elf_glibc "$appdir/usr/bin/sb64" "$appdir/usr/lib/$lib")
+    glibc=$(elf_glibc "$appdir/usr/bin/sb64" "$appdir/usr/lib/$lib" "$appdir/usr/lib"/sb64-*.so)
     ln -s usr/bin/sb64 "$appdir/AppRun"
     cat > "$appdir/usr/share/applications/sb64.desktop" <<EOF
 [Desktop Entry]
@@ -390,7 +403,8 @@ package_windows() {
     fi
     dir=$out/$name
     stage "$dir"
-    cp "$build/sb64.exe" "$dir/"
+    # the game libraries import sb64.exe itself (the HAL), which is in the package
+    cp "$build/sb64.exe" $(game_libs "$build" .dll) "$dir/"
     # the DLLs every PE in the package imports, until none is missing
     changed=1
     while [ $changed = 1 ]; do
@@ -486,7 +500,7 @@ EOF
 # indented, under a line per file or per architecture)
 check_macho_refs() {
     local f bad
-    for f in "$1/Contents/MacOS/sb64" "$1"/Contents/Frameworks/*.dylib; do
+    for f in "$1/Contents/MacOS/sb64" "$1"/Contents/Frameworks/*.dylib "$1"/Contents/Frameworks/sb64-*.so; do
         bad=$(otool -L "$f" | awk '/^\t/ { print $1 }' | sort -u |
             grep -v -E '^(/System/Library/|/usr/lib/|@rpath/|@executable_path/|@loader_path/)' || true)
         [ -z "$bad" ] || die "$(basename "$f") refers to $bad"
@@ -496,7 +510,7 @@ check_macho_refs() {
 
 sign_app() {
     local dylib
-    for dylib in "$1"/Contents/Frameworks/*.dylib; do
+    for dylib in "$1"/Contents/Frameworks/*.dylib "$1"/Contents/Frameworks/sb64-*.so; do
         codesign --force --sign - "$dylib"
     done
     codesign --force --sign - "$1"
@@ -539,6 +553,10 @@ package_macos() {
     done
     install_name_tool -add_rpath "@executable_path/../Frameworks" "$app/Contents/MacOS/sb64"
     strip -x "$app/Contents/MacOS/sb64" 2>/dev/null || true
+    # the game libraries (bundles, linked against sb64) in Frameworks, where the game looks for them (hal_game.c)
+    cp $(game_libs "$build" .so) "$app/Contents/Frameworks/"
+    chmod u+w "$app/Contents/Frameworks"/sb64-*.so
+    strip -x "$app/Contents/Frameworks"/sb64-*.so 2>/dev/null || true
     check_macho_refs "$app"
     minos=$(version_max "$(macho_minos "$app/Contents/MacOS/sb64")" "$(macho_minos "$app/Contents/Frameworks/$sdlname")")
     info_plist "$minos" > "$app/Contents/Info.plist"
@@ -585,7 +603,7 @@ package_macos_universal() {
     app=$dir/SB64.app
     stage "$dir"
     ditto "$a" "$app"
-    for f in Contents/MacOS/sb64 $(cd "$a" && ls Contents/Frameworks/*.dylib); do
+    for f in Contents/MacOS/sb64 $(cd "$a" && ls Contents/Frameworks/*.dylib Contents/Frameworks/sb64-*.so); do
         [ -f "$b/$f" ] || die "$f is only in the arm64 app"
         lipo -create "$a/$f" "$b/$f" -output "$app/$f"
     done

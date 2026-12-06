@@ -1,5 +1,5 @@
 /*
-hal_ovl.c -- the seven overlays, linked into the executable
+hal_ovl.c -- the seven overlays, linked into the game library (port/game/gamelib.c)
 
 On the N64, Game_Thread loads a scene's overlay file into the shared slot and clears the rest of the slot up to
 the overlay's bss end, so each scene start sees the overlay's initial .data and a zeroed .bss. Here each overlay's

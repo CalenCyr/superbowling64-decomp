@@ -2,7 +2,7 @@
 disk.h -- the disk layouts of the game's data files, as the ROM holds them: big-endian, with 32-bit offsets or
 N64 addresses where the runtime types (include/filecache.h, sprite.h, structs.h, ...) hold pointers
 
-Each *_disk_t is read only by the converters (port/hal/hal_files.c, hal_sound.c), which build the runtime type
+Each *_disk_t is read only by the converters (port/game/hal_files.c, port/hal/hal_sound.c), which build the runtime type
 the game already uses, in native byte order with host pointers, once, when the file is loaded. Fields are fixed
 width; the offsets are the file's. A field named off* is an offset from the start of the object that holds it.
 */
@@ -11,7 +11,6 @@ width; the offsets are the file's. A field named off* is an offset from the star
 #define PORT_DISK_H
 
 #include "common.h"
-#include "sb64_version.h"
 
 /* ===== Reading the disk layouts ===== */
 
@@ -153,7 +152,8 @@ typedef struct {
 
 /* ===== KNSTATICSYS (main's boot load into knstatic_VRAM) ===== */
 
-#define KNSTATIC_VRAM       SB64_SEG_KNSTATIC_VRAM  /* where the N64 loads it: the address its G_MOVEMEM command names */
+#define KNSTATIC_VRAM       ( port_version->knstaticVram )  /* where the N64 loads it: the address its G_MOVEMEM
+                                                       command names (the HAL's; port/include/port/version.h) */
 #define KNSTATIC_SIZE       0x100
 #define KNSTATIC_VIEWPORT   0x40        /* a Vp: 8 s16 */
 #define KNSTATIC_RSPINIT    0x50        /* display list of 8-byte commands, to KNSTATIC_RDPINIT */

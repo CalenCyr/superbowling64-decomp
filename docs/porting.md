@@ -19,7 +19,7 @@ Two kinds of statement appear below:
 ## Ground rules
 
 - **No ROM data ships with the port.** At startup the port reads the user's own `rom.z64` (SHA-1
-  `56937a9e9536af55ebed06480413265848c4a04a`; a JP build reads `rom.jp.z64`, SHA-1
+  `56937a9e9536af55ebed06480413265848c4a04a`) or `rom.jp.z64` (the JP ROM, SHA-1
   `faa5ffdffec1fa56125130becb6e150032c6923e`: "Versions"), or the tree that `tools/assets.py extract` derives from
   it. It never ships converted copies of that data.
 - **Clean room.** The port does not use Nintendo SDK or other proprietary source, headers, samples or microcode
@@ -446,8 +446,13 @@ leave the matching build's bytes unchanged (`make gate`).
 - **What 1.0 means** (user ruling): every item of [testing-by-hand.md](testing-by-hand.md) confirmed by hand, no
   known bug open, and the Steam Deck verified on real hardware.
 - **The JP ROM is supported too** (user ruling): the port also runs on the Japanese ROM (`NBWJ`, "Versions" in
-  `AGENTS.md`), as a build of its own (`-DSB64_VERSION=jp`, "Versions" below). Whether releases carry JP packages,
-  and under which names, is not decided yet; until then CI builds and tests JP but packages only US.
+  `AGENTS.md`).
+- **One program for both ROMs** (user ruling): one executable, and one package per platform, runs either ROM, choosing
+  the version by the ROM's SHA-1 at start ("Versions" below: each version's game is a library the program loads).
+  macOS releases wait for this.
+- **Both ROMs present: US** (user ruling): when no ROM is named (command line, `SB64_ROM`) and both versions' ROM
+  files are found, the program plays the US one; `settings.cfg`'s `rom = jp` chooses the JP one instead. The command
+  line and `SB64_ROM` take precedence over the setting.
 - **Windows packages stay unsigned** (user ruling): `sb64.exe` is not code-signed; the release notes and the zip's
   `README.txt` keep the SmartScreen note ("More info" > "Run anyway").
 - **Bug reports go through the issue template** (user ruling): `.github/ISSUE_TEMPLATE/bug_report.yml` asks for the
@@ -479,8 +484,10 @@ leave the matching build's bytes unchanged (`make gate`).
    `port/cmake/mingw-w64.cmake` (the Windows cross build), `port/include/port/prelude.h` (forced into the game's
    units: renames of the C-runtime names, `NO_INCLUDE_ASM`, the address macros and ROM segment bounds of
    `native.h`), `port/data/` (the globals the matching build still defines
-   in assembly) and `port/hal/` (`hal_os.c` threads and events, `hal_rom.c` the ROM, PI DMA and the BW64FAT and
-   IDX conversions, `hal_ovl.c` the overlays, `hal_mem.c` the fixed RAM, `hal_stubs.c` the rest). The game's own
+   in assembly), `port/hal/` (the executable: `hal_os.c` threads and events, `hal_rom.c` the ROM, PI DMA and the
+   BW64FAT and IDX conversions, `hal_game.c` the game library's load, `hal_mem.c` the fixed RAM, `hal_stubs.c` the
+   rest) and `port/game/` (compiled into each version's game library, "Versions": `hal_ovl.c` the overlays,
+   `hal_files.c` the str files, `hal_libc.c` the game's C library, `gamelib.c` what the HAL uses of the game). The game's own
    hooks are the `TARGET_NATIVE` blocks in `include/boot.h` and `src/1060.c`.
 2. **ROM and data.** Every file the game loads is converted once, at its load point, into native byte order and
    host pointers; the game code past those points reads the runtime types unchanged. Exit criterion: the opening,
@@ -878,9 +885,9 @@ build has ASan and UBSan only on Linux (`SB64_SANITIZE`).
 - **macOS:** `brew install cmake ninja sdl3`, then `cmake -S port -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Release &&
   cmake --build build-port -j4` (Apple clang). The executable uses Homebrew's `libSDL3.dylib`; its package carries its own copy.
 
-Running is the same everywhere: `sb64 [path/to/rom.z64]`, or `SB64_ROM`, or the first `rom.z64` (a JP build: `rom.jp.z64`, in the source
-tree `baserom.jp.z64`; "Versions") of the source tree the port was built from (not in a packaged build), the game's folder (beside the executable; on macOS beside the
-`.app`), the data folder, and the current directory; a ROM that can't be opened or has the wrong SHA-1 is reported on
+Running is the same everywhere: `sb64 [path/to/rom.z64]`, or `SB64_ROM`, or the first `rom.z64` or `rom.jp.z64` (in the source
+tree `baserom.jp.z64`; with both, US unless `settings.cfg` says `rom = jp`: "Versions") of the source tree the port was built from (not in a packaged build), the game's folder (beside the executable; on macOS beside the
+`.app`), the data folder, and the current directory; a ROM that can't be opened or is neither retail ROM (by SHA-1) is reported on
 stderr (and a packaged build's `sb64.log`) and, unless `SB64_HIDDEN` is set, in a message box; the environment variables above work on every platform (on Windows, `set SB64_HIDDEN=1` in
 `cmd`, or `$env:SB64_HIDDEN=1` in PowerShell). Settings, bindings, saves and screenshots go in the data folder
 ("Decisions"): the executable's folder when it is writable (a portable install), else `~/.local/share/sb64/`
@@ -890,42 +897,90 @@ stderr (and a packaged build's `sb64.log`) and, unless `SB64_HIDDEN` is set, in 
 
 ### Versions
 
-The port builds either version from the one source tree, as the matching build does (`AGENTS.md`, "Versions"):
-CMake's `SB64_VERSION` (`us`, the default, or `jp`) compiles the game with `VERSION_US=1` and `NDEBUG`, or with
-`VERSION_JP=1`, and makes one executable for that version's ROM. `cmake -S port -B build-port-jp -G Ninja
--DSB64_VERSION=jp && cmake --build build-port-jp -j4`.
+One program runs either retail ROM (user ruling, "Decisions"): the US ROM (`NBWE`) and the Japanese one (`NBWJ`
+revision 0), from the one source tree, as the matching build builds both (`AGENTS.md`, "Versions"). The program
+hashes the ROM it is given and loads the game of that version.
 
-**Measured choice.** Two designs were weighed:
+**The design: a game library per version.** The game's code (`src/`, libkmc, ultralib's gu, the seven overlays) is
+compiled twice, with `VERSION_US=1` and `NDEBUG` or with `VERSION_JP=1`, each time into a loadable module of its own:
+`sb64-us` and `sb64-jp` (`.so` on Linux, `.dll` on Windows, on macOS a bundle named `.so`). The executable `sb64` holds
+the HAL (`port/hal/`), the same for both versions: it is compiled without a version (libultra.h then gives 2.0K's
+declarations; the JP game's `osInitialize` and `__assert` are defined for both), hashes the ROM (`hal_rom.c`), takes
+the version whose SHA-1 it is, and loads that version's library with SDL's `SDL_LoadObject` (`dlopen`,
+`LoadLibrary`; `hal_game.c`). Each library keeps its own namespace, so the two copies of the game's 948 global symbols
+never meet and nothing is renamed.
 
-- **(a) a build-time option, one executable per version** (implemented). Cost: one more configure and build
-  (a clean Release build takes 1.6 s at `-j4` on the reference machine, 4.4 s of CPU), and per released platform one
-  more package if JP is shipped.
-- **(b) one executable holding both versions' game code, choosing by the ROM's SHA-1 at start.** The game part
-  (`src/`, its overlays and ultralib's gu) defines 948 global symbols, and both copies define the same names, so one
-  copy needs every one renamed: `objcopy --redefine-syms` on ELF and PE, but macOS's build has no objcopy (its
-  overlays are sectioned by `#pragma clang section`), and a forced `#define` header renames struct members and
-  locals of the same name too. The HAL refers to 25 of those symbols by name (`cache_files`, `str_files`,
-  `fat`'s and the note's globals, the scene inits, `Mem_Alloc`, ...), which would go through a per-version table,
-  and the version's layout (`sb64_version.h` below) becomes runtime state. The overlays' 14 sections double (per
-  version names for `hal_ovl.c`'s bounds), and so does the game's part of the image: 301 KB of code, 69 KB of data
-  and 1.3 MB of bss (the HAL's 5.8 MB heap stays one). The compile time is small (about 1.5 s more); the renaming,
-  the dispatch and a third object-format path are the cost, and no package name changes.
+- **The library's references to the HAL** (the libultra replacements, the converters' helpers, `port_settings`, the
+  RAM objects such as `fat_table` and `scene_viewport`: 126 symbols) resolve in the executable, which exports its
+  symbols (CMake's `ENABLE_EXPORTS`, with the libraries linked to the executable target): on Linux the executable is
+  linked with `-rdynamic` and the library resolves at `dlopen` (`RTLD_NOW`, local); on macOS each library is an
+  `MH_BUNDLE` linked with `-bundle_loader sb64`, so the linker checks every reference against the executable; on
+  Windows the executable exports every symbol (`--export-all-symbols`) and the link writes its import library
+  (`libsb64.dll.a`), which the DLLs import from `sb64.exe` (data through mingw-w64's auto-import and pseudo-relocations,
+  as clang's `.refptr` stubs allow). On ELF the library is linked with `-Bsymbolic`, so that its own references bind
+  to its own definitions (no name of the game's can be taken by one of the host's); Mach-O's two-level namespace and
+  PE's import tables do that already.
+- **The HAL's references to the game** go through one table. Of the 25 game symbols the HAL named, 16 belonged to
+  code that names the game's own symbols or is the game's C runtime, which moved into the library (`port/game/`:
+  `hal_ovl.c` the overlays, `hal_files.c` the str file converters, `hal_libc.c` the renamed C library); the other 9
+  (the game's `main`, `sched_framebuffers`, `sched_gfxFrames[1].list`, the Controller Pak note's identity,
+  `FAT_GetFileSize`, `FAT_ReadFile`) are the fields of the library's `portGame_t`, which its one exported function
+  `Port_GameLib` returns (`port/include/port/version.h`, `port/game/gamelib.c`); the HAL checks that its version is
+  the one it asked for. On Windows that function is the DLL's only export.
+- **The overlays' sections** work as before inside each library: the per-section bounds are per linked image on every
+  object format (ELF `__start_`/`__stop_`, PE grouped `.data$`/`.bss$` sections with `hal_ovl.c`'s markers in the same
+  DLL, Mach-O `section$start$`/`section$end$`), and `hal_ovl.c`'s constructor saves the initial `.data` when the library
+  is loaded, before any game code runs.
+- **Threads** (`hal_os.c`'s coroutines) are the executable's; the game's thread functions run on them from the
+  library unchanged.
+- **Position-independent code:** the game was already compiled as position-independent (PIE on Linux; Windows and
+  macOS images are PIC); in a library its globals are reached through the GOT on ELF. Behaviour is unchanged: the
+  replays below are identical.
+- **Where the library is looked for:** beside the executable, then `../lib/` (an AppImage's `usr/lib/`, beside
+  `usr/bin/`), then `../Frameworks/` (a macOS app's `Contents/Frameworks/`, beside `Contents/MacOS/`). A missing one is
+  a fatal error naming the file ("Unpack the whole package"). On Windows the DLLs import `sb64.exe` by name: the
+  executable must keep that name.
 
-(a) is clean and costs only a build; (b) is a follow-up if one download for both ROMs is wanted. Neither runs MIPS
-code: both compile the game's C for the host.
+**Measured** (reference machine, clang 23, Release, `-j4`): a clean build of the program and both libraries takes
+3.0 s (7.8 s of CPU; one version alone took 1.6 s and 4.4 s). The executable has 157 KB of code and the HAL's 5.8 MB
+heap in bss; each library 377 KB of code, 72 KB of data and 1.3 MB of bss (the one-version executable had 461 KB,
+73 KB and 7.1 MB: the same parts). Only the loaded version's library is mapped. The US replays `forest` and `full`
+and the JP replays `jp-forest` and `jp-full` ("Replay check") give exactly `expected.txt`'s frames, timing, WAV and
+reference pixel hashes, as the one-version builds did; a Debug build with ASan and UBSan runs `forest` and
+`jp-forest` with the same results and no report. The Windows and macOS libraries are built and tested by CI
+(`build.yml`'s smoke tests load each version from the unpacked package).
+
+**Alternatives weighed.** (a) one executable per version (the design before this one: CMake's `SB64_VERSION`) costs
+a package per version and platform. Renaming one version's symbols inside one executable (`objcopy --redefine-syms`
+or `--prefix-symbols`, or a generated `#define` header) needs a list of the 948 names, a rename of the HAL's 25
+references through a table anyway, a third path on macOS, whose toolchain has no objcopy, and a forced header renames
+struct members and locals of the same names. The libraries need none of that, so the renaming was not pursued.
+
+**Building.** `cmake -S port -B build-port -G Ninja && cmake --build build-port -j4` makes `sb64` and both libraries
+(targets `sb64`, `sb64-us`, `sb64-jp`: a quick rebuild of one version is `cmake --build build-port --target sb64
+sb64-us`). The libraries are built beside the executable, where it finds them.
+
+**Choosing the ROM** (`main.c`). A ROM named on the command line or in `SB64_ROM` is played whatever its name, if its
+SHA-1 is one of the two; an unknown one is a fatal error listing both ROMs, their file names and SHA-1s. Without one,
+each version's ROM file is looked for (`rom.z64` for US, `rom.jp.z64` for JP; in the source tree, for a build that is
+not packaged, `rom.z64` and `baserom.jp.z64`) in the source tree, the game's folder, the data folder and the current
+directory, the first place that has it. When both versions' are found, `settings.cfg`'s `rom` (`us`, the default,
+or `jp`) chooses (user ruling: US). The log (`sb64.log` in a packaged build) names the ROM, its version and the
+library loaded:
+
+    sb64: ROM /path/rom.jp.z64: Super Bowling (Japan) (jp), SHA-1 OK
+    sb64: game /path/sb64-jp.so
 
 **What a version changes.**
 
 - **The ROM's layout** comes from that version's splat configuration (`superbowling.yaml` or
-  `superbowling.jp.yaml`), read by `port/CMakeLists.txt` into the generated `sb64_version.h`: the SHA-1 and title the
-  ROM check names, and the start (and VRAM) of the segments the game names by linker symbols (`fat`, `knstatic`,
-  `str`, `bgmwbk`, `sewbk`; a segment ends where the next starts), which `native.h` gives the game as the
-  `*_ROM_START` constants and `hal_rom.c`/`hal_mem.c` use to read the BW64FAT and KNSTATICSYS files. Nothing of
-  the ROM is written into the port: the file numbers are `include/files.h`'s `FILE_NUM` pairs, and the overlays are
-  linked in for either version.
-- **The ROM file**: `rom.z64` for US, `rom.jp.z64` for JP (beside the game, in the data folder, or the current
-  directory; in the source tree `rom.z64` and `baserom.jp.z64`), so the two can share a data folder. A ROM of the
-  wrong version fails the SHA-1 check with a message naming the ROM the build needs (`Super Bowling (Japan)`).
+  `superbowling.jp.yaml`), read by `port/CMakeLists.txt`: each library gets its version's as the generated
+  `sb64_version.h` (the start of the segments the game names by linker symbols, `fat`, `knstatic`, `str`, `bgmwbk`,
+  `sewbk`, a segment ending where the next starts, which `native.h` gives the game as the `*_ROM_START` constants),
+  and the executable gets both as `sb64_versions.h` (`SB64_VERSIONS`: title, SHA-1, file names, library, and the
+  BW64FAT and KNSTATICSYS bounds that `hal_rom.c` and `hal_mem.c` use, through `port_version`). Nothing of the ROM is
+  written into the port: the file numbers are `include/files.h`'s `FILE_NUM` pairs, and the overlays are linked in
+  for either version.
 - **Asserts.** JP's code calls `__assert` (seven `assert()`s, `AGENTS.md`); the retail JP ROM links the `_FINALROM`
   `__assert`, which prints nothing and returns, so the game goes on past a failed assert. The port does the same
   after one line naming the source file and line (each assert once): `sb64: the game's assert failed at
@@ -937,23 +992,22 @@ code: both compile the game's C for the host.
 **Verified** with the JP ROM (reference machine, radeonsi): the Athena logo, the title, the Controller Pak prompts in
 Japanese (`コントローラ1に コントローラパックがありません。`, drawn from the ROM's own font), the menus, a one-player
 game to the results, and the attract mode's demo games of each mode (Open, Golf, Challenge, Versus) in the forest and
-other lanes. No assert fired. The replays `jp-full` and `jp-forest` ("Replay check") run the US scripts on the JP
-build and repeat run to run.
+other lanes. No assert fired. The replays `jp-full` and `jp-forest` ("Replay check") run the US scripts with the JP
+ROM and repeat run to run.
 
-**Packaging (open, user ruling).** CI builds JP on every push (`port-linux`, not packaged) and runs its replays when
-the baserom repository holds `baserom.jp.z64`; `package.sh`, `release.yml` and the release names are unchanged.
-The options: ship no JP package (JP players build it); or one JP package per platform, named so that the Decomp
-Buddy guide still reads each as its platform, for example `sb64-jp-windows-x64.zip` and `sb64-jp-linux-x86_64.AppImage`
-(the guide's patterns must be checked by `check-release-names.py` first), doubling the release's packages and the
-CI smoke and replay steps; or design (b), one package for both ROMs.
+**Packaging.** Every package carries the program and both libraries, under the same file names as before
+("Packages", "Release file names"); CI smoke-tests each package with the US ROM beside it (and, when the baserom
+repository holds the JP ROM, with both ROMs beside it: the program must choose US, then JP with `rom = jp`), runs the
+US replays on it, and the JP replays on the Linux package.
 
 ### Packages
 
 `port/package/package.sh` makes a ready-to-run package of a Release build configured with `-DSB64_PACKAGE=ON` (which
-drops the source tree's ROM lookup): a folder holding the game, the libraries it needs that the system lacks and a
+drops the source tree's ROM lookup): a folder holding the game (the program and its two game libraries, `sb64-us`
+and `sb64-jp`: "Versions"), the libraries it needs that the system lacks and a
 `README.txt` (`port/package/README-*.txt` with the controls of `keys.txt`: where the ROM goes, where settings and
 saves go, the keys), archived. It copies only those files, and fails if the folder holds anything ROM-like (by
-extension or by the N64 header), so a package never carries ROM data; the player supplies `rom.z64`.
+extension or by the N64 header), so a package never carries ROM data; the player supplies `rom.z64` or `rom.jp.z64`.
 
 Every package also has a folder `licenses/` (in the AppImage, `usr/share/doc/sb64/licenses/`): the project's
 `LICENSE.txt` (CC0 1.0) and `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt` with an entry for ultralib (the gu code
@@ -976,11 +1030,11 @@ builtins (Apache 2.0 with the LLVM exception) and gcc's libgcc (the GCC runtime 
 
 | platform | command | package |
 |---|---|---|
-| Linux | `package.sh appimage build-port dist` | `sb64-linux-x86_64/sb64-linux-x86_64.AppImage` and `README.txt` (`README-appimage.txt`). The AppImage holds `usr/bin/sb64` (stripped; a Linux `SB64_PACKAGE` build has the one run path `$ORIGIN/../lib`), the `libSDL3.so.0` that `pkg-config` gave the build, a desktop entry (`Categories=Game;SportsGame;`) and the port's icon (`sb64.svg`, a plain bowling pin); `AppRun` is a link to the game. Any other library either file needs fails unless it is glibc's or the GL driver's. appimagetool and its runtime are downloaded once into `SB64_APPIMAGE_TOOLS` (default `<out-dir>/.appimage-tools`) and checked by SHA-256; appimagetool runs extracted, so no FUSE is needed to build. The README names the glibc the files need (CI: 2.34) |
-| Linux, system SDL3 | `package.sh linux build-port dist` | `sb64-linux-x86_64.tar.gz`: `sb64` (stripped), `README.txt`. SDL3 and OpenGL come from the system; the README names the glibc the build needs (CI's Fedora 43: 2.42). Not uploaded by CI |
-| Windows | `package.sh windows build-port dist [dll-dir]` | `sb64-windows-x64.zip`: `sb64.exe`, `SDL3.dll`, `README.txt` (CRLF), and what they import that Windows lacks. Every DLL an executable or DLL of the package imports that isn't Windows' own is copied from the build folder or `dll-dir` (default: the folder of the `clang` in `PATH`, MSYS2's `/ucrt64/bin`); an import found nowhere fails. With MSYS2's UCRT64 clang the package adds `libiconv-2.dll`, which MSYS2's `SDL3.dll` imports (the Fedora cross build's SDL3 needs nothing) |
-| macOS | `package.sh macos build-port dist` | `sb64-macos-<arch>.zip`: `SB64.app` (`Info.plist` with `io.github.sb64port.sb64`, `LSMinimumSystemVersion` the later of the executable's and SDL3's, `NSHighResolutionCapable`), Homebrew's `libSDL3.0.dylib` in `Contents/Frameworks` with its install name and the executable's reference rewritten to `@rpath` and the one rpath `@executable_path/../Frameworks`, signed ad hoc (`codesign -s -`), and `README.txt` (the ROM beside `SB64.app` or in `~/Library/Application Support/sb64/`; Control-click > Open the first time) |
-| macOS, both architectures | `package.sh macos-universal sb64-macos-arm64.zip sb64-macos-x64.zip dist` | `sb64-macos-universal.zip`: the two apps' executable and SDL3 joined by `lipo`, signed again |
+| Linux | `package.sh appimage build-port dist` | `sb64-linux-x86_64/sb64-linux-x86_64.AppImage` and `README.txt` (`README-appimage.txt`). The AppImage holds `usr/bin/sb64` (stripped; a Linux `SB64_PACKAGE` build has the one run path `$ORIGIN/../lib`), the game libraries `usr/lib/sb64-us.so` and `sb64-jp.so`, the `libSDL3.so.0` that `pkg-config` gave the build, a desktop entry (`Categories=Game;SportsGame;`) and the port's icon (`sb64.svg`, a plain bowling pin); `AppRun` is a link to the game. Any other library either file needs fails unless it is glibc's or the GL driver's. appimagetool and its runtime are downloaded once into `SB64_APPIMAGE_TOOLS` (default `<out-dir>/.appimage-tools`) and checked by SHA-256; appimagetool runs extracted, so no FUSE is needed to build. The README names the glibc the files need (CI: 2.34) |
+| Linux, system SDL3 | `package.sh linux build-port dist` | `sb64-linux-x86_64.tar.gz`: `sb64`, `sb64-us.so`, `sb64-jp.so` (stripped), `README.txt`. SDL3 and OpenGL come from the system; the README names the glibc the build needs (CI's Fedora 43: 2.42). Not uploaded by CI |
+| Windows | `package.sh windows build-port dist [dll-dir]` | `sb64-windows-x64.zip`: `sb64.exe`, `sb64-us.dll`, `sb64-jp.dll` (which import `sb64.exe`), `SDL3.dll`, `README.txt` (CRLF), and what they import that Windows lacks. Every DLL an executable or DLL of the package imports that isn't Windows' own is copied from the build folder or `dll-dir` (default: the folder of the `clang` in `PATH`, MSYS2's `/ucrt64/bin`); an import found nowhere fails. With MSYS2's UCRT64 clang the package adds `libiconv-2.dll`, which MSYS2's `SDL3.dll` imports (the Fedora cross build's SDL3 needs nothing) |
+| macOS | `package.sh macos build-port dist` | `sb64-macos-<arch>.zip`: `SB64.app` (`Info.plist` with `io.github.sb64port.sb64`, `LSMinimumSystemVersion` the later of the executable's and SDL3's, `NSHighResolutionCapable`), the game libraries `sb64-us.so` and `sb64-jp.so` (bundles) and Homebrew's `libSDL3.0.dylib` in `Contents/Frameworks`, SDL3 with its install name and the executable's reference rewritten to `@rpath` and the one rpath `@executable_path/../Frameworks`, signed ad hoc (`codesign -s -`), and `README.txt` (the ROM beside `SB64.app` or in `~/Library/Application Support/sb64/`; Control-click > Open the first time) |
+| macOS, both architectures | `package.sh macos-universal sb64-macos-arm64.zip sb64-macos-x64.zip dist` | `sb64-macos-universal.zip`: the two apps' executable, game libraries and SDL3 joined by `lipo`, signed again |
 
 CI uploads each package as the artifact of its name (`sb64-linux-x86_64.AppImage`, `sb64-windows-x64`,
 `sb64-macos-arm64`, `sb64-macos-x64`, and `sb64-macos-universal` from the job `port-macos-universal`); GitHub
@@ -1045,10 +1099,10 @@ character unlocked, which `forest-save.sh` writes into the run's save folder: "D
 lane (240 s). With `REPLAY_RUNS=n` each replay runs n
 times and every run must repeat the first (the first differing frame-hash line is printed otherwise);
 `replay.sh --check expected.txt results.txt` compares the printed lines with `expected.txt`. `jp-full` and
-`jp-forest` run the same two scripts on a JP build (`SB64_VERSION=jp`) with the JP ROM, the forest save named
+`jp-forest` run the same two scripts with the JP ROM (the program loads its JP game), the forest save named
 `NBWJ-port1.bin`; `expected.txt` lists their frames, timing and WAV, and the reference renderer's pixels. They are
-run only when named (`replay.sh build-port-jp/sb64 baserom.jp.z64 out jp-full jp-forest`): CI's `port-linux` runs
-them twice, as the US ones, when the baserom repository holds the JP ROM.
+run only when named (`replay.sh build-port/sb64 baserom.jp.z64 out jp-full jp-forest`): CI's `port-linux` runs
+them twice on the packaged program, as the US ones, when the baserom repository holds the JP ROM.
 
 What is compared, and why:
 
@@ -1159,7 +1213,12 @@ aspect = 4:3               # 4:3, 16:9, 16:10, 21:9, or window: the window's sha
 hud_anchor = center        # wide screens: center, the game's HUD in the 4:3 screen; view, with its split-screen view
 frame_interpolation = 0     # 1: 60 frames a second, a frame interpolated between each two of the game's;
                             # display: frames at the display's refresh (vsync), interpolated as far as each is
+rom = us                   # us or jp: the ROM played when both rom.z64 and rom.jp.z64 are found ("Versions")
 ```
+
+- **The ROM** (`port/hal/main.c`, "Versions"). `rom` matters only when no ROM is named (command line, `SB64_ROM`) and
+  both versions' ROM files are found: it chooses which is played, US by default (user ruling). A settings file
+  written before this option has no `rom` line, which is the default.
 
 - **Resolution and the window** (`port/hal/r_gl.c`). The window can be resized freely; the picture keeps its
   shape (4:3, or the `aspect`) in the largest rectangle that fits, with black bars (it is never stretched). With `resolution = window` the
@@ -1201,7 +1260,7 @@ frame_interpolation = 0     # 1: 60 frames a second, a frame interpolated betwee
     pull a panel apart, and the split screen's inner edge does not move.
   At 4:3 the margins are 0 and every path above is the original one: the replays give identical frame hashes and
   WAV.
-- **Skipping the logos** (`port/hal/hal_ovl.c`). The opening's mode machine (`OP_Frame`) starts at the title (mode
+- **Skipping the logos** (`port/game/hal_ovl.c`). The opening's mode machine (`OP_Frame`) starts at the title (mode
   1) in place of its two logo screens (modes 0xA and 0). `OP_Init` still runs first, so holding Start at power-on
   still opens the Controller Pak menu and a missing controller still shows its screen. The logos initialise
   nothing: the settings are loaded from the Controller Pak when Start leaves the title (`OP_CheckSettings`, mode

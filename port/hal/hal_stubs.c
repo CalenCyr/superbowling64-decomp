@@ -24,9 +24,10 @@ void __osInitialize_common( void ) {
 void __osInitialize_autodetect( void ) {
 }
 
-#if VERSION_JP
-/* JP is built against libultra 2.0J's declarations, where osInitialize is a function, not 2.0K's macro over the two
-   above */
+/* JP's game is built against libultra 2.0J's declarations, where osInitialize is a function, not 2.0K's macro over
+   the two above (the HAL is built against 2.0K's: libultra.h without VERSION_JP) */
+#undef osInitialize
+void osInitialize( void );
 void osInitialize( void ) {
 }
 
@@ -57,7 +58,6 @@ void __assert( const char *exp, const char *file, int line ) {
     hal_print( "sb64: the game's assert failed at %s:%d (\"%s\"); the retail game goes on, and so does the port\n", name,
                line, exp );
 }
-#endif
 
 s32 osAfterPreNMI( void ) {
     return 0;

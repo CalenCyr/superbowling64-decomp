@@ -6,7 +6,7 @@
 # Replays (default: full and forest): full (title, menus, a one-player game to the results, no Controller Pak) and
 # forest (the same with a Controller Pak whose save unlocks every lane, the forest lane picked; forest-save.sh writes
 # that save into the run's folder just before it starts: no save file is kept in the repository). jp-full and
-# jp-forest are the same scripts run by a JP build (SB64_VERSION=jp) with the JP ROM, the save named by JP's game code. Each runs with SB64_FAST (a
+# jp-forest are the same scripts run with the JP ROM (the program loads its JP game), the save named by JP's game code. Each runs with SB64_FAST (a
 # retrace whenever the game's threads are idle, so the run does not depend on the host's speed), every setting at its
 # default but SB64_SCALE=1 (320x240 targets: software renderers draw them quickly) and the quit key unbound, and its
 # own save and settings folder in <out-dir>/<replay>/<run> (on Windows a relative <out-dir>, a path the game reads as
