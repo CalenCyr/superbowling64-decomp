@@ -88,7 +88,7 @@ void Port_LoadWaveBank( void *runtime, const char *name ) {
     /* a tune's byte is the first of its word, where waveTune_t.raw is on either byte order */
     bank->tunes = (waveTune_t *)( data + offTunes );
     bank->waves = malloc( numWaves * sizeof( ALWaveTable * ) );
-    tables = calloc( numWaves, sizeof( ALWaveTable ) );
+    tables = malloc( numWaves * sizeof( ALWaveTable ) );
     tableOffs = malloc( numWaves * sizeof( u32 ) );
     seen = malloc( 2 * numWaves * sizeof( u32 ) );
     if ( bank->waves == NULL || tables == NULL || tableOffs == NULL || seen == NULL ) {
@@ -114,6 +114,10 @@ void Port_LoadWaveBank( void *runtime, const char *name ) {
         wt->len = (s32)Disk_Be32( &dw->len );
         wt->type = dw->type;
         wt->flags = dw->flags;
+        /* every field as the file holds it: an offset of 0 (no loop; no book in a raw wave) stays NULL, which the
+           synthesizer tests (a loop) */
+        wt->waveInfo.adpcmWave.loop = NULL;
+        wt->waveInfo.adpcmWave.book = NULL;
         if ( Disk_Be32( &dw->offLoop ) != 0 ) {
             u32 offLoop = Disk_Be32( &dw->offLoop );
             u32 loopSize = dw->type == AL_ADPCM_WAVE ? sizeof( ALADPCMloop ) : sizeof( ALRawLoop );
