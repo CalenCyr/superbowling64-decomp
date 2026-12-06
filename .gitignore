@@ -1,5 +1,8 @@
 rom.z64
 *.z64
+*.ndd
+*.n64
+*.v64
 build/
 asm/
 assets/
