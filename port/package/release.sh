@@ -1,11 +1,12 @@
 #!/bin/bash
 # release.sh -- assemble a release from CI's packages: the assets, their SHA256SUMS.txt and the release notes
 #
-#   port/package/release.sh <tag> <commit> <run-url> <windows-dir> <linux-dir> <out-dir>
+#   port/package/release.sh <tag> <commit> <run-url> <windows-dir> <linux-dir> <macos-dir> <out-dir>
 #
 # tag is the version, vMAJOR.MINOR.PATCH. windows-dir holds build.yml's artifact sb64-windows-x64 unpacked
-# (sb64-windows-x64.zip), linux-dir its artifact sb64-linux-x86_64.AppImage unpacked (the AppImage and README.txt).
-# Writes out-dir/assets/ (sb64-windows-x64.zip, sb64-linux-x86_64.AppImage, SHA256SUMS.txt) and
+# (sb64-windows-x64.zip), linux-dir its artifact sb64-linux-x86_64.AppImage unpacked (the AppImage and README.txt),
+# macos-dir its artifact sb64-macos-universal unpacked (sb64-macos-universal.zip).
+# Writes out-dir/assets/ (sb64-windows-x64.zip, sb64-linux-x86_64.AppImage, sb64-macos-universal.zip, SHA256SUMS.txt) and
 # out-dir/release-notes.md (port/package/release-notes.md filled in). Nothing is rebuilt: the packages are the ones CI
 # tested. Fails on a bad tag, a package that isn't what build.yml makes (licences included), anything ROM-like, or
 # a file name that check-release-names.py rejects. .github/workflows/release.yml runs it; docs/porting.md, "Releases".
@@ -18,8 +19,8 @@ die() {
     exit 1
 }
 
-[ $# -eq 6 ] || die "usage: release.sh <tag> <commit> <run-url> <windows-dir> <linux-dir> <out-dir>"
-tag=$1 commit=$2 run_url=$3 windir=$4 linuxdir=$5 out=$6
+[ $# -eq 7 ] || die "usage: release.sh <tag> <commit> <run-url> <windows-dir> <linux-dir> <macos-dir> <out-dir>"
+tag=$1 commit=$2 run_url=$3 windir=$4 linuxdir=$5 macdir=$6 out=$7
 
 [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || die "tag $tag is not vMAJOR.MINOR.PATCH"
 [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "commit $commit is not a full SHA-1"
@@ -29,6 +30,8 @@ appimage=$linuxdir/sb64-linux-x86_64.AppImage
 [ -f "$win" ] || die "no sb64-windows-x64.zip in $windir"
 [ -f "$appimage" ] || die "no sb64-linux-x86_64.AppImage in $linuxdir"
 [ -f "$linuxdir/README.txt" ] || die "no README.txt in $linuxdir"
+mac=$macdir/sb64-macos-universal.zip
+[ -f "$mac" ] || die "no sb64-macos-universal.zip in $macdir"
 
 # true when a file starts with the N64 header's first word, in any byte order (.z64, .v64, .n64)
 rom_header() {
@@ -75,29 +78,57 @@ chmod +x "$tmp/appimage/a.AppImage"
     die "can't extract the AppImage's licences"
 licenses_check sb64-linux-x86_64.AppImage "$tmp/appimage/squashfs-root/usr/share/doc/sb64/licenses" SDL3/LICENSE.txt
 
+# the macOS zip: one folder sb64-macos-universal/ with SB64.app, README.txt and licenses/; the app's executable a
+# universal Mach-O file of arm64 and x86_64 (lipo's fat header: magic, two architectures, CPU types 0x0100000C and
+# 0x01000007), with its Info.plist and SDL3 beside it
+unzip -q "$mac" -d "$tmp/mac"
+[ "$(ls "$tmp/mac")" = sb64-macos-universal ] ||
+    die "sb64-macos-universal.zip does not hold just the folder sb64-macos-universal/"
+macapp=$tmp/mac/sb64-macos-universal/SB64.app
+for f in README.txt SB64.app/Contents/MacOS/sb64 SB64.app/Contents/Info.plist SB64.app/Contents/Frameworks/libSDL3.0.dylib; do
+    [ -f "$tmp/mac/sb64-macos-universal/$f" ] || die "sb64-macos-universal.zip has no $f"
+done
+fat=$(od -An -tx1 -N 32 "$macapp/Contents/MacOS/sb64" | tr -d ' \n')
+[ "${fat:0:16}" = cafebabe00000002 ] || die "SB64.app's executable is not a universal file of two architectures"
+case "${fat:16:8} ${fat:56:8}" in
+    "0100000c 01000007" | "01000007 0100000c") ;;
+    *) die "SB64.app's executable is not arm64 and x86_64 (CPU types ${fat:16:8} ${fat:56:8})" ;;
+esac
+# SDL3's licence: one entry, or one per architecture when the two runners' Homebrew SDL3 versions differ
+maclic=$tmp/mac/sb64-macos-universal/licenses
+if [ -f "$maclic/SDL3/LICENSE.txt" ]; then
+    licenses_check sb64-macos-universal.zip "$maclic" SDL3/LICENSE.txt
+else
+    licenses_check sb64-macos-universal.zip "$maclic" SDL3/arm64/LICENSE.txt SDL3/x64/LICENSE.txt
+fi
+
 # nothing ROM-like anywhere: not by extension, not by the N64 header
-if [ -n "$(find "$tmp/win" "$windir" "$linuxdir" -type f \( -iname '*.z64' -o -iname '*.n64' -o -iname '*.v64' -o -iname '*.rom' \) | head -1)" ]; then
+if [ -n "$(find "$tmp/win" "$tmp/mac" "$windir" "$linuxdir" "$macdir" -type f \( -iname '*.z64' -o -iname '*.n64' -o -iname '*.v64' -o -iname '*.rom' \) | head -1)" ]; then
     die "a ROM-like file is among the packages"
 fi
 while IFS= read -r -d '' f; do
     if rom_header "$f"; then
         die "$f starts with an N64 ROM header"
     fi
-done < <(find "$tmp/win" "$windir" "$linuxdir" -type f -print0)
+done < <(find "$tmp/win" "$tmp/mac" "$windir" "$linuxdir" "$macdir" -type f -print0)
 
 # the glibc the AppImage asks for, as package.sh wrote it into its README
 glibc=$(sed -n 's/.*with glibc \([0-9][0-9.]*\) or later.*/\1/p' "$linuxdir/README.txt" | head -1)
 [ -n "$glibc" ] || die "README.txt names no glibc version"
+# the macOS version the app asks for (LSMinimumSystemVersion), as package.sh wrote it into its README
+minos=$(sed -n 's/^Requirements: macOS \([0-9][0-9.]*\) or later.*/\1/p' "$tmp/mac/sb64-macos-universal/README.txt" | head -1)
+[ -n "$minos" ] || die "sb64-macos-universal.zip's README.txt names no macOS version"
 
 # the assets
 rm -rf "$out"
 mkdir -p "$out/assets"
-cp "$win" "$appimage" "$out/assets/"
-(cd "$out/assets" && sha256sum sb64-windows-x64.zip sb64-linux-x86_64.AppImage > SHA256SUMS.txt)
+cp "$win" "$appimage" "$mac" "$out/assets/"
+(cd "$out/assets" && sha256sum sb64-windows-x64.zip sb64-linux-x86_64.AppImage sb64-macos-universal.zip > SHA256SUMS.txt)
 python3 "$here/check-release-names.py" windows "$out/assets/sb64-windows-x64.zip"
 python3 "$here/check-release-names.py" linux "$out/assets/sb64-linux-x86_64.AppImage"
+python3 "$here/check-release-names.py" macos "$out/assets/sb64-macos-universal.zip"
 python3 "$here/check-release-names.py" none "$out/assets/SHA256SUMS.txt"
-[ "$(ls "$out/assets" | wc -l)" -eq 3 ] || die "the assets are not exactly the three release files"
+[ "$(ls "$out/assets" | wc -l)" -eq 4 ] || die "the assets are not exactly the four release files"
 
 # the notes: the template with the controls, the checksums and the values filled in (the template keeps each
 # paragraph and list item on one line: GitHub shows a line break in a release's notes as a break)
@@ -108,7 +139,7 @@ while IFS= read -r line; do
         *) printf '%s\n' "$line" ;;
     esac
 done < "$here/release-notes.md" |
-    sed -e "s|@VERSION@|$tag|g" -e "s|@COMMIT@|$commit|g" -e "s|@RUN_URL@|$run_url|g" -e "s|@GLIBC@|$glibc|g" \
+    sed -e "s|@VERSION@|$tag|g" -e "s|@COMMIT@|$commit|g" -e "s|@RUN_URL@|$run_url|g" -e "s|@GLIBC@|$glibc|g" -e "s|@MINOS@|$minos|g" \
         > "$out/release-notes.md"
 if grep -q '@[A-Z0-9]*@' "$out/release-notes.md"; then
     die "release-notes.md: unfilled $(grep -o '@[A-Z0-9]*@' "$out/release-notes.md" | head -1)"

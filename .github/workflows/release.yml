@@ -1,6 +1,6 @@
 name: Release
 
-# A DRAFT release of the Windows and Linux packages that build.yml built and tested for one main commit
+# A DRAFT release of the Windows, Linux and macOS (universal) packages that build.yml built and tested for one main commit
 # (docs/porting.md, "Releases"). Nothing is rebuilt. The workflow never publishes a release and never creates a tag:
 # the owner reviews the draft and publishes it by hand.
 #
@@ -127,6 +127,8 @@ jobs:
             { echo "::error::run $RUN_ID has no artifact sb64-windows-x64 (expired?)"; exit 1; }
           gh run download "$RUN_ID" -n sb64-linux-x86_64.AppImage -D packages/linux ||
             { echo "::error::run $RUN_ID has no artifact sb64-linux-x86_64.AppImage (expired?)"; exit 1; }
+          gh run download "$RUN_ID" -n sb64-macos-universal -D packages/macos ||
+            { echo "::error::run $RUN_ID has no artifact sb64-macos-universal (expired?)"; exit 1; }
           ls -lR packages
 
       - name: Assemble
@@ -135,7 +137,7 @@ jobs:
           SHA: ${{ steps.which.outputs.sha }}
           RUN_URL: ${{ steps.run.outputs.url }}
         run: |
-          port/package/release.sh "$TAG" "$SHA" "$RUN_URL" packages/windows packages/linux release
+          port/package/release.sh "$TAG" "$SHA" "$RUN_URL" packages/windows packages/linux packages/macos release
           cat release/release-notes.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
@@ -168,5 +170,5 @@ jobs:
           flags=(--draft --verify-tag --title "Super Bowling 64 native port $TAG" --notes-file release/release-notes.md)
           [ "$PRERELEASE" = true ] && flags+=(--prerelease)
           gh release create "$TAG" "${flags[@]}" release/assets/sb64-windows-x64.zip \
-            release/assets/sb64-linux-x86_64.AppImage release/assets/SHA256SUMS.txt
+            release/assets/sb64-linux-x86_64.AppImage release/assets/sb64-macos-universal.zip release/assets/SHA256SUMS.txt
           echo "Draft release $TAG created; review it and publish it by hand." >> "$GITHUB_STEP_SUMMARY"

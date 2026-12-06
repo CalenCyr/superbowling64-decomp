@@ -233,15 +233,17 @@ Report: the folder, whether it was writable, and the log.
 
 ## macOS (untested on real hardware)
 
-macOS packages are built and tested in CI on software rendering but not released. Use the CI artifact
-`sb64-macos-universal` (or `sb64-macos-arm64`, `sb64-macos-x64`) of the same commit.
+Releases carry the universal package, `sb64-macos-universal.zip` (Apple Silicon and Intel), marked untested on real
+Mac hardware: CI builds and tests it only with Apple's software renderer. Test that zip from the draft release (or the
+CI artifact `sb64-macos-universal` of the same commit).
 
 - [ ] **First launch with Gatekeeper.** Unzip, move `SB64.app` to a folder of its own with `rom.z64` beside it, and
   open it. On macOS 15 and later: try to open it once, then System Settings > Privacy & Security > "Open Anyway".
   Correct: after that one approval it opens with a double-click, and the ROM beside it is found (App Translocation is
   over).
-- [ ] **In `/Applications`**, with `rom.z64` in `~/Library/Application Support/sb64/`: the game starts and writes its
-  files there.
+- [ ] **In `/Applications`:** the log's `data folder` line names the folder chosen: `/Applications` itself when the
+  account can write there (an administrator's can), else `~/Library/Application Support/sb64/`. Correct: with
+  `rom.z64` in that folder the game starts and writes its files there.
 - [ ] **A game, a gamepad, fullscreen and Retina** (a sharp picture on a high-DPI display), as in the sections above.
 - [ ] **Apple Silicon and Intel**, if both are available.
 

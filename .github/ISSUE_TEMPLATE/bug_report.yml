@@ -29,7 +29,7 @@ body:
         - Linux desktop (AppImage)
         - Steam Deck, Desktop Mode
         - Steam Deck, Gaming Mode
-        - macOS (CI build)
+        - macOS
         - Other (say below)
     validations:
       required: true

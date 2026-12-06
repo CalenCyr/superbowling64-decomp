@@ -414,9 +414,11 @@ leave the matching build's bytes unchanged (`make gate`).
 - **Release file names follow the Decomp Buddy naming guide.** Every release file is named so the guide
   (<https://decompbuddy.com/developers/naming>) reads it as its platform alone ("Release file names"); the Intel
   packages became `x64` (`sb64-windows-x64.zip`, `sb64-macos-x64.zip`), and `check-release-names.py` keeps it so in CI.
-- **Releases are Windows and Linux/Steam Deck only, for now** (user ruling): `sb64-windows-x64.zip` and
-  `sb64-linux-x86_64.AppImage` (which also serves the Steam Deck), with `SHA256SUMS.txt`. The macOS jobs stay in CI
-  as tests; their packages are not released. A pushed tag `vX.Y.Z` makes a **draft** release of the packages CI
+- **Releases are Windows, Linux/Steam Deck and macOS** (user ruling): `sb64-windows-x64.zip`,
+  `sb64-linux-x86_64.AppImage` (which also serves the Steam Deck) and, from v0.2.0, the universal
+  `sb64-macos-universal.zip` (Apple Silicon and Intel in one app), with `SHA256SUMS.txt`. The per-architecture
+  macOS zips stay CI artifacts and are not released. The macOS package is marked untested on real Mac hardware (CI
+  only) in the release notes and its `README.txt`. A pushed tag `vX.Y.Z` makes a **draft** release of the packages CI
   built and tested for that main commit, never rebuilt and never published by the workflow: the owner reviews the
   draft and publishes it ("Releases").
 - **Quit: L3+R3 and Ctrl+Q** (user ruling; the original has no exit). The port's `quit` key, bindable in
@@ -449,7 +451,6 @@ leave the matching build's bytes unchanged (`make gate`).
   `AGENTS.md`).
 - **One program for both ROMs** (user ruling): one executable, and one package per platform, runs either ROM, choosing
   the version by the ROM's SHA-1 at start ("Versions" below: each version's game is a library the program loads).
-  macOS releases wait for this.
 - **Both ROMs present: US** (user ruling): when no ROM is named (command line, `SB64_ROM`) and both versions' ROM
   files are found, the program plays the US one; `settings.cfg`'s `rom = jp` chooses the JP one instead. The command
   line and `SB64_ROM` take precedence over the setting.
@@ -1038,7 +1039,8 @@ builtins (Apache 2.0 with the LLVM exception) and gcc's libgcc (the GCC runtime 
 
 CI uploads each package as the artifact of its name (`sb64-linux-x86_64.AppImage`, `sb64-windows-x64`,
 `sb64-macos-arm64`, `sb64-macos-x64`, and `sb64-macos-universal` from the job `port-macos-universal`); GitHub
-wraps each in a zip of its own, so a download is unzipped once to reach the package. The Linux, Windows and
+wraps each in a zip of its own, so a download is unzipped once to reach the package. A release takes the Windows zip, the
+AppImage and the universal macOS zip ("Releases"). The Linux, Windows and
 per-architecture macOS jobs run the smoke test from the unpacked package with the ROM beside the game and no
 argument (Windows with MSYS2's folders out of `PATH`, macOS with Homebrew's SDL3 uninstalled), which tests the
 package's self-containment and its ROM lookup; the universal app is started without a ROM and must report it
@@ -1081,8 +1083,9 @@ platform word and is offered to nobody, which is what it should be.
 
 `port/package/check-release-names.py` holds the guide's matching patterns and checks the names `package.sh` makes;
 CI runs it in `port-macos` (on the zip it built) and in `port-macos-universal` (on every package name), and the
-release workflow on each release file ("Releases"); its platform `none` checks a file that is not a package
-(`SHA256SUMS.txt`), which must be read as no platform. A new package or a rename updates its list.
+release workflow on each release file, the universal macOS zip included ("Releases"); its platform `none` checks a
+file that is not a package (`SHA256SUMS.txt`), which must be read as no platform. A new package or a rename updates
+its list.
 
 ### Replay check
 
@@ -1138,25 +1141,29 @@ Windows (llvmpipe), about 20 on macOS arm64 and 30 to 60 on macOS x86_64 (Apple'
 
 ### Releases
 
-A release holds the Windows and Linux packages that `build.yml` built and tested for one main commit, nothing
-rebuilt ("Decisions"). `.github/workflows/release.yml` makes it as a **draft**; it never publishes one and never
-creates a tag.
+A release holds the Windows, Linux and universal macOS packages that `build.yml` built and tested for one main
+commit, nothing rebuilt ("Decisions"). `.github/workflows/release.yml` makes it as a **draft**; it never publishes
+one and never creates a tag.
 
 | asset | what |
 |---|---|
 | `sb64-windows-x64.zip` | the artifact `sb64-windows-x64`'s zip, as CI tested it |
 | `sb64-linux-x86_64.AppImage` | the AppImage of the artifact `sb64-linux-x86_64.AppImage` |
-| `SHA256SUMS.txt` | `sha256sum` of the two, checkable with `sha256sum -c` |
+| `sb64-macos-universal.zip` | the artifact `sb64-macos-universal`'s zip (job `port-macos-universal`), as CI made it |
+| `SHA256SUMS.txt` | `sha256sum` of the three, checkable with `sha256sum -c` |
 
 The instructions are the release notes, `port/package/release-notes.md` filled in by `port/package/release.sh`
-(the version, the commit, the CI run, the AppImage's glibc from its README, the controls of `keys.txt` and the
-checksums): what the port is, the ROM the player supplies (US, its SHA-1; no game data included), quick start for
-Windows, the Linux desktop and the Steam Deck, requirements, the data folder and `sb64.log`, known limitations
-(including what has and hasn't been tested), and that the project is not affiliated with Nintendo or the publisher.
+(the version, the commit, the CI run, the AppImage's glibc and the macOS app's minimum version from their READMEs,
+the controls of `keys.txt` and the checksums): what the port is, the ROMs the player supplies (US `rom.z64` and JP
+`rom.jp.z64`, their SHA-1s, US when both are found unless `rom = jp`; no game data included), quick start for
+Windows, the Linux desktop, the Steam Deck and macOS (the unsigned app's first launch: open it once, then Privacy &
+Security > "Open Anyway", or `xattr -dr com.apple.quarantine`), requirements, the data folder and `sb64.log`, known
+limitations (including what has and hasn't been tested: the macOS app only in CI, not on a real Mac), bug reports
+through the issue form with `sb64.log`, and that the project is not affiliated with Nintendo or the publisher.
 No README is a separate asset: a name like `README-linux.txt` would be read as a Linux package by the naming guide
 ("Release file names"), and one generic `README.txt` beside both packages would describe only one of them. The
-packages keep theirs (the Windows zip beside `sb64.exe`, the AppImage at `usr/share/doc/sb64/README.txt` inside
-it). macOS packages are built and tested by CI but are not released.
+packages keep theirs (the Windows and macOS zips beside `sb64.exe` and `SB64.app`, the AppImage at
+`usr/share/doc/sb64/README.txt` inside it).
 
 The first line of a package's `sb64.log` names the commit it was built from (`sb64: built from commit <sha>`: CMake
 takes CI's `GITHUB_SHA`, else the source tree's `HEAD` when it configures). The version itself is not built in:
@@ -1170,9 +1177,9 @@ To cut a release:
    `vMAJOR.MINOR.PATCH`; a `0.x` version is marked a prerelease.
 3. The tag starts `release.yml`: it checks the version, that the commit is on main and that its `build.yml` run
    succeeded (it waits for a run still going, up to about 2.5 hours, and fails with a message when there is no green
-   one), downloads the two artifacts, checks them (the zip's layout, the AppImage's magic, nothing ROM-like, the
-   names), and creates the draft with `gh release create --draft --verify-tag`. Only that last job has
-   `contents: write`.
+   one), downloads the three artifacts, checks them (the zips' layout, the AppImage's magic, the macOS executable's
+   universal header with arm64 and x86_64, each package's licences, nothing ROM-like, the names), and creates the
+   draft with `gh release create --draft --verify-tag`. Only that last job has `contents: write`.
 4. Review the draft on GitHub (Releases): the assets, the notes, the checksums. Publish it by hand, or delete it
    (and the tag) to start over.
 
@@ -1186,8 +1193,9 @@ Actions tab (workflow_dispatch) with the tag and `dry_run` off; it then drafts f
 **Dry run.** `gh workflow run release.yml --ref <branch> -f tag=v0.1.0 -f sha=<main commit with a green build.yml>`
 (`dry_run` defaults to true) assembles the release without the tag and uploads it as the artifact `release-dry-run`
 (`assets/` and `release-notes.md`); no release is created. `port/package/release.sh <tag> <sha> <run-url>
-<windows-dir> <linux-dir> <out-dir>` does the same locally from downloaded artifacts
-(`gh run download <run> -n sb64-windows-x64 -D <windows-dir>`, likewise `-n sb64-linux-x86_64.AppImage`).
+<windows-dir> <linux-dir> <macos-dir> <out-dir>` does the same locally from downloaded artifacts
+(`gh run download <run> -n sb64-windows-x64 -D <windows-dir>`, likewise `-n sb64-linux-x86_64.AppImage` and
+`-n sb64-macos-universal`).
 
 ## Settings (implemented)
 
