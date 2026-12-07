@@ -54,8 +54,8 @@ The Deck's controls (and any controller Steam knows) reach the game as a gamepad
 
 The macOS build is made and tested only in CI (on virtual Macs with software rendering), never on a real Mac: please report what you find.
 
-1. Unzip `sb64-macos-universal.zip` and move `SB64.app` (with Finder) to a folder of your own, for example a "Super Bowling 64" folder in your home folder.
-2. Put your ROM in the folder that holds `SB64.app`, named `rom.z64` (the Japanese one `rom.jp.z64`). The game also looks in its data folder (below), so with the app in a folder it can't write to, the ROM can go in `~/Library/Application Support/sb64/` instead.
+1. Unzip `sb64-macos-universal.zip` and move `SB64.app` (with Finder) to a folder of your own, for example a "Super Bowling 64" folder in your home folder, or to Applications.
+2. Put your ROM in the folder that holds `SB64.app`, named `rom.z64` (the Japanese one `rom.jp.z64`). With the app in Applications, or in a folder it can't write to, put the ROM in `~/Library/Application Support/sb64/` instead (in Finder: Go > Go to Folder, and create the `sb64` folder if it isn't there): the game keeps its files there in that case.
 3. The app is not signed or notarized by Apple, so macOS blocks its first launch. On macOS 15 and later: open `SB64.app` once (macOS says it can't verify it; choose Done), then go to System Settings > Privacy & Security, find the message about SB64 near the bottom and choose "Open Anyway", and confirm. After that it opens with a double-click.
 
 Alternatively, from Terminal: `xattr -dr com.apple.quarantine SB64.app` (in the folder that holds it) removes the download's quarantine, and the app then opens without the prompt. Either way, do it after moving the app: macOS runs a quarantined app from a temporary copy, where the ROM beside it isn't found.
@@ -76,7 +76,7 @@ Alternatively, from Terminal: `xattr -dr com.apple.quarantine SB64.app` (in the 
 
 ## Settings, saves and the log
 
-The game keeps its files in its data folder: the folder holding `sb64.exe`, the AppImage or `SB64.app`, when the game can write there. Otherwise they go in `%APPDATA%\sb64\` (Windows), `~/.local/share/sb64/` (Linux) or `~/Library/Application Support/sb64/` (macOS). The data folder holds:
+The game keeps its files in its data folder: the folder holding `sb64.exe`, the AppImage or `SB64.app`, when the game can write there (on macOS, unless that is the Applications folder). Otherwise they go in `%APPDATA%\sb64\` (Windows), `~/.local/share/sb64/` (Linux) or `~/Library/Application Support/sb64/` (macOS). The data folder holds:
 
 - `settings.cfg` (display and other options) and `input.cfg` (key and gamepad bindings), written with their defaults on the first run;
 - `saves/`, the Controller Pak saves;

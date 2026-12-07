@@ -105,19 +105,43 @@ static int Cfg_Writable( const char *dir ) {
     return remove( path ) == 0;
 }
 
+/* whether dir (with a trailing separator) is a folder that holds many apps, where the game's files would lie loose
+   among them: on macOS /Applications/ (writable by administrators) and ~/Applications/. Never on other platforms */
+static int Cfg_SharedAppFolder( const char *dir ) {
+#ifdef __APPLE__
+    const char *home = getenv( "HOME" );
+    char user[1024];
+
+    if ( SDL_strcmp( dir, "/Applications/" ) == 0 ) {
+        return 1;
+    }
+    if ( home != NULL && home[0] != '\0' ) {
+        SDL_snprintf( user, sizeof( user ), "%s%sApplications/", home,
+                      home[SDL_strlen( home ) - 1] == '/' ? "" : "/" );
+        if ( SDL_strcmp( dir, user ) == 0 ) {
+            return 1;
+        }
+    }
+#else
+    (void)dir;
+#endif
+    return 0;
+}
+
 /* the data folder (settings.cfg, input.cfg, saves/, screenshots/), chosen once: the game's folder when files can be
-   made there (portable), else SDL's preference directory for the app sb64 (per-user: ~/.local/share/sb64/ on
-   Linux); NULL when neither is available. A packaged build opens its log there (sb64.log) before printing the
-   choice */
+   made there and it isn't a shared applications folder (portable), else SDL's preference directory for the app
+   sb64 (per-user: ~/.local/share/sb64/ on Linux); NULL when neither is available. A packaged build opens its log
+   there (sb64.log) before printing the choice */
 static const char *Cfg_DataFolder( void ) {
     static char dir[1024];
     static int chosen;
 
     if ( !chosen ) {
         char *pref;
+        int shared = 0;
 
         chosen = 1;
-        if ( Cfg_GameDir( dir, sizeof( dir ) ) && Cfg_Writable( dir ) ) {
+        if ( Cfg_GameDir( dir, sizeof( dir ) ) && !( shared = Cfg_SharedAppFolder( dir ) ) && Cfg_Writable( dir ) ) {
 #ifdef SB64_PACKAGE
             hal_log_open( dir );
 #endif
@@ -128,7 +152,8 @@ static const char *Cfg_DataFolder( void ) {
 #ifdef SB64_PACKAGE
             hal_log_open( dir );
 #endif
-            hal_print( "sb64: data folder %s (per-user, game folder not writable)\n", dir );
+            hal_print( "sb64: data folder %s (per-user, game folder %s)\n", dir,
+                       shared ? "is an Applications folder" : "not writable" );
         } else {
             dir[0] = '\0';
             hal_print( "sb64: no data folder (%s)\n", SDL_GetError() );

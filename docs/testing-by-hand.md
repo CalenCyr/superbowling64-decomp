@@ -241,9 +241,10 @@ CI artifact `sb64-macos-universal` of the same commit).
   open it. On macOS 15 and later: try to open it once, then System Settings > Privacy & Security > "Open Anyway".
   Correct: after that one approval it opens with a double-click, and the ROM beside it is found (App Translocation is
   over).
-- [ ] **In `/Applications`:** the log's `data folder` line names the folder chosen: `/Applications` itself when the
-  account can write there (an administrator's can), else `~/Library/Application Support/sb64/`. Correct: with
-  `rom.z64` in that folder the game starts and writes its files there.
+- [ ] **In `/Applications`:** with `SB64.app` in `/Applications` and `rom.z64` in
+  `~/Library/Application Support/sb64/`, the game starts, and the log there (`sb64.log`) says
+  `data folder ~/Library/Application Support/sb64/ (per-user, game folder is an Applications folder)` (the full path).
+  Correct: nothing is written to `/Applications` besides `SB64.app`, even with an administrator account.
 - [ ] **A game, a gamepad, fullscreen and Retina** (a sharp picture on a high-DPI display), as in the sections above.
 - [ ] **Apple Silicon and Intel**, if both are available.
 

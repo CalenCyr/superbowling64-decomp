@@ -372,12 +372,15 @@ leave the matching build's bytes unchanged (`make gate`).
   symbols. Sanitizers are on by default in Debug only on Linux.
 - **A portable data folder.** `settings.cfg`, `input.cfg`, `saves/` and `screenshots/` go in the game's own folder,
   the executable's directory (for a macOS `.app` bundle, the folder that holds the `.app`), when a file can be
-  created and removed there; otherwise in the per-user folder: `~/.local/share/sb64/` on Linux, SDL's preference
+  created and removed there and it isn't a shared applications folder (on macOS `/Applications/` or
+  `~/Applications/`, where the files would lie loose among other apps; an administrator can write to
+  `/Applications`); otherwise in the per-user folder: `~/.local/share/sb64/` on Linux, SDL's preference
   directory on Windows (`%APPDATA%\sb64\`) and macOS (`~/Library/Application Support/sb64/`). For a Linux AppImage
   the game's folder is the one holding the `.AppImage` file (`$APPIMAGE`; the image itself is mounted read-only, or
   extracted to a temporary folder, at `$APPDIR`), so the portable rule and the ROM lookup beside the game apply to
   that folder. This holds on every platform, Linux included; `SB64_SETTINGS`, `SB64_INPUT` and `SB64_SAVES` still win. The port prints the folder it
-  chose at startup (`sb64: data folder <path> (portable)`, or `(per-user, game folder not writable)`) and never
+  chose at startup (`sb64: data folder <path> (portable)`, `(per-user, game folder not writable)` or `(per-user, game folder is an
+  Applications folder)`) and never
   copies files between the two.
 - **Platform defaults kept as built:** the libultra threads stay `ucontext` coroutines on macOS (deprecated there,
   working on arm64 and x86_64; an assembly switch only if a macOS release breaks it); sanitizers stay on by default in
@@ -891,7 +894,8 @@ tree `baserom.jp.z64`; with both, US unless `settings.cfg` says `rom = jp`: "Ver
 `.app`), the data folder, and the current directory; a ROM that can't be opened or is neither retail ROM (by SHA-1) is reported on
 stderr (and a packaged build's `sb64.log`) and, unless `SB64_HIDDEN` is set, in a message box; the environment variables above work on every platform (on Windows, `set SB64_HIDDEN=1` in
 `cmd`, or `$env:SB64_HIDDEN=1` in PowerShell). Settings, bindings, saves and screenshots go in the data folder
-("Decisions"): the executable's folder when it is writable (a portable install), else `~/.local/share/sb64/`
+("Decisions"): the executable's folder when it is writable (a portable install) and, on macOS, not
+`/Applications` or `~/Applications`, else `~/.local/share/sb64/`
 (Linux), `%APPDATA%\sb64\` (Windows) or `~/Library/Application Support/sb64/` (macOS). Text written by the port
 (frame hashes) is the same bytes on every host: with one OpenGL driver, the scripted replays give identical
 `SB64_FRAMEHASH` files on Linux and on Windows (under Wine).
