@@ -188,6 +188,8 @@ time, restart, and check.
   of the ball, pins, characters and camera; no wobbling objects, no ghost frames at camera cuts, the HUD steady.
 - [ ] **`frame_interpolation = display`** on a high-refresh monitor: one frame per refresh, the same smoothness, the
   game at its normal speed.
+- [ ] **Interpolation and the lane preview** (game select, choosing a lane): with `frame_interpolation = 1` the
+  preview grows smoothly, with no black edge around it during the growth.
 - [ ] **Interpolation with the pause menu** (Start): pausing and resuming shows no jump or stray frame.
 - [ ] **Interpolation with fast forward** (hold Tab): fast forward shows no in-between frames, the sound is muted
   while held and comes back in time when released.

@@ -28,7 +28,9 @@ Blending, at t of the way from A to B:
 - a camera (the view Mtx the game multiplies into the projection): its inverse, the camera's place and
   orientation in the world, is blended as above and inverted back, so the eye moves on a straight line; a cut
   (the eye moved more than INTERP_CUT_DIST, or turned more than INTERP_CUT_TURN degrees) takes B's view and
-  projection for every draw of that view, as does a view whose viewport changed (a split screen that starts);
+  projection for every draw of that view, as does a view whose viewport changed shape (a split screen that starts);
+- a viewport that keeps its shape (game select's lane preview, which grows each frame): its scale and offset
+  linearly, and the scissor of the view's 3D draws moved with it, so the view zooms smoothly;
 - the projection (guPerspective, the field of view): element by element.
 2D (rectangles, images, text, lines) and everything not in a matched transform is drawn as B drew it: the HUD,
 fades and menus are the newer frame's, never blended.
@@ -50,6 +52,7 @@ fades and menus are the newer frame's, never blended.
                                                the cuts 177 and more) */
 #define INTERP_CUT_TURN     30.0f           /* degrees a camera turns in one frame at most (measured: 4) */
 #define INTERP_MTX_SIZE     64              /* sizeof( Mtx ): the step between the per-buffer copies */
+#define INTERP_VIEW_SHAPE   1e-3f           /* the largest change of a viewport's aspect (relative) that still blends */
 
 enum { CMD_TARGET, CMD_CLEARDEPTH, CMD_CLEARMARGINS, CMD_DRAW };
 
@@ -98,9 +101,9 @@ static unsigned interp_no3dTask;            /* the last next task found without 
 static char interp_target;                  /* the in-between target's id */
 static rVertex_t *interp_out;               /* a draw's vertices, moved */
 static int interp_capOut;
-enum { EV_CUT, EV_VIEW, EV_TELEPORT, EV_FASTTURN, EV_SHEAR, EV_COUNT };
-static const char *const interp_eventNames[EV_COUNT] = { "camera cuts", "view changes", "teleports", "fast turns",
-                                                          "shears" };
+enum { EV_CUT, EV_VIEW, EV_ZOOM, EV_TELEPORT, EV_FASTTURN, EV_SHEAR, EV_COUNT };
+static const char *const interp_eventNames[EV_COUNT] = { "camera cuts", "view changes", "view zooms", "teleports",
+                                                          "fast turns", "shears" };
 static struct {
     unsigned drawn, noNext, noMatch;
     unsigned events[EV_COUNT];          /* in-between frames with at least one */
@@ -584,7 +587,23 @@ static const interpXform_t *Interp_FindView( const interpRec_t *a, const interpR
 typedef struct {
     int state;                              /* 0: not computed; 1: blended; 2: as recorded */
     float mvp[4][4];
+    float vp[4];                            /* the viewport mapping: ax, bx, ay, by (interpXform_t's), blended */
+    int zoom;                               /* vp differs from B's */
 } interpBlend_t;
+
+/* whether viewports a and b differ */
+static int Interp_ViewMoved( const interpXform_t *a, const interpXform_t *b ) {
+    return fabsf( a->ax - b->ax ) > 1e-5f || fabsf( a->bx - b->bx ) > 1e-5f || fabsf( a->ay - b->ay ) > 1e-5f ||
+           fabsf( a->by - b->by ) > 1e-5f;
+}
+
+/* whether viewports a and b have one shape (the ratio of their scales), so that one zooms into the other */
+static int Interp_ViewSameShape( const interpXform_t *a, const interpXform_t *b ) {
+    float l = a->ax * b->ay, r = a->ay * b->ax;
+
+    return a->ax > 0.0f && a->ay > 0.0f && b->ax > 0.0f && b->ay > 0.0f &&
+           fabsf( l - r ) <= INTERP_VIEW_SHAPE * fabsf( r );
+}
 
 static interpBlend_t *interp_blends;
 
@@ -603,6 +622,11 @@ static int Interp_BlendXform( const interpRec_t *a, const interpRec_t *b, int i,
         return bl->state == 1;
     }
     bl->state = 2;
+    bl->vp[0] = x->ax;
+    bl->vp[1] = x->bx;
+    bl->vp[2] = x->ay;
+    bl->vp[3] = x->by;
+    bl->zoom = 0;
     mvB = Interp_FindMtx( b, x->mv );
     projB = Interp_FindMtx( b, x->proj );
     if ( mvB == NULL || projB == NULL ) {
@@ -616,14 +640,14 @@ static int Interp_BlendXform( const interpRec_t *a, const interpRec_t *b, int i,
         /* an object that appears */
         return 0;
     }
-    /* the camera: matched, with the same viewport, and no cut */
+    /* the camera: matched, with the same viewport or one of the same shape, and no cut */
     projA = Interp_Match( a, b, x->proj );
     if ( x->view != 0 ) {
         viewA = Interp_Match( a, b, x->view );
     }
     va = Interp_FindView( a, b, x );
-    if ( projA == NULL || ( x->view != 0 && viewA == NULL ) || va == NULL || fabsf( va->ax - x->ax ) > 1e-5f ||
-         fabsf( va->bx - x->bx ) > 1e-5f || fabsf( va->ay - x->ay ) > 1e-5f || fabsf( va->by - x->by ) > 1e-5f ) {
+    if ( projA == NULL || ( x->view != 0 && viewA == NULL ) || va == NULL ||
+         ( Interp_ViewMoved( va, x ) && !Interp_ViewSameShape( va, x ) ) ) {
         interp_frameEvents |= 1 << EV_VIEW;
         camera = 0;
     }
@@ -642,6 +666,14 @@ static int Interp_BlendXform( const interpRec_t *a, const interpRec_t *b, int i,
                 Interp_Lerp( view, viewA->m, viewB->m, t );
             }
         }
+    }
+    if ( camera && Interp_ViewMoved( va, x ) ) {
+        bl->vp[0] = va->ax + ( x->ax - va->ax ) * t;
+        bl->vp[1] = va->bx + ( x->bx - va->bx ) * t;
+        bl->vp[2] = va->ay + ( x->ay - va->ay ) * t;
+        bl->vp[3] = va->by + ( x->by - va->by ) * t;
+        bl->zoom = 1;
+        interp_frameEvents |= 1 << EV_ZOOM;
     }
     if ( !camera ) {
         memcpy( proj, projB->m, sizeof( proj ) );
@@ -662,6 +694,74 @@ static int Interp_BlendXform( const interpRec_t *a, const interpRec_t *b, int i,
     bl->state = 1;
     *changed = 1;
     return 1;
+}
+
+/* the scissors of the views that zoom in this in-between frame: B's, and where they move to */
+typedef struct {
+    int from[4], to[4];
+} interpZoom_t;
+
+#define INTERP_ZOOMS        8
+
+static interpZoom_t interp_zooms[INTERP_ZOOMS];
+
+static int interp_numZooms;
+
+static const interpZoom_t *Interp_FindZoom( const int sc[4] ) {
+    int i;
+
+    for ( i = 0; i < interp_numZooms; i++ ) {
+        if ( memcmp( interp_zooms[i].from, sc, sizeof( interp_zooms[i].from ) ) == 0 ) {
+            return &interp_zooms[i];
+        }
+    }
+    return NULL;
+}
+
+/* the zooming view whose area (B's scissor) the screen rectangle verts covers exactly, or NULL */
+static const interpZoom_t *Interp_ZoomRect( const rVertex_t *verts, int count ) {
+    float bb[4] = { 1e9f, 1e9f, -1e9f, -1e9f };
+    int i, k;
+
+    for ( i = 0; i < count; i++ ) {
+        float px = ( verts[i].pos[0] / verts[i].pos[3] + 1.0f ) * ( R_SCREEN_WIDTH / 2 );
+        float py = ( 1.0f - verts[i].pos[1] / verts[i].pos[3] ) * ( R_SCREEN_HEIGHT / 2 );
+
+        bb[0] = fminf( bb[0], px );
+        bb[1] = fminf( bb[1], py );
+        bb[2] = fmaxf( bb[2], px );
+        bb[3] = fmaxf( bb[3], py );
+    }
+    for ( i = 0; i < interp_numZooms; i++ ) {
+        for ( k = 0; k < 4 && fabsf( bb[k] - (float)interp_zooms[i].from[k] ) < 0.5f; k++ ) {
+        }
+        if ( k == 4 ) {
+            return &interp_zooms[i];
+        }
+    }
+    return NULL;
+}
+
+/* the scissor sc (screen pixels) of a view whose viewport is x's in B, moved to viewport vp (ax, bx, ay, by): each
+   edge kept at its place in the view. An edge at or past the screen's (a wide screen's view, widened to its edge)
+   stays */
+static void Interp_ZoomScissor( int sc[4], const interpXform_t *x, const float vp[4] ) {
+    int k;
+
+    for ( k = 0; k < 4; k++ ) {
+        int vertical = k & 1;
+        float half = vertical ? R_SCREEN_HEIGHT / 2 : R_SCREEN_WIDTH / 2, n, u, e;
+
+        if ( sc[k] <= 0 || sc[k] >= ( vertical ? R_SCREEN_HEIGHT : R_SCREEN_WIDTH ) ) {
+            continue;
+        }
+        /* screen pixels to normalised device coordinates (y up), into the view's own, and back by vp */
+        n = vertical ? 1.0f - sc[k] / half : sc[k] / half - 1.0f;
+        u = vertical ? ( n - x->by ) / x->ay : ( n - x->bx ) / x->ax;
+        n = vertical ? u * vp[2] + vp[3] : u * vp[0] + vp[1];
+        e = vertical ? ( 1.0f - n ) * half : ( n + 1.0f ) * half;
+        sc[k] = k < 2 ? (int)floorf( e ) : (int)ceilf( e );
+    }
 }
 
 const void *Interp_DrawBetween( float t ) {
@@ -694,6 +794,29 @@ const void *Interp_DrawBetween( float t ) {
         interp_stats.noMatch++;
         return NULL;
     }
+    /* the zooming views' scissors, from their 3D draws */
+    interp_numZooms = 0;
+    for ( i = 0; i < b->numCmds && ( interp_frameEvents & 1 << EV_ZOOM ); i++ ) {
+        const interpCmd_t *c = &b->cmds[i];
+        const interpSource_t *s;
+        int k;
+
+        if ( c->op != CMD_DRAW || !c->hasSource || Interp_FindZoom( c->state.scissor ) != NULL ) {
+            continue;
+        }
+        for ( k = 0, s = &b->src[c->first]; k < c->count; k++, s++ ) {
+            if ( s->xform >= 0 && interp_blends[s->xform].state == 1 && interp_blends[s->xform].zoom ) {
+                break;
+            }
+        }
+        if ( k < c->count && interp_numZooms < INTERP_ZOOMS ) {
+            interpZoom_t *z = &interp_zooms[interp_numZooms++];
+
+            memcpy( z->from, c->state.scissor, sizeof( z->from ) );
+            memcpy( z->to, c->state.scissor, sizeof( z->to ) );
+            Interp_ZoomScissor( z->to, &b->xforms[s->xform], interp_blends[s->xform].vp );
+        }
+    }
     for ( i = 0; i < b->numCmds; i++ ) {
         const interpCmd_t *c = &b->cmds[i];
 
@@ -716,20 +839,49 @@ const void *Interp_DrawBetween( float t ) {
             break;
         case CMD_DRAW: {
             const rVertex_t *v = b->verts + c->first;
+            const interpZoom_t *zoom;
+            const rState_t *state;
+            rState_t st;
             int k;
 
             if ( !inTarget ) {
                 break;
             }
+            if ( ( zoom = Interp_FindZoom( c->state.scissor ) ) != NULL ) {
+                /* a zooming view's draw (its 3D, and the 2D it shares the scissor with: its background) */
+                st = c->state;
+                memcpy( st.scissor, zoom->to, sizeof( st.scissor ) );
+                state = &st;
+            } else {
+                state = &c->state;
+            }
             if ( !c->hasSource ) {
-                R_DrawTriangles( &c->state, v, c->count );
+                if ( zoom == NULL && c->state.rect && ( zoom = Interp_ZoomRect( v, c->count ) ) != NULL ) {
+                    /* a rectangle over a zooming view's whole area (its backdrop): moved with the view */
+                    interp_out = Interp_Grow( interp_out, &interp_capOut, c->count, sizeof( rVertex_t ) );
+                    memcpy( interp_out, v, (size_t)c->count * sizeof( rVertex_t ) );
+                    for ( k = 0; k < c->count; k++ ) {
+                        rVertex_t *o = &interp_out[k];
+                        float px = ( o->pos[0] / o->pos[3] + 1.0f ) * ( R_SCREEN_WIDTH / 2 );
+                        float py = ( 1.0f - o->pos[1] / o->pos[3] ) * ( R_SCREEN_HEIGHT / 2 );
+
+                        px = zoom->to[0] + ( px - zoom->from[0] ) * ( zoom->to[2] - zoom->to[0] ) /
+                                               (float)( zoom->from[2] - zoom->from[0] );
+                        py = zoom->to[1] + ( py - zoom->from[1] ) * ( zoom->to[3] - zoom->to[1] ) /
+                                               (float)( zoom->from[3] - zoom->from[1] );
+                        o->pos[0] = ( px / ( R_SCREEN_WIDTH / 2 ) - 1.0f ) * o->pos[3];
+                        o->pos[1] = ( 1.0f - py / ( R_SCREEN_HEIGHT / 2 ) ) * o->pos[3];
+                    }
+                    v = interp_out;
+                }
+                R_DrawTriangles( state, v, c->count );
                 break;
             }
             interp_out = Interp_Grow( interp_out, &interp_capOut, c->count, sizeof( rVertex_t ) );
             memcpy( interp_out, v, (size_t)c->count * sizeof( rVertex_t ) );
             for ( k = 0; k < c->count; k++ ) {
                 const interpSource_t *s = &b->src[c->first + k];
-                const interpXform_t *x;
+                const interpBlend_t *bl;
                 const float( *m )[4];
                 rVertex_t *o = &interp_out[k];
                 float cl[4];
@@ -738,17 +890,17 @@ const void *Interp_DrawBetween( float t ) {
                 if ( s->xform < 0 || interp_blends[s->xform].state != 1 ) {
                     continue;
                 }
-                x = &b->xforms[s->xform];
-                m = interp_blends[s->xform].mvp;
+                bl = &interp_blends[s->xform];
+                m = bl->mvp;
                 for ( j = 0; j < 4; j++ ) {
                     cl[j] = s->obj[0] * m[0][j] + s->obj[1] * m[1][j] + s->obj[2] * m[2][j] + m[3][j];
                 }
-                o->pos[0] = cl[0] * x->ax + cl[3] * x->bx;
-                o->pos[1] = cl[1] * x->ay + cl[3] * x->by;
+                o->pos[0] = cl[0] * bl->vp[0] + cl[3] * bl->vp[1];
+                o->pos[1] = cl[1] * bl->vp[2] + cl[3] * bl->vp[3];
                 o->pos[2] = cl[2];
                 o->pos[3] = cl[3];
             }
-            R_DrawTriangles( &c->state, interp_out, c->count );
+            R_DrawTriangles( state, interp_out, c->count );
             break;
         }
         }
@@ -758,8 +910,9 @@ const void *Interp_DrawBetween( float t ) {
         interp_stats.events[i] += interp_frameEvents >> i & 1;
     }
     if ( interp_frameEvents != 0 ) {
-        hal_log( "hal_interp: task %u:%s%s%s%s%s\n", b->task, interp_frameEvents & 1 << EV_CUT ? " camera cut" : "",
+        hal_log( "hal_interp: task %u:%s%s%s%s%s%s\n", b->task, interp_frameEvents & 1 << EV_CUT ? " camera cut" : "",
                  interp_frameEvents & 1 << EV_VIEW ? " view change" : "",
+                 interp_frameEvents & 1 << EV_ZOOM ? " view zoom" : "",
                  interp_frameEvents & 1 << EV_TELEPORT ? " teleport" : "",
                  interp_frameEvents & 1 << EV_FASTTURN ? " fast turn" : "",
                  interp_frameEvents & 1 << EV_SHEAR ? " shear" : "" );

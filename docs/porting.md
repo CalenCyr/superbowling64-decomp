@@ -1319,11 +1319,17 @@ rom = us                   # us or jp: the ROM played when both rom.z64 and rom.
     (shear, or a mirror on one side only) is blended element by element.
   - **Fallbacks to the newer frame.** A camera cut (the eye moves more than 100 world units in a frame, or the
     camera turns more than 30 degrees; measured on the scripted replay: smooth moves reach 45 units and 4
-    degrees, the cuts 177 units and more) or a changed viewport (a split screen that starts) draws that view with
-    B's camera (game select's lane preview, a view that grows each frame, steps at 30 frames a second); an object
+    degrees, the cuts 177 units and more) or a viewport that changes shape (a split screen that starts) draws that
+    view with B's camera; an object
     that moves more than 100 units (a teleport; the fastest measured is 25) is drawn where B has it, and one that
     turns more than 150 degrees in a frame takes B's rotation (its translation still blends).
-    2D (rectangles, images, text), lines, fades and the HUD are always B's, never blended. A task without any
+    2D (rectangles, images, text), lines, fades and the HUD are always B's, never blended.
+  - **Zooming views.** A viewport that keeps its shape (the ratio of its width to its height) but changes size or
+    place, as game select's lane preview grows each frame, is blended: its scale and offset linearly. The view's 3D
+    draws take its scissor moved with it (each edge kept at its place in the view; an edge at the screen's edge
+    stays), and so does any draw with that scissor, and a screen rectangle that covers the view's area exactly (the
+    preview's black backdrop) is moved and scaled with it. On the scripted replay the preview's 7 in-between
+    frames zoom; the game's frames are unchanged. A task without any
     matched 3D transform (the menus, the title, a scene's first frame) draws no in-between frame: the window keeps
     the frame shown, as without the setting.
   - **Latency.** None added to the game's frames: each is shown at the retrace it is shown at without the setting.
@@ -1385,10 +1391,10 @@ What the port does differently from the hardware, or leaves undone, on purpose, 
   material the game draws sets `MAT_TEXGEN` ("What the game sends"). `G_TEXTURE_GEN_LINEAR`, which the game only
   ever clears, is not implemented.
 - **Lines** (`G_LINE3D`) are drawn as quads `1.5 + wd / 2` pixels wide; the RDP's own line edges are not modelled.
-- **Frame interpolation does not blend viewports.** A view whose viewport changes between two frames (a split
-  screen that starts, game select's lane preview, which grows each frame) draws the in-between frame with the newer
-  frame's camera, so it steps at 30 frames a second. Only with the opt-in `frame_interpolation`; the default
-  draws the game's frames only.
+- **Frame interpolation steps a view that changes shape.** A view whose viewport changes its proportions between two
+  frames (a split screen that starts) draws the in-between frame with the newer frame's camera. Views that only
+  zoom (the lane preview) blend. Only with the opt-in `frame_interpolation`; the default draws the game's frames
+  only.
 
 The checks, and how to repeat them (Linux, clang):
 
